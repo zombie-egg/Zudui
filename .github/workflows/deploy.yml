@@ -1,5 +1,5 @@
-# 推送到 main 分支后自动部署到 zudui.lianxiaoji.cn
-# GitHub 到服务器的上传很慢，所以这里只通知服务器去构建这次提交（见 deploy/build.sh）
+# 推送到 main 分支后自动构建并部署到 zudui.lianxiaoji.cn
+# 流程：Actions 构建 → 压缩包挂到 deploy 预发布版本 → 通知服务器下载、校验 sha256、发布（见 deploy/build.sh）
 # 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 里配置：
 #   DEPLOY_SSH_KEY      deploy 用户的 SSH 私钥
 #   DEPLOY_KNOWN_HOSTS  服务器的 SSH 主机公钥（ssh-keyscan 的输出）
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: deploy
@@ -22,19 +22,53 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: 服务器构建并发布
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      # next build 会先生成路由类型（LayoutProps 等）再做类型检查
+      - name: 构建
+        run: npm run build
+
+      - name: 打包 standalone
+        id: pack
+        run: |
+          cp -R public .next/standalone/
+          cp -R .next/static .next/standalone/.next/
+          tar -czf "release-${GITHUB_SHA}.tar.gz" -C .next/standalone .
+          echo "sum=$(sha256sum "release-${GITHUB_SHA}.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: 上传到 deploy 预发布版本
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view deploy >/dev/null 2>&1 || gh release create deploy --prerelease --title "自动部署产物" --notes "GitHub Actions 自动上传的构建产物，服务器从这里下载，只保留最近几个。"
+          gh release upload deploy "release-${GITHUB_SHA}.tar.gz" --clobber
+          # 只保留最近 3 个产物
+          gh release view deploy --json assets -q '.assets | sort_by(.createdAt) | reverse | .[3:] | .[].name' | while read -r a; do
+            [ -n "$a" ] && gh release delete-asset deploy "$a" -y
+          done
+
+      - name: 服务器下载并发布
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ secrets.DEPLOY_HOST }}
+          SUM: ${{ steps.pack.outputs.sum }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "deploy@${HOST}" "/opt/zudui/bin/build.sh ${GITHUB_SHA}"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "deploy@${HOST}" "/opt/zudui/bin/build.sh ${GITHUB_SHA} ${SUM}"
 
       - name: 线上检查
         run: curl -fsS --max-time 20 -o /dev/null -w '%{http_code}\n' https://zudui.lianxiaoji.cn/api/state

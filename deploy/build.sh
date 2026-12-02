@@ -1,43 +1,24 @@
 #!/usr/bin/env bash
-# 服务器上构建并发布指定提交，由 GitHub Actions 以 deploy 用户身份调用：
-#   build.sh <40 位 commit sha>
-# GitHub 到服务器的上传很慢（约 13KB/s），所以改为服务器自己下载源码、用腾讯云 npm 镜像装依赖、本机构建
+# 服务器拉取 GitHub Actions 构建好的版本并发布，由 Actions 以 deploy 用户身份调用：
+#   build.sh <40 位 commit sha> <压缩包 sha256>
+# 为什么不直接上传：GitHub 到服务器的上传只有约 13KB/s；服务器 glibc 2.28 也跑不了 Next 的原生构建工具。
+# 所以由 Actions 构建、挂到仓库的 deploy 预发布版本上，服务器下载（约 280KB/s）并校验 sha256 后发布。
 set -euo pipefail
 
-SHA=${1:?用法: build.sh <commit sha>}
+SHA=${1:?用法: build.sh <commit sha> <sha256>}
+SUM=${2:?用法: build.sh <commit sha> <sha256>}
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "commit sha 格式不对" >&2; exit 1; }
+[[ "$SUM" =~ ^[0-9a-f]{64}$ ]] || { echo "sha256 格式不对" >&2; exit 1; }
 
 REPO=zombie-egg/Zudui
 ROOT=/opt/zudui
-NODE_BIN=$(dirname "$(readlink -f /usr/local/bin/node)")
-export PATH="$NODE_BIN:$PATH"
-export NEXT_TELEMETRY_DISABLED=1
-export NODE_OPTIONS=--max-old-space-size=2048
 
-# 同一时间只跑一个构建
 exec 9>"$ROOT/build.lock"
-flock -n 9 || { echo "已有构建在进行" >&2; exit 1; }
+flock -n 9 || { echo "已有发布在进行" >&2; exit 1; }
 
-WORK="$ROOT/build/$SHA"
-rm -rf -- "$ROOT/build"
-mkdir -p "$WORK"
 find "$ROOT/incoming" -name '*.tar.gz' -mmin +30 -delete
-
-echo "下载源码 $SHA"
-curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/$SHA" | tar -xz -C "$WORK" --strip-components=1
-cd "$WORK"
-
-echo "安装依赖"
-npm ci --no-audit --no-fund --registry=https://mirrors.cloud.tencent.com/npm/
-
-echo "构建"
-npm run build
-
-cp -R public .next/standalone/
-cp -R .next/static .next/standalone/.next/
 OUT="$ROOT/incoming/release-$SHA.tar.gz"
-tar -czf "$OUT" -C .next/standalone .
-
-cd /
-rm -rf -- "$ROOT/build"
+echo "下载构建产物 $SHA"
+curl -fsSL --retry 3 --max-time 600 -o "$OUT" "https://github.com/$REPO/releases/download/deploy/release-$SHA.tar.gz"
+echo "$SUM  $OUT" | sha256sum -c - || { rm -f "$OUT"; echo "sha256 校验失败，放弃发布" >&2; exit 1; }
 exec "$ROOT/bin/release.sh" "$OUT"
