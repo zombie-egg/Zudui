@@ -2,11 +2,12 @@
 
 import type { ReactNode } from 'react'
 
-import { TeamSidebar } from '@/components/team/team-sidebar'
-import { Separator } from '@/registry/new-york-v4/ui/separator'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/registry/new-york-v4/ui/sidebar'
+import { AppSidebar } from '@/registry/new-york-v4/blocks/dashboard-01/components/app-sidebar'
+import { SiteHeader } from '@/registry/new-york-v4/blocks/dashboard-01/components/site-header'
+import { SidebarInset, SidebarProvider } from '@/registry/new-york-v4/ui/sidebar'
 
-export function Shell({ title, children }: { title: string; children: ReactNode }) {
+// 与原 dashboard-01 完全相同的外壳：左侧栏 + 顶栏 + 内容区
+export function Shell({ title, children, flush }: { title: string; children: ReactNode; flush?: boolean }) {
   return (
     <SidebarProvider
       style={
@@ -16,18 +17,12 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
         } as React.CSSProperties
       }
     >
-      <TeamSidebar variant='inset' />
+      <AppSidebar variant='inset' />
       <SidebarInset>
-        <header className='flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)'>
-          <div className='flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6'>
-            <SidebarTrigger className='-ml-1' />
-            <Separator orientation='vertical' className='mx-2 data-[orientation=vertical]:h-4' />
-            <h1 className='text-base font-medium'>{title}</h1>
-          </div>
-        </header>
+        <SiteHeader title={title} />
         <div className='flex flex-1 flex-col'>
           <div className='@container/main flex flex-1 flex-col gap-2'>
-            <div className='flex flex-col gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6'>{children}</div>
+            <div className={flush ? 'flex flex-col gap-4 py-4 md:gap-6 md:py-6' : 'flex flex-col gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6'}>{children}</div>
           </div>
         </div>
       </SidebarInset>
