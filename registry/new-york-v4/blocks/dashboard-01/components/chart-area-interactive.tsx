@@ -131,11 +131,11 @@ const chartConfig = {
   },
   desktop: {
     label: "邀请数",
-    color: "var(--primary)",
+    color: "oklch(0.45 0.06 165)",
   },
   mobile: {
     label: "匹配数",
-    color: "var(--primary)",
+    color: "oklch(0.45 0.06 165)",
   },
 } satisfies ChartConfig
 

@@ -10,6 +10,7 @@ import {
 } from "@tabler/icons-react"
 
 import { ProfileSheet } from "@/components/team/profile-sheet"
+import { logout } from "@/lib/auth"
 import { useTeam } from "@/lib/store"
 import { DEFAULT_AVATAR } from "@/lib/team"
 import {
@@ -97,7 +98,12 @@ export function NavUser() {
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  logout()
+                  window.location.href = "/login"
+                }}
+              >
                 <IconLogout />
                 退出登录
               </DropdownMenuItem>

@@ -73,6 +73,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
         school: profile.school,
         profile,
         createdAt: Date.now(),
+        joined: 1,
+        limit: 2,
       }
       setMine((m) => [invite, ...m])
       return { ok: true }

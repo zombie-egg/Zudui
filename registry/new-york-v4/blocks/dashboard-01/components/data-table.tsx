@@ -135,7 +135,17 @@ export const schema = z.object({
   target: z.string(),
   limit: z.string(),
   reviewer: z.string(),
+  school: z.string().optional(),
 })
+
+const COLUMN_LABELS: Record<string, string> = {
+  header: "邀请标题",
+  type: "搭子类型",
+  status: "状态",
+  target: "已加入",
+  limit: "人数上限",
+  reviewer: "发起人",
+}
 
 // Create a separate component for the drag handle
 function DragHandle({ id }: { id: number }) {
@@ -210,7 +220,7 @@ const columns = columnHelper.columns([
     header: "状态",
     cell: ({ row }) => (
       <Badge variant="outline" className="px-1.5 text-muted-foreground">
-        {row.original.status === "已成团" ? (
+        {row.original.status === "已满员" ? (
           <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
         ) : (
           <IconLoader />
@@ -357,10 +367,16 @@ function DraggableRow({
 
 export function DataTable({
   data: initialData,
+  mySchool,
 }: {
   data: z.infer<typeof schema>[]
+  mySchool?: string
 }) {
   const [data, setData] = React.useState(() => initialData)
+  React.useEffect(() => {
+    setData(initialData)
+  }, [initialData])
+  const [view, setView] = React.useState("all")
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] =
     React.useState<ColumnVisibilityState>({})
@@ -379,14 +395,31 @@ export function DataTable({
     useSensor(KeyboardSensor, {})
   )
 
+  const viewData = React.useMemo(
+    () =>
+      data.filter((row) => {
+        if (view === "all") return true
+        if (view === "mine") return !!mySchool && row.school === mySchool
+        return row.type === view
+      }),
+    [data, view, mySchool]
+  )
+  const countOf = (type: string) =>
+    data.filter((row) => row.type === type).length
+  function changeView(value: string) {
+    setView(value)
+    setRowSelection({})
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }
+
   const dataIds = React.useMemo<UniqueIdentifier[]>(
-    () => data?.map(({ id }) => id) || [],
-    [data]
+    () => viewData.map(({ id }) => id),
+    [viewData]
   )
 
   const table = useTable({
     features,
-    data,
+    data: viewData,
     columns,
     state: {
       sorting,
@@ -408,8 +441,8 @@ export function DataTable({
     const { active, over } = event
     if (active && over && active.id !== over.id) {
       setData((data) => {
-        const oldIndex = dataIds.indexOf(active.id)
-        const newIndex = dataIds.indexOf(over.id)
+        const oldIndex = data.findIndex((r) => r.id === active.id)
+        const newIndex = data.findIndex((r) => r.id === over.id)
         return arrayMove(data, oldIndex, newIndex)
       })
     }
@@ -417,14 +450,15 @@ export function DataTable({
 
   return (
     <Tabs
-      defaultValue="outline"
+      value={view}
+      onValueChange={changeView}
       className="w-full flex-col justify-start gap-6"
     >
       <div className="flex items-center justify-between px-4 lg:px-6">
         <Label htmlFor="view-selector" className="sr-only">
           View
         </Label>
-        <Select defaultValue="outline">
+        <Select value={view} onValueChange={changeView}>
           <SelectTrigger
             className="flex w-fit @4xl/main:hidden"
             size="sm"
@@ -433,21 +467,21 @@ export function DataTable({
             <SelectValue placeholder="Select a view" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="outline">全部邀请</SelectItem>
-            <SelectItem value="past-performance">语言搭子</SelectItem>
-            <SelectItem value="key-personnel">考研搭子</SelectItem>
-            <SelectItem value="focus-documents">我的学校</SelectItem>
+            <SelectItem value="all">全部邀请</SelectItem>
+            <SelectItem value="语言搭子">语言搭子</SelectItem>
+            <SelectItem value="考研搭子">考研搭子</SelectItem>
+            <SelectItem value="mine">我的学校</SelectItem>
           </SelectContent>
         </Select>
         <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
-          <TabsTrigger value="outline">全部邀请</TabsTrigger>
-          <TabsTrigger value="past-performance">
-            语言搭子 <Badge variant="secondary">3</Badge>
+          <TabsTrigger value="all">全部邀请</TabsTrigger>
+          <TabsTrigger value="语言搭子">
+            语言搭子 <Badge variant="secondary">{countOf("语言搭子")}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="key-personnel">
-            考研搭子 <Badge variant="secondary">2</Badge>
+          <TabsTrigger value="考研搭子">
+            考研搭子 <Badge variant="secondary">{countOf("考研搭子")}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="focus-documents">我的学校</TabsTrigger>
+          <TabsTrigger value="mine">我的学校</TabsTrigger>
         </TabsList>
         <div className="flex items-center gap-2">
           <DropdownMenu>
@@ -477,20 +511,24 @@ export function DataTable({
                         column.toggleVisibility(!!value)
                       }
                     >
-                      {column.id}
+                      {COLUMN_LABELS[column.id] ?? column.id}
                     </DropdownMenuCheckboxItem>
                   )
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => (window.location.href = "/lobby")}
+          >
             <IconPlus />
             <span className="hidden lg:inline">发布邀请</span>
           </Button>
         </div>
       </div>
       <TabsContent
-        value="outline"
+        value={view}
         className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6"
       >
         <div className="overflow-hidden rounded-lg border">
@@ -770,9 +808,9 @@ function TableCellViewer({ item }: { item: z.infer<typeof schema> }) {
                     <SelectValue placeholder="选择状态" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="已成团">已成团</SelectItem>
+                    <SelectItem value="已满员">已满员</SelectItem>
                     <SelectItem value="招募中">招募中</SelectItem>
-                    <SelectItem value="已关闭">已关闭</SelectItem>
+                    <SelectItem value="已结束">已结束</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

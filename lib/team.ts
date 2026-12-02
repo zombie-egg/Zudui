@@ -28,6 +28,15 @@ export type Invite = {
   requirement: string
   profile: Profile
   createdAt: number
+  joined?: number
+  limit?: number
+  closed?: boolean
+}
+
+// 邀请的业务状态：发起人关闭为已结束，已加入人数达到上限为已满员，其余为招募中
+export function inviteStatus(i: Pick<Invite, 'joined' | 'limit' | 'closed'>): '招募中' | '已满员' | '已结束' {
+  if (i.closed) return '已结束'
+  return (i.joined ?? 1) >= (i.limit ?? 2) ? '已满员' : '招募中'
 }
 
 // 每个人的默认头像
