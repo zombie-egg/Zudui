@@ -1,4 +1,5 @@
-# 推送到 main 分支后自动构建并部署到 zudui.lianxiaoji.cn
+# 推送到 main 分支后自动部署到 zudui.lianxiaoji.cn
+# GitHub 到服务器的上传很慢，所以这里只通知服务器去构建这次提交（见 deploy/build.sh）
 # 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 里配置：
 #   DEPLOY_SSH_KEY      deploy 用户的 SSH 私钥
 #   DEPLOY_KNOWN_HOSTS  服务器的 SSH 主机公钥（ssh-keyscan 的输出）
@@ -23,27 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: 安装依赖
-        run: npm ci
-
-      # next build 会先生成路由类型（LayoutProps 等）再做类型检查，不用单独跑 tsc
-      - name: 构建
-        run: npm run build
-
-      - name: 打包 standalone
-        run: |
-          cp -R public .next/standalone/
-          cp -R .next/static .next/standalone/.next/
-          tar -czf release.tar.gz -C .next/standalone .
-
-      - name: 上传并发布
+      - name: 服务器构建并发布
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -53,9 +34,7 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          NAME="release-${GITHUB_SHA}.tar.gz"
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes release.tar.gz "deploy@${HOST}:/opt/zudui/incoming/${NAME}"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "deploy@${HOST}" "/opt/zudui/bin/release.sh /opt/zudui/incoming/${NAME}"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "deploy@${HOST}" "/opt/zudui/bin/build.sh ${GITHUB_SHA}"
 
       - name: 线上检查
         run: curl -fsS --max-time 20 -o /dev/null -w '%{http_code}\n' https://zudui.lianxiaoji.cn/api/state

@@ -13,7 +13,7 @@ PUBKEY=${1:?用法: setup-server.sh <deploy 公钥文件>}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 # 1. 基础软件
-dnf install -y nginx tar xz curl socat cronie
+dnf install -y nginx tar xz curl socat cronie util-linux
 systemctl enable --now crond
 
 # 2. Node.js（国内镜像，校验 sha256）
@@ -32,6 +32,7 @@ id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
 install -d -o deploy -g deploy -m 755 /opt/zudui /opt/zudui/releases /opt/zudui/incoming /opt/zudui/bin
 install -d -o zudui -g zudui -m 700 /var/lib/zudui
 install -o root -g root -m 755 "$HERE/release.sh" /opt/zudui/bin/release.sh
+install -o root -g root -m 755 "$HERE/build.sh" /opt/zudui/bin/build.sh
 
 install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 # 限制这把公钥只能从 SSH 做发布相关的事，不能端口转发
