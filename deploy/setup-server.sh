@@ -29,7 +29,8 @@ fi
 # 3. 用户和目录：zudui 只能写数据目录；deploy 只能上传新版本并重启服务
 id zudui >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin zudui
 id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
-install -d -o deploy -g deploy -m 755 /opt/zudui /opt/zudui/releases /opt/zudui/incoming /opt/zudui/bin
+install -d -o deploy -g deploy -m 755 /opt/zudui /opt/zudui/releases /opt/zudui/incoming /opt/zudui/deps
+install -d -o root -g root -m 755 /opt/zudui/bin
 install -d -o zudui -g zudui -m 700 /var/lib/zudui
 install -o root -g root -m 755 "$HERE/release.sh" /opt/zudui/bin/release.sh
 install -o root -g root -m 755 "$HERE/build.sh" /opt/zudui/bin/build.sh
