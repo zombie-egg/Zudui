@@ -1,12 +1,14 @@
 [
   {"id":1,"header":"找个每天早起背单词的搭子","type":"语言搭子","status":"招募中","target":"1","limit":"2","reviewer":"阿哲"},
   {"id":2,"header":"找个练英语口语的搭子","type":"语言搭子","status":"已成团","target":"2","limit":"2","reviewer":"小林"},
-  {"id":3,"header":"找个中英互换的语言搭子","type":"语言搭子","status":"招募中","target":"1","limit":"2","reviewer":"阿宁"},
+  {"id":3,"header":"找个中英互换的语言搭子","type":"语言搭子","status":"招募中","target":"1","limit":"2","reviewer":"Emma"},
   {"id":4,"header":"找个一起刷政治真题的考研搭子","type":"考研搭子","status":"招募中","target":"1","limit":"3","reviewer":"老K"},
   {"id":5,"header":"找个周末去三亚冲浪的搭子","type":"运动搭子","status":"招募中","target":"1","limit":"3","reviewer":"小周"},
   {"id":6,"header":"找个一起玩剧本杀的搭子","type":"娱乐搭子","status":"已成团","target":"4","limit":"4","reviewer":"阿宁"},
   {"id":7,"header":"找个晚上操场跑步的搭子","type":"运动搭子","status":"招募中","target":"2","limit":"3","reviewer":"小林"},
   {"id":8,"header":"找个图书馆自习的搭子","type":"学习搭子","status":"已关闭","target":"2","limit":"2","reviewer":"阿哲"},
-  {"id":9,"header":"找个一起去海南旅行的搭子","type":"旅行搭子","status":"招募中","target":"1","limit":"3","reviewer":"未指定"},
-  {"id":10,"header":"找个练日语会话的搭子","type":"语言搭子","status":"招募中","target":"1","limit":"2","reviewer":"阿宁"}
+  {"id":9,"header":"找个一起去万宁冲浪的搭子","type":"旅行搭子","status":"招募中","target":"1","limit":"3","reviewer":"小周"},
+  {"id":10,"header":"找个练日语会话的搭子","type":"语言搭子","status":"招募中","target":"1","limit":"2","reviewer":"阿宁"},
+  {"id":11,"header":"找个一起准备四六级的搭子","type":"学习搭子","status":"招募中","target":"2","limit":"4","reviewer":"Emma"},
+  {"id":12,"header":"找个周六下午打羽毛球的搭子","type":"运动搭子","status":"已成团","target":"4","limit":"4","reviewer":"老K"}
 ]

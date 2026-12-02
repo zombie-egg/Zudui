@@ -1,4 +1,6 @@
 export type Profile = {
+  nickname?: string
+  avatar?: string
   school: string
   grade?: string
   major?: string
@@ -27,6 +29,10 @@ export type Invite = {
   profile: Profile
   createdAt: number
 }
+
+// 每个人的默认头像
+export const DEFAULT_AVATAR =
+  'https://cdn.21st.dev/assets/localized/dcbd1f440d0c95b1438a854dca3e23c7171ca4703e6d58ee91e98c159b1874c6.png'
 
 export const DISCLAIMER =
   '交友需谨慎，请勿涉及金钱交易，初次见面请选择公共场合。平台仅提供信息匹配服务。'

@@ -13,23 +13,23 @@ import {
 const cards = [
   {
     label: "组队邀请总数",
-    value: "1,250",
+    value: "1,086",
     delta: "+12.5%",
     up: true,
     title: "本月邀请持续增长",
-    desc: "近 6 个月发布的组队邀请",
+    desc: "近 3 个月黎安校际发布的组队邀请",
   },
   {
-    label: "新增用户",
-    value: "1,234",
+    label: "已打标签用户",
+    value: "842",
     delta: "-20%",
     up: false,
     title: "本周新增有所放缓",
-    desc: "拉新需要加强",
+    desc: "新生标签填写率待提升",
   },
   {
     label: "已匹配搭子",
-    value: "4,567",
+    value: "2,913",
     delta: "+12.5%",
     up: true,
     title: "匹配活跃度稳定",
@@ -37,7 +37,7 @@ const cards = [
   },
   {
     label: "匹配成功率",
-    value: "68.5%",
+    value: "57.3%",
     delta: "+4.5%",
     up: true,
     title: "整体稳步提升",

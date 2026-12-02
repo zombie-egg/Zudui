@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import {
   IconChartBar,
   IconDashboard,
@@ -8,7 +9,6 @@ import {
   IconFileDescription,
   IconFolder,
   IconHelp,
-  IconInnerShadowTop,
   IconListDetails,
   IconReport,
   IconSearch,
@@ -31,11 +31,6 @@ import {
 } from "@/registry/new-york-v4/ui/sidebar"
 
 const data = {
-  user: {
-    name: "我",
-    email: "未填写院校",
-    avatar: "/avatars/me.jpg",
-  },
   navMain: [
     { title: "数据看板", url: "/", icon: IconDashboard },
     { title: "邀请卡片", url: "/lobby", icon: IconListDetails },
@@ -43,8 +38,9 @@ const data = {
     { title: "我的邀请", url: "/lobby", icon: IconFolder },
     { title: "我的标签", url: "/profile", icon: IconUsers },
   ],
+  // 设置、帮助、搜索只是 demo，没有对应界面
   navSecondary: [
-    { title: "设置", url: "/profile", icon: IconSettings },
+    { title: "设置", url: "#", icon: IconSettings },
     { title: "帮助", url: "#", icon: IconHelp },
     { title: "搜索", url: "#", icon: IconSearch },
   ],
@@ -66,8 +62,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               className="data-[slot=sidebar-menu-button]:p-1.5!"
             >
               <a href="/">
-                <IconInnerShadowTop className="size-5!" />
-                <span className="text-base font-semibold">组队大厅</span>
+                <Image
+                  src="/lixian-logo.jpg"
+                  alt="黎安校际"
+                  width={24}
+                  height={24}
+                  className="size-6! rounded-md object-cover"
+                />
+                <span className="text-base font-semibold">黎安校际组队大厅</span>
               </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -79,7 +81,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser />
       </SidebarFooter>
     </Sidebar>
   )

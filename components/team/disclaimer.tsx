@@ -4,8 +4,8 @@ import { DISCLAIMER } from '@/lib/team'
 
 export function Disclaimer() {
   return (
-    <div className='flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm'>
-      <IconAlertTriangle className='mt-0.5 size-4 shrink-0 text-primary' />
+    <div className='flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
+      <IconAlertTriangle className='size-3.5 shrink-0' />
       <p>{DISCLAIMER}</p>
     </div>
   )
