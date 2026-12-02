@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
 
-// 宣传区：点阵底纹 + 宣传语 + 虚化的试验区标志水印；children 放在宣传语下方（如未登录时的登录/注册入口）
+// 宣传区：宣传语 + 虚化的试验区标志水印；children 放在水印下方（如未登录时的登录/注册入口）
 export function BrandPanel({ className, children }: { className?: string; children?: ReactNode }) {
   return (
     <div
@@ -10,10 +10,6 @@ export function BrandPanel({ className, children }: { className?: string; childr
         className,
       )}
     >
-      <div
-        aria-hidden
-        className='absolute inset-0 text-orange-300 opacity-40 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:18px_18px] dark:text-orange-900'
-      />
       <div className='relative flex flex-col gap-3'>
         <h1 className='text-2xl leading-snug font-bold tracking-wide text-orange-600 md:text-3xl dark:text-orange-400'>
           汇黎安跨校所长
@@ -26,7 +22,6 @@ export function BrandPanel({ className, children }: { className?: string; childr
           building teams united for innovation.
         </p>
       </div>
-      {children && <div className='relative z-10 mt-2 flex flex-col items-center gap-3'>{children}</div>}
       {/* eslint-disable-next-line @next/next/no-img-element -- 纯装饰水印，不需要图片优化 */}
       <img
         src='/lingshui-zone.png'
@@ -35,6 +30,7 @@ export function BrandPanel({ className, children }: { className?: string; childr
         draggable={false}
         className='pointer-events-none relative mt-2 w-56 opacity-30 mix-blend-multiply blur-[3px] select-none dark:opacity-15 dark:mix-blend-normal'
       />
+      {children && <div className='relative z-10 -mt-4 flex flex-col items-center gap-3'>{children}</div>}
     </div>
   )
 }

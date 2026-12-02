@@ -14,9 +14,9 @@ export function Gate({ children }: { children: ReactNode }) {
   if (!ready) return null
   if (!signedIn) {
     return (
-      // 未登录：在宣传背景上直接给出登录/注册入口
-      <BrandPanel className='min-h-[calc(100svh-10rem)] rounded-2xl border'>
-        <p className='text-sm text-muted-foreground'>登录后即可查看和发布组队邀请，还没有账号就用邮箱注册一个吧</p>
+      // 未登录：宣传背景铺满整个内容区（抵消外层内边距），登录/注册入口放在虚化 logo 下方
+      <BrandPanel className='-mx-4 -my-4 min-h-[calc(100svh-3rem)] md:-my-6 md:min-h-[calc(100svh-4rem)] md:rounded-b-xl lg:-mx-6'>
+        <p className='max-w-xs text-sm text-muted-foreground sm:max-w-none'>登录后即可查看和发布组队邀请，还没有账号就用邮箱注册一个吧</p>
         <div className='flex gap-3'>
           <Button asChild size='lg' className='min-w-28 bg-orange-600 text-white hover:bg-orange-700 dark:bg-orange-600 dark:text-white dark:hover:bg-orange-500'>
             <Link href='/login'>登录</Link>
