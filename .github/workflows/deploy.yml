@@ -33,9 +33,7 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
-      - name: 类型检查
-        run: npx tsc --noEmit -p .
-
+      # next build 会先生成路由类型（LayoutProps 等）再做类型检查，不用单独跑 tsc
       - name: 构建
         run: npm run build
 
