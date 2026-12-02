@@ -1,11 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { IconClock, IconMapPin, IconSchool } from '@tabler/icons-react'
+import { IconChevronLeft, IconChevronRight, IconClock, IconMapPin, IconSchool } from '@tabler/icons-react'
+
+import { InviteDetail } from '@/components/team/invite-detail'
 
 import { useTeam } from '@/lib/store'
 import { inviteStatus, type Invite } from '@/lib/team'
 import { Badge } from '@/registry/new-york-v4/ui/badge'
+import { Button } from '@/registry/new-york-v4/ui/button'
 import { Input } from '@/registry/new-york-v4/ui/input'
 import {
   Sheet,
@@ -28,8 +31,11 @@ function haystack(i: Invite) {
 }
 
 export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { profile, invites } = useTeam()
+  const { profile, invites, openPanel } = useTeam()
   const [q, setQ] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
+  // 从最新的邀请列表里取，加入或举报后详情会同步刷新
+  const opened = openId ? invites.find((i) => i.id === openId) : undefined
   const terms = q.toLowerCase().split(' ').filter(Boolean)
   const results = terms.length
     ? invites.filter((i) => {
@@ -39,14 +45,34 @@ export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChang
     : []
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) setOpenId(null)
+        onOpenChange(v)
+      }}
+    >
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
           <SheetTitle>搜索</SheetTitle>
           <SheetDescription>按关键字检索组队邀请，可搜标题、地点、时间、要求、学校、兴趣等，多个关键字用空格隔开</SheetDescription>
         </SheetHeader>
         <div className='flex flex-col gap-4 px-4 pb-6'>
-          {!profile?.school ? (
+          {opened ? (
+            <>
+              <Button variant='ghost' size='sm' className='-ml-2 w-fit' onClick={() => setOpenId(null)}>
+                <IconChevronLeft /> 返回搜索结果
+              </Button>
+              <InviteDetail
+                invite={opened}
+                onMessage={(peer) => {
+                  setOpenId(null)
+                  onOpenChange(false)
+                  openPanel('messages', peer)
+                }}
+              />
+            </>
+          ) : !profile?.school ? (
             <p className='text-sm text-muted-foreground'>请先在「我的标签」填写学校，才能检索组队邀请。</p>
           ) : (
             <>
@@ -54,7 +80,12 @@ export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChang
               {terms.length > 0 && <p className='text-xs text-muted-foreground'>找到 {results.length} 条邀请</p>}
               <div className='flex flex-col gap-3'>
                 {results.map((i) => (
-                  <div key={i.id} className='flex flex-col gap-2 rounded-lg border p-3 text-sm'>
+                  <button
+                    key={i.id}
+                    type='button'
+                    onClick={() => setOpenId(i.id)}
+                    className='flex flex-col gap-2 rounded-lg border p-3 text-left text-sm transition-colors hover:border-orange-300 hover:bg-orange-50/60 dark:hover:border-orange-900 dark:hover:bg-orange-950/30'
+                  >
                     <div className='flex items-start justify-between gap-2'>
                       <span className='font-medium'>{i.what}</span>
                       <Badge variant='outline'>{i.category}</Badge>
@@ -79,9 +110,12 @@ export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                     </div>
                     <div className='flex items-center justify-between text-xs'>
                       <span className='text-muted-foreground'>{i.requirement}</span>
-                      <Badge variant='secondary'>{inviteStatus(i)}</Badge>
+                      <span className='flex shrink-0 items-center gap-1'>
+                        <Badge variant='secondary'>{inviteStatus(i)}</Badge>
+                        <IconChevronRight className='size-4 text-muted-foreground' />
+                      </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
                 {terms.length > 0 && results.length === 0 && (
                   <p className='py-6 text-center text-sm text-muted-foreground'>没有找到相关邀请，换个关键字试试</p>

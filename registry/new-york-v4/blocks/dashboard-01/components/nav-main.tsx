@@ -2,6 +2,7 @@
 
 import { IconCirclePlusFilled, IconMail, type Icon } from "@tabler/icons-react"
 
+import { useTeam } from "@/lib/store"
 import { Button } from "@/registry/new-york-v4/ui/button"
 import {
   SidebarGroup,
@@ -20,6 +21,7 @@ export function NavMain({
     icon?: Icon
   }[]
 }) {
+  const { openPanel, unreadMessages } = useTeam()
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
@@ -27,17 +29,22 @@ export function NavMain({
           <SidebarMenuItem className="flex items-center gap-2">
             <SidebarMenuButton
               tooltip="发布邀请"
-              className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+              onClick={() => (window.location.href = "/publish")}
+              className="min-w-8 bg-neutral-100 text-neutral-900 duration-200 ease-linear hover:bg-neutral-200 hover:text-neutral-900 active:bg-neutral-200 active:text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
             >
               <IconCirclePlusFilled />
               <span>发布邀请</span>
             </SidebarMenuButton>
             <Button
               size="icon"
-              className="size-8 group-data-[collapsible=icon]:opacity-0"
+              className="relative size-8 group-data-[collapsible=icon]:opacity-0"
               variant="outline"
+              onClick={() => openPanel("messages")}
             >
               <IconMail />
+              {unreadMessages > 0 && (
+                <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500 ring-2 ring-sidebar" />
+              )}
               <span className="sr-only">私信</span>
             </Button>
           </SidebarMenuItem>

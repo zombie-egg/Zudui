@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { cn } from 'cn'
 import { toast } from 'sonner'
 
-import { login } from '@/lib/auth'
+import { CodeButton } from '@/components/team/code-button'
+import { login, loginWithCode } from '@/lib/auth'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import {
   Card,
@@ -28,61 +29,91 @@ export function LoginForm({
 }: React.ComponentProps<'div'>) {
   const router = useRouter()
   const [busy, setBusy] = React.useState(false)
+  // 两种登录方式：密码 / 邮箱验证码
+  const [mode, setMode] = React.useState<'password' | 'code'>('password')
+  const emailRef = React.useRef<HTMLInputElement>(null)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     setBusy(true)
-    const r = await login(String(f.get('email') ?? ''), String(f.get('password') ?? ''))
+    const email = String(f.get('email') ?? '')
+    const r = mode === 'password' ? await login(email, String(f.get('password') ?? '')) : await loginWithCode(email, String(f.get('code') ?? ''))
     setBusy(false)
     if (!r.ok) {
-      toast.error(r.error ?? 'Login failed')
+      toast.error(r.error ?? '登录失败')
       return
     }
     router.push('/')
+    router.refresh()
   }
 
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle>Login to your account</CardTitle>
+          <CardTitle>登录账号</CardTitle>
           <CardDescription>
-            Enter your email below to login to your account
+            {mode === 'password' ? '输入邮箱和密码登录组队大厅' : '输入邮箱，用收到的 6 位验证码登录'}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className='mb-5 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm'>
+            {(['password', 'code'] as const).map((m) => (
+              <button
+                key={m}
+                type='button'
+                onClick={() => setMode(m)}
+                className={cn('rounded-md py-1.5 transition', mode === m ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground')}
+              >
+                {m === 'password' ? '密码登录' : '验证码登录'}
+              </button>
+            ))}
+          </div>
           <form onSubmit={onSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor='email'>Email</FieldLabel>
+                <FieldLabel htmlFor='email'>邮箱</FieldLabel>
                 <Input
                   id='email'
                   name='email'
                   type='email'
                   placeholder='m@example.com'
+                  ref={emailRef}
+                  autoComplete='email'
                   required
                 />
               </Field>
+              {mode === 'password' ? (
+                <Field>
+                  <div className='flex items-center'>
+                    <FieldLabel htmlFor='password'>密码</FieldLabel>
+                    <button
+                      type='button'
+                      onClick={() => setMode('code')}
+                      className='ml-auto inline-block text-sm underline-offset-4 hover:underline'
+                    >
+                      忘记密码？用验证码登录
+                    </button>
+                  </div>
+                  <Input id='password' name='password' type='password' autoComplete='current-password' required />
+                </Field>
+              ) : (
+                <Field>
+                  <FieldLabel htmlFor='code'>验证码</FieldLabel>
+                  <div className='flex gap-2'>
+                    <Input id='code' name='code' inputMode='numeric' autoComplete='one-time-code' maxLength={6} pattern='\d{6}' placeholder='6 位数字' required />
+                    <CodeButton email={() => emailRef.current?.value ?? ''} purpose='login' />
+                  </div>
+                </Field>
+              )}
               <Field>
-                <div className='flex items-center'>
-                  <FieldLabel htmlFor='password'>Password</FieldLabel>
-                  <a
-                    href='#'
-                    className='ml-auto inline-block text-sm underline-offset-4 hover:underline'
-                  >
-                    Forgot your password?
-                  </a>
-                </div>
-                <Input id='password' name='password' type='password' required />
-              </Field>
-              <Field>
-                <Button type='submit' disabled={busy}>Login</Button>
+                <Button type='submit' disabled={busy}>登录</Button>
                 <Button variant='outline' type='button'>
-                  Login with Google
+                  使用 Google 登录
                 </Button>
                 <FieldDescription className='text-center'>
-                  Don&apos;t have an account? <a href='/register'>Sign up</a>
+                  还没有账号？<a href='/register'>去注册</a>
                 </FieldDescription>
               </Field>
             </FieldGroup>

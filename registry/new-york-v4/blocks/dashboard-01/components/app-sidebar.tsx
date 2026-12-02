@@ -6,11 +6,13 @@ import {
   IconChartBar,
   IconDashboard,
   IconDatabase,
-  IconFileDescription,
+  IconCategory,
+  IconDeviceGamepad2,
   IconFolder,
   IconHelp,
   IconListDetails,
   IconReport,
+  IconRun,
   IconSearch,
   IconSettings,
   IconUsers,
@@ -44,10 +46,15 @@ const data = {
     { title: "帮助", url: "#", icon: IconHelp },
     { title: "搜索", url: "#", icon: IconSearch },
   ],
+  // 点击分类进入邀请卡片页并按该分类筛选
   documents: [
-    { name: "语言搭子", url: "/lobby", icon: IconDatabase },
-    { name: "考研搭子", url: "/lobby", icon: IconReport },
-    { name: "运动搭子", url: "/lobby", icon: IconFileDescription },
+    { name: "语言搭子", url: "/lobby?c=语言搭子", icon: IconDatabase },
+    { name: "考研搭子", url: "/lobby?c=考研搭子", icon: IconReport },
+    { name: "运动搭子", url: "/lobby?c=运动搭子", icon: IconRun },
+    { name: "娱乐搭子", url: "/lobby?c=娱乐搭子", icon: IconDeviceGamepad2 },
+    { name: "学习搭子", url: "/lobby?c=学习搭子", icon: IconListDetails },
+    { name: "旅行搭子", url: "/lobby?c=旅行搭子", icon: IconChartBar },
+    { name: "其他搭子", url: "/lobby?c=其他搭子", icon: IconCategory },
   ],
 }
 

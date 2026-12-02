@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import {
   IconDots,
   IconFolder,
@@ -25,6 +26,30 @@ import {
   useSidebar,
 } from "@/registry/new-york-v4/ui/sidebar"
 
+// "更多"的展开状态存在 sessionStorage 里：点分类会整页跳转，组件重新挂载后仍保持展开
+const MORE_KEY = "zudui:nav-more"
+const MORE_EVENT = "zudui:nav-more"
+
+function readMore() {
+  try {
+    return sessionStorage.getItem(MORE_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+function writeMore(v: boolean) {
+  try {
+    sessionStorage.setItem(MORE_KEY, v ? "1" : "0")
+  } catch {}
+  window.dispatchEvent(new Event(MORE_EVENT))
+}
+
+function subscribeMore(cb: () => void) {
+  window.addEventListener(MORE_EVENT, cb)
+  return () => window.removeEventListener(MORE_EVENT, cb)
+}
+
 export function NavDocuments({
   items,
 }: {
@@ -35,12 +60,14 @@ export function NavDocuments({
   }[]
 }) {
   const { isMobile } = useSidebar()
+  const all = React.useSyncExternalStore(subscribeMore, readMore, () => false)
+  const list = all ? items : items.slice(0, 3)
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>搭子分类</SidebarGroupLabel>
       <SidebarMenu>
-        {items.map((item) => (
+        {list.map((item) => (
           <SidebarMenuItem key={item.name}>
             <SidebarMenuButton asChild>
               <a href={item.url}>
@@ -80,12 +107,14 @@ export function NavDocuments({
             </DropdownMenu>
           </SidebarMenuItem>
         ))}
-        <SidebarMenuItem>
-          <SidebarMenuButton className="text-sidebar-foreground/70">
-            <IconDots className="text-sidebar-foreground/70" />
-            <span>更多</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
+        {items.length > 3 && (
+          <SidebarMenuItem>
+            <SidebarMenuButton className="text-sidebar-foreground/70" onClick={() => writeMore(!all)}>
+              <IconDots className="text-sidebar-foreground/70" />
+              <span>{all ? "收起" : "更多"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
     </SidebarGroup>
   )

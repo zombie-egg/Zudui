@@ -18,9 +18,10 @@ export function InviteForm({ onPublished }: { onPublished?: () => void }) {
   const [where, setWhere] = useState('')
   const [when, setWhen] = useState('')
   const [requirement, setRequirement] = useState('')
+  const [limit, setLimit] = useState('2')
 
   const submit = () => {
-    const r = publish({ category, what, where, when, requirement })
+    const r = publish({ category, what, where, when, requirement, limit: Number(limit) })
     if (!r.ok) {
       toast.error(r.error)
       return
@@ -46,7 +47,7 @@ export function InviteForm({ onPublished }: { onPublished?: () => void }) {
             <div className='flex flex-wrap gap-2'>
               {CATEGORIES.map((c) => (
                 <button key={c} type='button' onClick={() => setCategory(c)}>
-                  <Badge variant={category === c ? 'default' : 'outline'}>{c}</Badge>
+                  <Badge variant={category === c ? 'selected' : 'outline'}>{c}</Badge>
                 </button>
               ))}
             </div>
@@ -68,6 +69,10 @@ export function InviteForm({ onPublished }: { onPublished?: () => void }) {
           <Field>
             <FieldLabel htmlFor='req'>对搭子的要求</FieldLabel>
             <Input id='req' value={requirement} onChange={(e) => setRequirement(e.target.value)} placeholder='如：希望是E人 / 英语词汇量四级以上' />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor='limit'>人数上限（含你自己，2-10）</FieldLabel>
+            <Input id='limit' type='number' min={2} max={10} value={limit} onChange={(e) => setLimit(e.target.value)} />
           </Field>
           <Field>
             <Button type='button' onClick={submit}>发布邀请</Button>

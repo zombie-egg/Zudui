@@ -40,7 +40,7 @@ function Chips({
             type='button'
             onClick={() => onChange(single ? (on ? [] : [o]) : on ? value.filter((x) => x !== o) : [...value, o])}
           >
-            <Badge variant={on ? 'default' : 'outline'}>{o}</Badge>
+            <Badge variant={on ? 'selected' : 'outline'}>{o}</Badge>
           </button>
         )
       })}
@@ -53,12 +53,16 @@ export function ProfileForm({ onSaved }: { onSaved?: () => void }) {
   const [p, setP] = useState<Profile>(profile ?? { school: '', interests: [], learningLangs: [], games: [] })
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((x) => ({ ...x, [k]: v }))
 
-  const submit = () => {
+  const submit = async () => {
     if (!p.school.trim()) {
       toast.error('请先填写院校信息，才能进入组队大厅')
       return
     }
-    saveProfile({ ...p, school: p.school.trim() })
+    const r = await saveProfile({ ...p, school: p.school.trim() })
+    if (!r.ok) {
+      toast.error(r.error ?? '保存失败')
+      return
+    }
     toast.success('标签已保存')
     onSaved?.()
   }

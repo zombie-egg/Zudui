@@ -53,6 +53,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table"
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
+import { CATEGORIES } from "@/lib/team"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -221,7 +222,7 @@ const columns = columnHelper.columns([
     cell: ({ row }) => (
       <Badge variant="outline" className="px-1.5 text-muted-foreground">
         {row.original.status === "已满员" ? (
-          <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
+          <IconCircleCheckFilled className="fill-neutral-500 dark:fill-neutral-400" />
         ) : (
           <IconLoader />
         )}
@@ -377,6 +378,8 @@ export function DataTable({
     setData(initialData)
   }, [initialData])
   const [view, setView] = React.useState("all")
+  const [statusFilter, setStatusFilter] = React.useState("all")
+  const [query, setQuery] = React.useState("")
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] =
     React.useState<ColumnVisibilityState>({})
@@ -398,11 +401,13 @@ export function DataTable({
   const viewData = React.useMemo(
     () =>
       data.filter((row) => {
-        if (view === "all") return true
-        if (view === "mine") return !!mySchool && row.school === mySchool
-        return row.type === view
+        const categoryMatch = view === "all" ? true : view === "mine" ? !!mySchool && row.school === mySchool : row.type === view
+        const statusMatch = statusFilter === "all" || row.status === statusFilter
+        const term = query.trim().toLocaleLowerCase()
+        const queryMatch = !term || `${row.header} ${row.type} ${row.status} ${row.school ?? ""} ${row.reviewer}`.toLocaleLowerCase().includes(term)
+        return categoryMatch && statusMatch && queryMatch
       }),
-    [data, view, mySchool]
+    [data, view, mySchool, statusFilter, query]
   )
   const countOf = (type: string) =>
     data.filter((row) => row.type === type).length
@@ -468,23 +473,41 @@ export function DataTable({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部邀请</SelectItem>
-            <SelectItem value="语言搭子">语言搭子</SelectItem>
-            <SelectItem value="考研搭子">考研搭子</SelectItem>
+            {CATEGORIES.map((c) => (
+              <SelectItem key={c} value={c}>{c}</SelectItem>
+            ))}
             <SelectItem value="mine">我的学校</SelectItem>
           </SelectContent>
         </Select>
         <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
           <TabsTrigger value="all">全部邀请</TabsTrigger>
-          <TabsTrigger value="语言搭子">
-            语言搭子 <Badge variant="secondary">{countOf("语言搭子")}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="考研搭子">
-            考研搭子 <Badge variant="secondary">{countOf("考研搭子")}</Badge>
-          </TabsTrigger>
+          {CATEGORIES.map((c) => (
+            <TabsTrigger key={c} value={c}>
+              {c.replace("搭子", "")} <Badge variant="secondary">{countOf(c)}</Badge>
+            </TabsTrigger>
+          ))}
           <TabsTrigger value="mine">我的学校</TabsTrigger>
         </TabsList>
-        <div className="flex items-center gap-2">
-          <DropdownMenu>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索邀请…"
+              className="h-8 w-36 sm:w-48"
+              aria-label="搜索邀请"
+            />
+            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}>
+              <SelectTrigger size="sm" className="w-32" aria-label="按状态筛选">
+                <SelectValue placeholder="全部状态" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部状态</SelectItem>
+                <SelectItem value="招募中">招募中</SelectItem>
+                <SelectItem value="已满员">已满员</SelectItem>
+                <SelectItem value="已结束">已结束</SelectItem>
+              </SelectContent>
+            </Select>
+            <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
                 <IconLayoutColumns />
@@ -782,22 +805,9 @@ function TableCellViewer({ item }: { item: z.infer<typeof schema> }) {
                     <SelectValue placeholder="选择类型" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="语言搭子">
-                      语言搭子
-                    </SelectItem>
-                    <SelectItem value="考研搭子">
-                      考研搭子
-                    </SelectItem>
-                    <SelectItem value="运动搭子">
-                      运动搭子
-                    </SelectItem>
-                    <SelectItem value="娱乐搭子">娱乐搭子</SelectItem>
-                    <SelectItem value="学习搭子">学习搭子</SelectItem>
-                    <SelectItem value="其他">
-                      其他
-                    </SelectItem>
-                    <SelectItem value="旅行搭子">旅行搭子</SelectItem>
-                    <SelectItem value="自习搭子">自习搭子</SelectItem>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

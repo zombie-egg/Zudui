@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, Legend, XAxis } from "recharts"
 
+import { useTeam } from "@/lib/store"
 import { useIsMobile } from "@/registry/new-york-v4/hooks/use-mobile"
 import {
   Card,
@@ -32,99 +33,6 @@ import {
 
 export const description = "An interactive area chart"
 
-const chartData = [
-  { date: "2026-09-03", desktop: 38, mobile: 19 },
-  { date: "2026-09-04", desktop: 60, mobile: 31 },
-  { date: "2026-09-05", desktop: 58, mobile: 31 },
-  { date: "2026-09-06", desktop: 71, mobile: 39 },
-  { date: "2026-09-07", desktop: 55, mobile: 30 },
-  { date: "2026-09-08", desktop: 53, mobile: 30 },
-  { date: "2026-09-09", desktop: 62, mobile: 35 },
-  { date: "2026-09-10", desktop: 59, mobile: 34 },
-  { date: "2026-09-11", desktop: 69, mobile: 40 },
-  { date: "2026-09-12", desktop: 78, mobile: 46 },
-  { date: "2026-09-13", desktop: 72, mobile: 43 },
-  { date: "2026-09-14", desktop: 53, mobile: 31 },
-  { date: "2026-09-15", desktop: 58, mobile: 34 },
-  { date: "2026-09-16", desktop: 52, mobile: 31 },
-  { date: "2026-09-17", desktop: 57, mobile: 33 },
-  { date: "2026-09-18", desktop: 64, mobile: 37 },
-  { date: "2026-09-19", desktop: 55, mobile: 31 },
-  { date: "2026-09-20", desktop: 61, mobile: 34 },
-  { date: "2026-09-21", desktop: 43, mobile: 24 },
-  { date: "2026-09-22", desktop: 37, mobile: 20 },
-  { date: "2026-09-23", desktop: 42, mobile: 22 },
-  { date: "2026-09-24", desktop: 37, mobile: 19 },
-  { date: "2026-09-25", desktop: 40, mobile: 20 },
-  { date: "2026-09-26", desktop: 48, mobile: 24 },
-  { date: "2026-09-27", desktop: 44, mobile: 21 },
-  { date: "2026-09-28", desktop: 43, mobile: 20 },
-  { date: "2026-09-29", desktop: 40, mobile: 19 },
-  { date: "2026-09-30", desktop: 38, mobile: 17 },
-  { date: "2026-10-01", desktop: 47, mobile: 21 },
-  { date: "2026-10-02", desktop: 58, mobile: 26 },
-  { date: "2026-10-03", desktop: 56, mobile: 25 },
-  { date: "2026-10-04", desktop: 69, mobile: 30 },
-  { date: "2026-10-05", desktop: 54, mobile: 23 },
-  { date: "2026-10-06", desktop: 53, mobile: 23 },
-  { date: "2026-10-07", desktop: 63, mobile: 27 },
-  { date: "2026-10-08", desktop: 62, mobile: 27 },
-  { date: "2026-10-09", desktop: 89, mobile: 39 },
-  { date: "2026-10-10", desktop: 86, mobile: 38 },
-  { date: "2026-10-11", desktop: 83, mobile: 38 },
-  { date: "2026-10-12", desktop: 74, mobile: 34 },
-  { date: "2026-10-13", desktop: 70, mobile: 33 },
-  { date: "2026-10-14", desktop: 66, mobile: 32 },
-  { date: "2026-10-15", desktop: 72, mobile: 35 },
-  { date: "2026-10-16", desktop: 84, mobile: 42 },
-  { date: "2026-10-17", desktop: 76, mobile: 39 },
-  { date: "2026-10-18", desktop: 83, mobile: 44 },
-  { date: "2026-10-19", desktop: 60, mobile: 32 },
-  { date: "2026-10-20", desktop: 64, mobile: 35 },
-  { date: "2026-10-21", desktop: 58, mobile: 32 },
-  { date: "2026-10-22", desktop: 52, mobile: 29 },
-  { date: "2026-10-23", desktop: 71, mobile: 41 },
-  { date: "2026-10-24", desktop: 63, mobile: 37 },
-  { date: "2026-10-25", desktop: 57, mobile: 33 },
-  { date: "2026-10-26", desktop: 51, mobile: 30 },
-  { date: "2026-10-27", desktop: 47, mobile: 28 },
-  { date: "2026-10-28", desktop: 43, mobile: 25 },
-  { date: "2026-10-29", desktop: 50, mobile: 29 },
-  { date: "2026-10-30", desktop: 60, mobile: 35 },
-  { date: "2026-10-31", desktop: 70, mobile: 41 },
-  { date: "2026-11-01", desktop: 68, mobile: 39 },
-  { date: "2026-11-02", desktop: 53, mobile: 30 },
-  { date: "2026-11-03", desktop: 63, mobile: 36 },
-  { date: "2026-11-04", desktop: 62, mobile: 34 },
-  { date: "2026-11-05", desktop: 61, mobile: 33 },
-  { date: "2026-11-06", desktop: 89, mobile: 48 },
-  { date: "2026-11-07", desktop: 88, mobile: 46 },
-  { date: "2026-11-08", desktop: 86, mobile: 44 },
-  { date: "2026-11-09", desktop: 78, mobile: 39 },
-  { date: "2026-11-10", desktop: 76, mobile: 37 },
-  { date: "2026-11-11", desktop: 85, mobile: 41 },
-  { date: "2026-11-12", desktop: 82, mobile: 39 },
-  { date: "2026-11-13", desktop: 98, mobile: 45 },
-  { date: "2026-11-14", desktop: 107, mobile: 49 },
-  { date: "2026-11-15", desktop: 101, mobile: 45 },
-  { date: "2026-11-16", desktop: 75, mobile: 33 },
-  { date: "2026-11-17", desktop: 81, mobile: 35 },
-  { date: "2026-11-18", desktop: 75, mobile: 33 },
-  { date: "2026-11-19", desktop: 69, mobile: 30 },
-  { date: "2026-11-20", desktop: 92, mobile: 40 },
-  { date: "2026-11-21", desktop: 84, mobile: 37 },
-  { date: "2026-11-22", desktop: 89, mobile: 39 },
-  { date: "2026-11-23", desktop: 65, mobile: 29 },
-  { date: "2026-11-24", desktop: 59, mobile: 27 },
-  { date: "2026-11-25", desktop: 65, mobile: 30 },
-  { date: "2026-11-26", desktop: 59, mobile: 28 },
-  { date: "2026-11-27", desktop: 69, mobile: 33 },
-  { date: "2026-11-28", desktop: 77, mobile: 38 },
-  { date: "2026-11-29", desktop: 73, mobile: 37 },
-  { date: "2026-11-30", desktop: 55, mobile: 28 },
-  { date: "2026-12-01", desktop: 64, mobile: 34 },
-]
-
 const chartConfig = {
   visitors: {
     label: "数量",
@@ -135,12 +43,13 @@ const chartConfig = {
   },
   mobile: {
     label: "匹配数",
-    color: "oklch(0.45 0.06 165)",
+    color: "oklch(0.65 0.05 165)",
   },
 } satisfies ChartConfig
 
 export function ChartAreaInteractive() {
   const isMobile = useIsMobile()
+  const { chart: chartData } = useTeam()
   const [timeRange, setTimeRange] = React.useState("90d")
 
   React.useEffect(() => {
@@ -151,7 +60,7 @@ export function ChartAreaInteractive() {
 
   const filteredData = chartData.filter((item) => {
     const date = new Date(item.date)
-    const referenceDate = new Date("2026-12-01")
+    const referenceDate = new Date()
     let daysToSubtract = 90
     if (timeRange === "30d") {
       daysToSubtract = 30
@@ -268,19 +177,23 @@ export function ChartAreaInteractive() {
                 />
               }
             />
+            <Legend
+              verticalAlign="top"
+              align="left"
+              height={28}
+              formatter={(value) => chartConfig[value as keyof typeof chartConfig]?.label ?? value}
+            />
             <Area
               dataKey="mobile"
               type="natural"
               fill="url(#fillMobile)"
               stroke="var(--color-mobile)"
-              stackId="a"
             />
             <Area
               dataKey="desktop"
               type="natural"
               fill="url(#fillDesktop)"
               stroke="var(--color-desktop)"
-              stackId="a"
             />
           </AreaChart>
         </ChartContainer>

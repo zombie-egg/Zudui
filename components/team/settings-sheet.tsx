@@ -28,21 +28,31 @@ export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     if (open) setNickname(profile?.nickname ?? '')
   }, [open, profile])
 
-  const save = () => {
+  const save = async () => {
     if (hasContactInfo(nickname)) {
       toast.error('昵称里不能留微信号、QQ、手机号或二维码')
       return
     }
     const base: Profile = profile ?? { school: '', interests: [], learningLangs: [], games: [] }
-    saveProfile({ ...base, nickname: nickname.trim() })
+    if (!base.school) {
+      toast.error('请先在「我的标签」填写学校')
+      return
+    }
+    const r = await saveProfile({ ...base, nickname: nickname.trim() })
+    if (!r.ok) {
+      toast.error(r.error ?? '保存失败')
+      return
+    }
     toast.success('设置已保存')
     onOpenChange(false)
   }
 
   const clearAll = () => {
     try {
-      localStorage.removeItem('zudui:v1')
-      localStorage.removeItem('zudui:settings')
+      // 账号和邀请都在服务器上，这里只清本机的外观和通知设置，以及旧版本留下的本地数据
+      for (const k of ['zudui:v1', 'zudui:shared:v2', 'zudui:profiles:v2', 'zudui:accounts', 'zudui:session', 'zudui:links', 'zudui:links:owner-seeded', 'zudui:settings']) {
+        localStorage.removeItem(k)
+      }
     } catch {}
     location.reload()
   }
@@ -52,7 +62,7 @@ export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenCha
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
           <SheetTitle>设置</SheetTitle>
-          <SheetDescription>昵称点保存后生效，外观和通知立即生效，设置保存在本机</SheetDescription>
+          <SheetDescription>昵称点保存后生效；外观和通知立即生效，只保存在这台设备上</SheetDescription>
         </SheetHeader>
         <div className='flex flex-col gap-6 px-4'>
           <FieldGroup>
@@ -79,7 +89,7 @@ export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenCha
               <Button type='button' variant='outline' onClick={clearAll}>
                 清除本机数据
               </Button>
-              <FieldDescription>会清空标签、已发布的邀请、举报记录和设置，并刷新页面</FieldDescription>
+              <FieldDescription>只清空这台设备上的外观和通知设置，不影响账号和邀请</FieldDescription>
             </Field>
           </FieldGroup>
         </div>

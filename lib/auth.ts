@@ -1,52 +1,50 @@
-// 本地演示账号：数据只存在浏览器里，没有后端，接小程序用户体系时替换
-const ACC = 'zudui:accounts'
-const SES = 'zudui:session'
-
-type Account = { name: string; email: string; hash: string }
+// 浏览器端的账号接口：全部走服务端 /api/auth/*，登录态是 httpOnly cookie，前端拿不到 token
 type Result = { ok: boolean; error?: string }
 
-async function sha(s: string) {
-  if (!globalThis.crypto?.subtle) return 'plain:' + s
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
-  return Array.from(new Uint8Array(b))
-    .map((x) => x.toString(16).padStart(2, '0'))
-    .join('')
-}
-
-function read(): Account[] {
+export async function post(url: string, body: unknown = {}): Promise<Result & Record<string, unknown>> {
   try {
-    return JSON.parse(localStorage.getItem(ACC) ?? '[]')
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const j = await r.json().catch(() => ({}))
+    return { ok: r.ok && j.ok !== false, ...j, error: j.error ?? (r.ok ? undefined : '网络异常，请稍后再试') }
   } catch {
-    return []
+    return { ok: false, error: '网络异常，请检查网络后再试' }
   }
 }
 
-export async function register(name: string, email: string, password: string): Promise<Result> {
-  const e = email.trim().toLowerCase()
-  const list = read()
-  if (list.some((a) => a.email === e)) return { ok: false, error: 'This email is already registered' }
-  list.push({ name: name.trim(), email: e, hash: await sha(password) })
+const changed = () => {
   try {
-    localStorage.setItem(ACC, JSON.stringify(list))
-    localStorage.setItem(SES, e)
-  } catch {
-    return { ok: false, error: 'Storage is unavailable in this browser' }
-  }
-  return { ok: true }
+    window.dispatchEvent(new Event('zudui:session'))
+  } catch {}
+}
+
+export const sendCode = (email: string, purpose: 'register' | 'login') => post('/api/auth/code', { email, purpose })
+
+export async function register(name: string, email: string, password: string, code: string): Promise<Result> {
+  const r = await post('/api/auth/register', { name, email, password, code })
+  if (r.ok) changed()
+  return r
 }
 
 export async function login(email: string, password: string): Promise<Result> {
-  const e = email.trim().toLowerCase()
-  const a = read().find((x) => x.email === e)
-  if (!a || a.hash !== (await sha(password))) return { ok: false, error: 'Invalid email or password' }
-  try {
-    localStorage.setItem(SES, e)
-  } catch {}
-  return { ok: true }
+  const r = await post('/api/auth/login', { email, password })
+  if (r.ok) changed()
+  return r
 }
 
-export function logout() {
-  try {
-    localStorage.removeItem(SES)
-  } catch {}
+export async function loginWithCode(email: string, code: string): Promise<Result> {
+  const r = await post('/api/auth/login', { email, code })
+  if (r.ok) changed()
+  return r
+}
+
+export async function logout() {
+  await post('/api/auth/logout')
+  changed()
+}
+
+// 只能切换到已经互相关联的账号，服务端会再校验一次
+export async function switchTo(email: string): Promise<Result> {
+  const r = await post('/api/auth/switch', { email })
+  if (r.ok) changed()
+  return r
 }

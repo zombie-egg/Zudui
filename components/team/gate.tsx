@@ -9,8 +9,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/reg
 
 // 未填写院校信息的用户不能使用组队大厅
 export function Gate({ children }: { children: ReactNode }) {
-  const { ready, profile } = useTeam()
+  const { ready, profile, signedIn } = useTeam()
   if (!ready) return null
+  if (!signedIn) {
+    return (
+      <Card className='mx-auto w-full max-w-md'>
+        <CardHeader>
+          <CardTitle>请先登录</CardTitle>
+          <CardDescription>登录后才能查看和发布组队邀请。还没有账号的话，用邮箱注册一个吧。</CardDescription>
+        </CardHeader>
+        <CardContent className='flex gap-2'>
+          <Button asChild>
+            <Link href='/login'>登录</Link>
+          </Button>
+          <Button asChild variant='outline'>
+            <Link href='/register'>注册</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
   if (!profile?.school) {
     return (
       <Card className='mx-auto w-full max-w-md'>

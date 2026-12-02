@@ -1,0 +1,63 @@
+# 推送到 main 分支后自动构建并部署到 zudui.lianxiaoji.cn
+# 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 里配置：
+#   DEPLOY_SSH_KEY      deploy 用户的 SSH 私钥
+#   DEPLOY_KNOWN_HOSTS  服务器的 SSH 主机公钥（ssh-keyscan 的输出）
+#   DEPLOY_HOST         服务器 IP
+# 应用自己的密钥（DeepSeek、QQ 邮箱授权码）只放在服务器的 /etc/zudui.env，不放在这里
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npx tsc --noEmit -p .
+
+      - name: 构建
+        run: npm run build
+
+      - name: 打包 standalone
+        run: |
+          cp -R public .next/standalone/
+          cp -R .next/static .next/standalone/.next/
+          tar -czf release.tar.gz -C .next/standalone .
+
+      - name: 上传并发布
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          NAME="release-${GITHUB_SHA}.tar.gz"
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes release.tar.gz "deploy@${HOST}:/opt/zudui/incoming/${NAME}"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "deploy@${HOST}" "/opt/zudui/bin/release.sh /opt/zudui/incoming/${NAME}"
+
+      - name: 线上检查
+        run: curl -fsS --max-time 20 -o /dev/null -w '%{http_code}\n' https://zudui.lianxiaoji.cn/api/state

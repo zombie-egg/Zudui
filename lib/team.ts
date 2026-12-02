@@ -14,12 +14,13 @@ export type Profile = {
   games: string[]
 }
 
-export const CATEGORIES = ['语言搭子', '考研搭子', '运动搭子', '娱乐搭子', '学习搭子', '旅行搭子'] as const
+export const CATEGORIES = ['语言搭子', '考研搭子', '运动搭子', '娱乐搭子', '学习搭子', '旅行搭子', '其他搭子'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export type Invite = {
   id: string
   author: string
+  authorId?: string
   school: string
   category: Category
   what: string
@@ -60,28 +61,75 @@ export function hasContactInfo(...texts: string[]): boolean {
   return CONTACT_PATTERNS.some((r) => r.test(t))
 }
 
-function overlap(a: string[], b: string[]): number {
-  const set = new Set(b)
-  return a.filter((x) => set.has(x)).length
+export type JoinEvent = { inviteId: string; userId: string; at: number }
+// kind 为 link 时是「关联许可」请求，status 记录对方是否同意
+export type Message = {
+  id: string
+  from: string
+  to: string
+  text: string
+  at: number
+  read: boolean
+  kind?: 'link'
+  status?: 'pending' | 'accepted' | 'declined'
+}
+export type Notice = { id: string; to: string; text: string; at: number; read: boolean }
+export type Result = { ok: boolean; error?: string }
+
+// closed 记录状态被翻转过的邀请：发起人结束或重新开放都记在这里
+export type Shared = {
+  mine: Invite[]
+  banned: string[]
+  joinLog: JoinEvent[]
+  closed: string[]
+  messages: Message[]
+  notices: Notice[]
 }
 
-// 匹配度 0-100：兴趣最重，其次游戏、语言互补，再到学校/专业/MBTI/年级
-export function matchScore(me: Profile, other: Profile): number {
-  const max = 3 * 4 + 2 * 3 + 3 * 2 + 2 + 1 + 1 + 1
-  let s = 0
-  s += 3 * Math.min(overlap(me.interests, other.interests), 4)
-  s += 2 * Math.min(overlap(me.games, other.games), 3)
-  if (me.nativeLang && other.learningLangs.includes(me.nativeLang)) s += 3
-  if (other.nativeLang && me.learningLangs.includes(other.nativeLang)) s += 3
-  if (me.school && me.school === other.school) s += 2
-  if (me.major && me.major === other.major) s += 1
-  if (me.mbti && me.mbti === other.mbti) s += 1
-  if (me.grade && me.grade === other.grade) s += 1
-  return Math.round((s / max) * 100)
+export const EMPTY_SHARED: Shared = { mine: [], banned: [], joinLog: [], closed: [], messages: [], notices: [] }
+
+const p2 = (n: number) => String(n).padStart(2, '0')
+export const ymd = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+}
+export const fmtTime = (t: number) => {
+  const d = new Date(t)
+  return `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`
 }
 
-export function rankInvites(me: Profile, invites: Invite[]) {
-  return invites
-    .map((i) => ({ invite: i, score: matchScore(me, i.profile) }))
-    .sort((a, b) => b.score - a.score)
+// 匹配时间：种子邀请里已加入的人按发布后每隔 2 小时一人推算，真实加入取 joinLog
+export function matchTimes(raw: Invite[], log: JoinEvent[]): number[] {
+  const t: number[] = []
+  for (const i of raw) for (let k = 1; k < (i.joined ?? 1); k++) t.push(i.createdAt + k * 2 * 3600e3)
+  for (const e of log) t.push(e.at)
+  return t
+}
+
+// 趋势图数据：desktop 是每天发布的邀请数，mobile 是每天的匹配（加入）数
+export function buildChart(raw: Invite[], log: JoinEvent[], days = 90, now = Date.now()) {
+  const map = new Map<string, { desktop: number; mobile: number }>()
+  for (let d = days - 1; d >= 0; d--) map.set(ymd(now - d * 86400e3), { desktop: 0, mobile: 0 })
+  for (const i of raw) {
+    const r = map.get(ymd(i.createdAt))
+    if (r) r.desktop++
+  }
+  for (const t of matchTimes(raw, log)) {
+    const r = map.get(ymd(t))
+    if (r) r.mobile++
+  }
+  return [...map].map(([date, v]) => ({ date, ...v }))
+}
+
+export function lobbyStats(invites: Invite[], userCount: number, now = Date.now()) {
+  const day = 86400e3
+  const total = invites.length
+  const today = invites.filter((i) => now - i.createdAt < day).length
+  const recent = invites.filter((i) => now - i.createdAt < 7 * day).length
+  const open = invites.filter((i) => inviteStatus(i) === '招募中').length
+  const full = invites.filter((i) => inviteStatus(i) === '已满员').length
+  const matched = invites.reduce((s, i) => s + Math.max(0, (i.joined ?? 1) - 1), 0)
+  const withMatch = invites.filter((i) => (i.joined ?? 1) > 1).length
+  const rate = total ? Math.round((withMatch / total) * 1000) / 10 : 0
+  return { total, today, recent, open, full, matched, withMatch, rate, userCount }
 }
