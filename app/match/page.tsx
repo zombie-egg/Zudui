@@ -36,19 +36,19 @@ const DIM_COLOR: Record<Dim, string> = {
 function CardBack({ glow }: { glow?: boolean }) {
   return (
     <div
-      className='absolute inset-0 overflow-hidden rounded-xl border-2 border-amber-200/80 bg-gradient-to-br from-orange-500 via-orange-600 to-rose-700 [backface-visibility:hidden]'
+      className='absolute inset-0 overflow-hidden rounded-xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-emerald-100 to-teal-200 shadow-sm [backface-visibility:hidden] dark:border-emerald-800 dark:from-emerald-950 dark:via-emerald-900 dark:to-teal-900'
       style={glow ? { animation: 'zd-glow 1.2s ease-in-out infinite' } : undefined}
     >
       <svg viewBox='0 0 100 150' className='size-full' aria-hidden>
-        <rect x='6' y='6' width='88' height='138' rx='7' fill='none' stroke='#fde68a' strokeOpacity='0.7' strokeWidth='1.2' />
-        <rect x='11' y='11' width='78' height='128' rx='5' fill='none' stroke='#fde68a' strokeOpacity='0.35' strokeWidth='0.8' strokeDasharray='2 2' />
-        <g transform='translate(50 75)' fill='none' stroke='#fef3c7' strokeOpacity='0.9'>
+        <rect x='6' y='6' width='88' height='138' rx='7' fill='none' stroke='#059669' strokeOpacity='0.45' strokeWidth='1.2' />
+        <rect x='11' y='11' width='78' height='128' rx='5' fill='none' stroke='#059669' strokeOpacity='0.25' strokeWidth='0.8' strokeDasharray='2 2' />
+        <g transform='translate(50 75)' fill='none' stroke='#047857' strokeOpacity='0.55'>
           <circle r='22' strokeWidth='1' />
           <circle r='15' strokeWidth='0.6' strokeOpacity='0.6' />
           {Array.from({ length: 8 }, (_, i) => (
             <line key={i} x1='0' y1='-22' x2='0' y2='-30' strokeWidth='1' transform={`rotate(${i * 45})`} />
           ))}
-          <path d='M-6 -8 A10 10 0 1 0 6 -8 A8 8 0 1 1 -6 -8 Z' fill='#fef3c7' fillOpacity='0.9' stroke='none' />
+          <path d='M-6 -8 A10 10 0 1 0 6 -8 A8 8 0 1 1 -6 -8 Z' fill='#10b981' fillOpacity='0.55' stroke='none' />
         </g>
         {[
           [22, 26],
@@ -56,7 +56,7 @@ function CardBack({ glow }: { glow?: boolean }) {
           [22, 124],
           [78, 124],
         ].map(([x, y]) => (
-          <path key={`${x}-${y}`} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill='#fde68a' fillOpacity='0.85' />
+          <path key={`${x}-${y}`} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill='#34d399' fillOpacity='0.7' />
         ))}
       </svg>
     </div>
@@ -68,16 +68,16 @@ function CardFront({ r, rank }: { r: MatchResult; rank: number }) {
   return (
     <div
       className={`absolute inset-0 flex flex-col gap-1 overflow-hidden rounded-xl border-2 bg-gradient-to-b p-2 text-left [backface-visibility:hidden] [transform:rotateY(180deg)] sm:p-2.5 ${
-        best ? 'border-amber-300 from-amber-50 to-orange-100 dark:from-amber-950 dark:to-orange-950' : 'border-orange-200 from-white to-orange-50 dark:border-orange-900 dark:from-neutral-900 dark:to-orange-950/40'
+        best ? 'border-emerald-300 from-white to-emerald-100 dark:border-emerald-700 dark:from-emerald-950 dark:to-teal-950' : 'border-emerald-200 from-white to-emerald-50 dark:border-emerald-900 dark:from-neutral-900 dark:to-emerald-950/50'
       }`}
       style={best ? { animation: 'zd-glow 1.6s ease-in-out infinite' } : undefined}
     >
       <div className='flex items-center justify-between'>
-        <span className='text-[10px] font-medium text-orange-700 dark:text-orange-300'>{best ? '★ 最佳' : `第 ${rank + 1}`}</span>
+        <span className='text-[10px] font-medium text-emerald-700 dark:text-emerald-300'>{best ? '★ 最佳' : `第 ${rank + 1}`}</span>
         <span className='text-[10px] text-muted-foreground'>{r.invite.category.replace('搭子', '')}</span>
       </div>
       <div className='text-center'>
-        <div className='text-2xl leading-none font-bold text-orange-600 tabular-nums sm:text-3xl dark:text-orange-400'>{r.score}</div>
+        <div className='text-2xl leading-none font-bold text-emerald-600 tabular-nums sm:text-3xl dark:text-emerald-400'>{r.score}</div>
         <div className='text-[9px] text-muted-foreground'>匹配度</div>
       </div>
       <p className='line-clamp-4 text-[10px] leading-snug font-medium sm:line-clamp-3 sm:text-xs'>{r.invite.what}</p>
@@ -167,9 +167,18 @@ function Match() {
 
           {/* 牌桌 */}
           <div
-            className='relative h-[min(64vw,300px)] w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_center,#7c2d12_0%,#431407_70%)] [perspective:1200px]'
+            className='relative h-[min(64vw,300px)] w-full overflow-hidden rounded-2xl border bg-gradient-to-br from-orange-50 via-amber-50 to-white [perspective:1200px] dark:from-orange-950/40 dark:via-neutral-900 dark:to-neutral-900'
             style={{ '--cw': 'min(22vw, 120px)', '--gap': 'min(17vw, 92px)' } as CSSProperties}
           >
+            {/* 虚化的试验区标志水印 */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- 纯装饰水印，不需要图片优化 */}
+            <img
+              src='/lingshui-zone.png'
+              alt=''
+              aria-hidden
+              draggable={false}
+              className='pointer-events-none absolute top-1/2 left-1/2 w-[min(70%,320px)] -translate-x-1/2 -translate-y-1/2 opacity-30 mix-blend-multiply blur-[3px] select-none dark:opacity-15 dark:mix-blend-normal'
+            />
             {/* 洗牌时的一叠牌 */}
             {(phase === 'idle' || phase === 'shuffle') &&
               Array.from({ length: DECK }, (_, i) => (
@@ -229,7 +238,7 @@ function Match() {
                           return (
                             <span
                               key={k}
-                              className='absolute top-1/2 left-1/2 size-1.5 rounded-full bg-amber-300'
+                              className='absolute top-1/2 left-1/2 size-1.5 rounded-full bg-emerald-400'
                               style={{ ['--sx' as string]: `${Math.cos(a) * 90}px`, ['--sy' as string]: `${Math.sin(a) * 110}px`, animation: `zd-sparkle 900ms ease-out ${k * 30}ms both` }}
                             />
                           )
@@ -241,10 +250,10 @@ function Match() {
               })}
 
             {phase === 'idle' && (
-              <p className='absolute inset-x-0 bottom-3 text-center text-xs text-amber-100/80'>点下方按钮洗牌抽卡</p>
+              <p className='absolute inset-x-0 bottom-3 text-center text-xs text-muted-foreground'>点下方按钮洗牌抽卡</p>
             )}
             {phase === 'done' && (
-              <p className='absolute inset-x-0 bottom-2 text-center text-[11px] text-amber-100/80'>点牌查看详情</p>
+              <p className='absolute inset-x-0 bottom-2 text-center text-[11px] text-muted-foreground'>点牌查看详情</p>
             )}
           </div>
 
