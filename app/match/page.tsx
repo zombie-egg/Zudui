@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import Link from 'next/link'
+import { IconCards, IconSparkles } from '@tabler/icons-react'
 import { toast } from 'sonner'
 
 import { Gate } from '@/components/team/gate'
@@ -8,112 +10,92 @@ import { InviteCard } from '@/components/team/invite-card'
 import { Shell } from '@/components/team/shell'
 import { DIM_LABEL, WEIGHTS, recommend, type Dim, type MatchResult } from '@/lib/match'
 import { useTeam } from '@/lib/store'
-import { CATEGORIES, type Category } from '@/lib/team'
 import { Badge } from '@/registry/new-york-v4/ui/badge'
+import { Button } from '@/registry/new-york-v4/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/registry/new-york-v4/ui/card'
 
-const SPIN_MS = 3800
-const SEG = 360 / CATEGORIES.length
-// 转盘扇区配色：与登录页同一套暖色，深浅交替便于区分
-const COLORS = ['#f97316', '#fed7aa', '#fb923c', '#ffedd5', '#ea580c', '#fdba74', '#c2410c']
-const TEXT = ['#fff', '#9a3412', '#fff', '#9a3412', '#fff', '#7c2d12', '#fff']
+// 抽卡流程：洗牌 → 发出 5 张背面朝上的牌 → 依次翻开，中间那张是匹配度最高的
+type Phase = 'idle' | 'shuffle' | 'deal' | 'reveal' | 'done'
+const DRAW = 5
+const DECK = 12
+const T_SHUFFLE = 1700
+const T_DEAL = 700
+const T_FLIP = 380
+// 扇形里的位置：0 号位放第 4 名，2 号位（正中）放第 1 名
+const SLOT_OF_RANK = [2, 1, 3, 0, 4]
 const DIMS = Object.keys(WEIGHTS) as Dim[]
 const DIM_COLOR: Record<Dim, string> = {
-  interests: 'bg-orange-500',
+  activity: 'bg-orange-500',
   language: 'bg-amber-400',
   requirement: 'bg-rose-400',
-  games: 'bg-violet-400',
+  people: 'bg-violet-400',
   background: 'bg-sky-400',
-  mbti: 'bg-emerald-400',
   fresh: 'bg-neutral-300',
 }
 
-// 每个分类取前 3 名匹配度的平均值，最高的分类就是转盘要停的位置
-function bestCategory(rs: MatchResult[]): Category | null {
-  let best: Category | null = null
-  let top = -1
-  for (const c of CATEGORIES) {
-    const s = rs.filter((r) => r.invite.category === c).slice(0, 3)
-    if (!s.length) continue
-    const avg = s.reduce((a, r) => a + r.score, 0) / s.length
-    if (avg > top) {
-      top = avg
-      best = c
-    }
-  }
-  return best
-}
-
-const polar = (deg: number, r: number) => {
-  const a = ((deg - 90) * Math.PI) / 180
-  return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]
-}
-
-function Wheel({ angle, spinning, onSpin, label }: { angle: number; spinning: boolean; onSpin: () => void; label: string }) {
+function CardBack({ glow }: { glow?: boolean }) {
   return (
-    <div className='relative size-72 sm:size-80'>
-      <div className='absolute inset-0 rounded-full bg-gradient-to-br from-orange-200 to-orange-400 p-2 shadow-lg shadow-orange-200/60 dark:shadow-none'>
-        <svg
-          viewBox='0 0 200 200'
-          className='size-full rounded-full'
-          style={{
-            transform: `rotate(${angle}deg)`,
-            transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.7, 0.12, 1)` : 'none',
-          }}
-        >
-          {CATEGORIES.map((c, i) => {
-            const [x1, y1] = polar(i * SEG, 100)
-            const [x2, y2] = polar((i + 1) * SEG, 100)
-            const mid = (i + 0.5) * SEG
-            const [tx, ty] = polar(mid, 64)
-            return (
-              <g key={c}>
-                <path d={`M100 100 L${x1} ${y1} A100 100 0 0 1 ${x2} ${y2} Z`} fill={COLORS[i % COLORS.length]} stroke='#fff' strokeWidth='1' />
-                <text
-                  x={tx}
-                  y={ty}
-                  fill={TEXT[i % TEXT.length]}
-                  fontSize='11'
-                  fontWeight='600'
-                  textAnchor='middle'
-                  dominantBaseline='middle'
-                  transform={`rotate(${mid} ${tx} ${ty})`}
-                >
-                  {c.replace('搭子', '')}
-                </text>
-              </g>
-            )
-          })}
-          {/* 外圈小灯 */}
-          {Array.from({ length: CATEGORIES.length * 2 }, (_, i) => {
-            const [x, y] = polar(i * (SEG / 2), 95)
-            return <circle key={i} cx={x} cy={y} r='1.8' fill='#fff' opacity={i % 2 ? 0.6 : 1} />
-          })}
-        </svg>
+    <div
+      className='absolute inset-0 overflow-hidden rounded-xl border-2 border-amber-200/80 bg-gradient-to-br from-orange-500 via-orange-600 to-rose-700 [backface-visibility:hidden]'
+      style={glow ? { animation: 'zd-glow 1.2s ease-in-out infinite' } : undefined}
+    >
+      <svg viewBox='0 0 100 150' className='size-full' aria-hidden>
+        <rect x='6' y='6' width='88' height='138' rx='7' fill='none' stroke='#fde68a' strokeOpacity='0.7' strokeWidth='1.2' />
+        <rect x='11' y='11' width='78' height='128' rx='5' fill='none' stroke='#fde68a' strokeOpacity='0.35' strokeWidth='0.8' strokeDasharray='2 2' />
+        <g transform='translate(50 75)' fill='none' stroke='#fef3c7' strokeOpacity='0.9'>
+          <circle r='22' strokeWidth='1' />
+          <circle r='15' strokeWidth='0.6' strokeOpacity='0.6' />
+          {Array.from({ length: 8 }, (_, i) => (
+            <line key={i} x1='0' y1='-22' x2='0' y2='-30' strokeWidth='1' transform={`rotate(${i * 45})`} />
+          ))}
+          <path d='M-6 -8 A10 10 0 1 0 6 -8 A8 8 0 1 1 -6 -8 Z' fill='#fef3c7' fillOpacity='0.9' stroke='none' />
+        </g>
+        {[
+          [22, 26],
+          [78, 26],
+          [22, 124],
+          [78, 124],
+        ].map(([x, y]) => (
+          <path key={`${x}-${y}`} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill='#fde68a' fillOpacity='0.85' />
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+function CardFront({ r, rank }: { r: MatchResult; rank: number }) {
+  const best = rank === 0
+  return (
+    <div
+      className={`absolute inset-0 flex flex-col gap-1 overflow-hidden rounded-xl border-2 bg-gradient-to-b p-2 text-left [backface-visibility:hidden] [transform:rotateY(180deg)] sm:p-2.5 ${
+        best ? 'border-amber-300 from-amber-50 to-orange-100 dark:from-amber-950 dark:to-orange-950' : 'border-orange-200 from-white to-orange-50 dark:border-orange-900 dark:from-neutral-900 dark:to-orange-950/40'
+      }`}
+      style={best ? { animation: 'zd-glow 1.6s ease-in-out infinite' } : undefined}
+    >
+      <div className='flex items-center justify-between'>
+        <span className='text-[10px] font-medium text-orange-700 dark:text-orange-300'>{best ? '★ 最佳' : `第 ${rank + 1}`}</span>
+        <span className='text-[10px] text-muted-foreground'>{r.invite.category.replace('搭子', '')}</span>
       </div>
-      {/* 指针 */}
-      <div className='absolute -top-1 left-1/2 z-10 -translate-x-1/2 drop-shadow'>
-        <div className='h-0 w-0 border-x-[12px] border-t-[22px] border-x-transparent border-t-orange-700' />
+      <div className='text-center'>
+        <div className='text-2xl leading-none font-bold text-orange-600 tabular-nums sm:text-3xl dark:text-orange-400'>{r.score}</div>
+        <div className='text-[9px] text-muted-foreground'>匹配度</div>
       </div>
-      <button
-        type='button'
-        onClick={onSpin}
-        disabled={spinning}
-        className='absolute top-1/2 left-1/2 z-10 flex size-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-4 border-white bg-orange-600 text-white shadow-md transition hover:scale-105 disabled:cursor-wait disabled:hover:scale-100'
-      >
-        <span className='text-base font-bold'>{spinning ? '匹配中' : label}</span>
-      </button>
+      <p className='line-clamp-4 text-[10px] leading-snug font-medium sm:line-clamp-3 sm:text-xs'>{r.invite.what}</p>
+      <p className='mt-auto hidden line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:block'>{r.reasons[0] ?? '标签重合较少'}</p>
     </div>
   )
 }
 
 function Breakdown({ r }: { r: MatchResult }) {
+  const lang = r.invite.category === '语言搭子'
+  const max = DIMS.reduce((s, d) => s + (d === 'language' && !lang ? 0 : WEIGHTS[d]), 0)
   return (
     <div className='flex flex-col gap-1.5 rounded-md bg-muted/60 p-2'>
       <div className='flex h-1.5 w-full overflow-hidden rounded-full bg-background'>
-        {DIMS.map((d) => (
-          <div key={d} className={DIM_COLOR[d]} style={{ width: `${WEIGHTS[d] * Math.min(1, r.parts[d])}%` }} title={`${DIM_LABEL[d]} ${Math.round(WEIGHTS[d] * Math.min(1, r.parts[d]))} 分`} />
-        ))}
+        {DIMS.filter((d) => d !== 'language' || lang).map((d) => {
+          const v = (WEIGHTS[d] * Math.min(1, r.parts[d])) / max
+          return <div key={d} className={DIM_COLOR[d]} style={{ width: `${v * 100}%` }} title={`${DIM_LABEL[d]} ${Math.round(v * 100)} 分`} />
+        })}
       </div>
       <p className='line-clamp-2 text-[11px] text-muted-foreground'>{r.reasons.length ? r.reasons.join(' · ') : '标签重合较少，可以先私信聊聊'}</p>
     </div>
@@ -121,50 +103,47 @@ function Breakdown({ r }: { r: MatchResult }) {
 }
 
 function Match() {
-  const { profile, invites, report, isMine, hasJoined } = useTeam()
-  const [spinning, setSpinning] = useState(false)
-  const [angle, setAngle] = useState(0)
-  const [now, setNow] = useState(0)
-  const [landed, setLanded] = useState<Category | null>(null)
-  const [view, setView] = useState<string>('landed')
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { profile, invites, report, isMine, hasJoined, openPanel } = useTeam()
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [drawn, setDrawn] = useState<MatchResult[]>([])
+  const [flipped, setFlipped] = useState(0)
+  const [all, setAll] = useState<MatchResult[]>([])
+  const [showAll, setShowAll] = useState(false)
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  const results = useMemo(
-    () => (profile && now ? recommend(profile, invites, now, (i) => isMine(i) || hasJoined(i)) : []),
-    [profile, invites, now, isMine, hasJoined],
-  )
+  const tagCount = (profile?.interests.length ?? 0) + (profile?.games.length ?? 0)
+  const results = all
 
   if (!profile) return null
 
+  const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms))
+
   const start = () => {
-    if (spinning) return
-    const t = Date.now()
-    const rs = recommend(profile, invites, t, (i) => isMine(i) || hasJoined(i))
-    const best = bestCategory(rs)
-    if (!best) {
+    if (phase === 'shuffle' || phase === 'deal' || phase === 'reveal') return
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    const rs = recommend(profile, invites, Date.now(), (i) => isMine(i) || hasJoined(i))
+    if (!rs.length) {
       toast.error('暂时没有可加入的邀请，稍后再来看看')
       return
     }
-    // 让目标分类的扇区中心停在顶部指针下，加一点随机偏移显得自然
-    const idx = CATEGORIES.indexOf(best)
-    const jitter = (Math.random() - 0.5) * SEG * 0.6
-    const target = (360 - (idx + 0.5) * SEG + jitter + 360) % 360
-    setLanded(null)
-    setSpinning(true)
-    setNow(t)
-    setAngle((a) => a - (a % 360) + 360 * 6 + target)
-    timer.current = setTimeout(() => {
-      setSpinning(false)
-      setLanded(best)
-      setView('landed')
-    }, SPIN_MS)
+    setAll(rs)
+    setDrawn(rs.slice(0, DRAW))
+    setShowAll(false)
+    setFlipped(0)
+    setPhase('shuffle')
+    later(T_SHUFFLE, () => setPhase('deal'))
+    later(T_SHUFFLE + T_DEAL, () => setPhase('reveal'))
+    // 从第 5 名翻到第 1 名，最后翻开正中间的最佳匹配
+    const n = Math.min(DRAW, rs.length)
+    for (let k = 1; k <= n; k++) later(T_SHUFFLE + T_DEAL + k * T_FLIP, () => setFlipped(k))
+    later(T_SHUFFLE + T_DEAL + n * T_FLIP + 500, () => setPhase('done'))
   }
 
-  const list = view === 'landed' && landed ? results.filter((r) => r.invite.category === landed) : results
+  const busy = phase === 'shuffle' || phase === 'deal' || phase === 'reveal'
+  const n = drawn.length
   const onReport = (id: string) => {
     const author = report(id)
     if (author) toast.success(`已举报，${author} 已被封禁，其邀请已下架`)
@@ -172,58 +151,142 @@ function Match() {
 
   return (
     <>
-      <Card className='mx-auto w-full max-w-3xl overflow-hidden'>
+      <Card className='zd-anim mx-auto w-full max-w-3xl overflow-hidden'>
         <CardHeader>
-          <CardTitle>一键匹配</CardTitle>
-          <CardDescription>按你的标签给每张可加入的邀请打分，转盘会停在和你最契合的搭子类型上</CardDescription>
+          <CardTitle className='flex items-center gap-2'>
+            <IconCards className='size-5 text-orange-500' /> 一键匹配
+          </CardTitle>
+          <CardDescription>洗牌后按你的标签给每张可加入的邀请打分，抽出匹配度最高的 5 张，正中间发光的就是最适合你的搭子</CardDescription>
         </CardHeader>
-        <CardContent className='grid items-center gap-8 md:grid-cols-[auto_1fr]'>
-          <div className='flex justify-center'>
-            <Wheel angle={angle} spinning={spinning} onSpin={start} label={landed ? '再转' : '开始'} />
-          </div>
-          <div className='flex flex-col gap-4'>
-            {landed && !spinning ? (
-              <div className='rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/40'>
-                <p className='text-xs text-muted-foreground'>和你最契合的是</p>
-                <p className='text-xl font-bold text-orange-600 dark:text-orange-400'>{landed}</p>
-                <p className='mt-1 text-xs text-muted-foreground'>
-                  该类前 3 名平均匹配度 {Math.round(results.filter((r) => r.invite.category === landed).slice(0, 3).reduce((a, r, _, arr) => a + r.score / arr.length, 0))}%
-                </p>
-              </div>
-            ) : (
-              <p className='text-sm text-muted-foreground'>点击转盘中心开始匹配</p>
+        <CardContent className='flex flex-col items-center gap-5'>
+          {tagCount === 0 && (
+            <p className='w-full rounded-lg border border-dashed border-orange-300 bg-orange-50 p-3 text-xs text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200'>
+              你还没有选兴趣和游戏标签，匹配只能参考学校，结果不准。先去 <Link href='/profile' className='font-medium underline'>我的标签</Link> 选几个吧。
+            </p>
+          )}
+
+          {/* 牌桌 */}
+          <div
+            className='relative h-[min(64vw,300px)] w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_center,#7c2d12_0%,#431407_70%)] [perspective:1200px]'
+            style={{ '--cw': 'min(22vw, 120px)', '--gap': 'min(17vw, 92px)' } as CSSProperties}
+          >
+            {/* 洗牌时的一叠牌 */}
+            {(phase === 'idle' || phase === 'shuffle') &&
+              Array.from({ length: DECK }, (_, i) => (
+                <div
+                  key={`d${i}`}
+                  className='absolute top-1/2 left-1/2 aspect-[2/3] w-(--cw)'
+                  style={{
+                    marginLeft: 'calc(var(--cw) / -2)',
+                    marginTop: `calc(var(--cw) * -0.75 - ${i * 0.8}px)`,
+                    ['--dir' as string]: i % 2 ? 1 : -1,
+                    animation: phase === 'shuffle' ? `zd-riffle ${560 + (i % 4) * 60}ms ease-in-out ${(i % 6) * 70}ms 3` : undefined,
+                    zIndex: i,
+                  }}
+                >
+                  <CardBack />
+                </div>
+              ))}
+
+            {/* 发出的 5 张牌：先飞到扇形位置，再依次翻面 */}
+            {(phase === 'deal' || phase === 'reveal' || phase === 'done') &&
+              drawn.map((r, rank) => {
+                const slot = SLOT_OF_RANK[rank]
+                const off = slot - 2
+                const order = n - rank // 第 5 名最先翻
+                const open = flipped >= order
+                const best = rank === 0
+                const dealt = phase !== 'deal'
+                return (
+                  <button
+                    key={r.invite.id}
+                    type='button'
+                    disabled={!open}
+                    onClick={() => openPanel('invite', r.invite.id)}
+                    className='absolute top-1/2 left-1/2 aspect-[2/3] w-(--cw) cursor-pointer transition-transform duration-700 ease-out [transform-style:preserve-3d] disabled:cursor-default'
+                    style={{
+                      marginLeft: 'calc(var(--cw) / -2)',
+                      marginTop: 'calc(var(--cw) * -0.75)',
+                      zIndex: best ? 10 : 5 - Math.abs(off),
+                      transform: dealt
+                        ? `translateX(calc(var(--gap) * ${off})) translateY(${Math.abs(off) * 10 - (best && open ? 14 : 0)}px) rotate(${off * 7}deg) scale(${best && open ? 1.12 : 1})`
+                        : 'translateY(0) scale(0.9)',
+                      transitionDelay: phase === 'deal' ? '0ms' : `${slot * 40}ms`,
+                    }}
+                    aria-label={open ? `第 ${rank + 1} 名：${r.invite.what}，匹配度 ${r.score}` : '未翻开的牌'}
+                  >
+                    <div
+                      className='relative size-full transition-transform duration-500 [transform-style:preserve-3d]'
+                      style={{ transform: open ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+                    >
+                      <CardBack glow={best && phase === 'reveal' && !open} />
+                      <CardFront r={r} rank={rank} />
+                    </div>
+                    {best && open && (
+                      <span aria-hidden className='pointer-events-none absolute inset-0'>
+                        {Array.from({ length: 10 }, (_, k) => {
+                          const a = (k / 10) * Math.PI * 2
+                          return (
+                            <span
+                              key={k}
+                              className='absolute top-1/2 left-1/2 size-1.5 rounded-full bg-amber-300'
+                              style={{ ['--sx' as string]: `${Math.cos(a) * 90}px`, ['--sy' as string]: `${Math.sin(a) * 110}px`, animation: `zd-sparkle 900ms ease-out ${k * 30}ms both` }}
+                            />
+                          )
+                        })}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+
+            {phase === 'idle' && (
+              <p className='absolute inset-x-0 bottom-3 text-center text-xs text-amber-100/80'>点下方按钮洗牌抽卡</p>
             )}
-            <div className='flex flex-col gap-2'>
-              <p className='text-xs font-medium'>匹配度怎么算（满分 100）</p>
+            {phase === 'done' && (
+              <p className='absolute inset-x-0 bottom-2 text-center text-[11px] text-amber-100/80'>点牌查看详情</p>
+            )}
+          </div>
+
+          <Button size='lg' onClick={start} disabled={busy} className='min-w-40 bg-orange-600 text-white hover:bg-orange-700'>
+            <IconSparkles />
+            {phase === 'shuffle' ? '洗牌中…' : phase === 'deal' ? '发牌中…' : phase === 'reveal' ? '翻牌中…' : phase === 'done' ? '重新洗牌' : '洗牌抽卡'}
+          </Button>
+
+          <div className='flex w-full flex-col gap-2'>
+            <p className='text-xs font-medium'>匹配度怎么算（满分 100）</p>
+            <div className='grid gap-x-6 gap-y-1.5 sm:grid-cols-2'>
               {DIMS.map((d) => (
                 <div key={d} className='flex items-center gap-2 text-xs'>
-                  <span className={`size-2 rounded-full ${DIM_COLOR[d]}`} />
-                  <span className='w-16 text-muted-foreground'>{DIM_LABEL[d]}</span>
+                  <span className={`size-2 shrink-0 rounded-full ${DIM_COLOR[d]}`} />
+                  <span className='w-16 shrink-0 text-muted-foreground'>{DIM_LABEL[d]}</span>
                   <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-muted'>
-                    <div className={`h-full ${DIM_COLOR[d]}`} style={{ width: `${(WEIGHTS[d] / 30) * 100}%` }} />
+                    <div className={`h-full ${DIM_COLOR[d]}`} style={{ width: `${(WEIGHTS[d] / 45) * 100}%` }} />
                   </div>
                   <span className='w-6 text-right tabular-nums'>{WEIGHTS[d]}</span>
                 </div>
               ))}
-              <p className='text-[11px] text-muted-foreground'>只推荐还在招募、你还没加入的邀请；已满员或已结束的不参与排序</p>
             </div>
+            <p className='text-[11px] text-muted-foreground'>
+              「活动契合」看邀请要做的事有没有命中你选的兴趣、游戏和在学语言，没命中的邀请总分减半；语言互补只算语言搭子。只推荐还在招募、你还没加入的邀请。
+            </p>
           </div>
         </CardContent>
       </Card>
 
-      {landed && !spinning && (
+      {phase === 'done' && results.length > 0 && (
         <div className='mx-auto flex w-full max-w-5xl flex-col gap-3'>
           <div className='flex flex-wrap items-center gap-2'>
-            <button type='button' onClick={() => setView('landed')}>
-              <Badge variant={view === 'landed' ? 'selected' : 'outline'}>{landed}</Badge>
+            <button type='button' onClick={() => setShowAll(false)}>
+              <Badge variant={!showAll ? 'selected' : 'outline'}>抽到的 {Math.min(DRAW, results.length)} 张</Badge>
             </button>
-            <button type='button' onClick={() => setView('all')}>
-              <Badge variant={view === 'all' ? 'selected' : 'outline'}>全部推荐</Badge>
+            <button type='button' onClick={() => setShowAll(true)}>
+              <Badge variant={showAll ? 'selected' : 'outline'}>全部推荐 {results.length}</Badge>
             </button>
-            <span className='ml-auto text-xs text-muted-foreground'>按匹配度从高到低 · 共 {list.length} 张</span>
+            <span className='ml-auto text-xs text-muted-foreground'>按匹配度从高到低</span>
           </div>
           <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-            {list.map((r, i) => (
+            {(showAll ? results : results.slice(0, DRAW)).map((r, i) => (
               <div key={r.invite.id} className='flex flex-col gap-1'>
                 <span className='text-xs text-muted-foreground'>第 {i + 1} 位</span>
                 <InviteCard invite={r.invite} score={r.score} onReport={onReport} extra={<Breakdown r={r} />} />
