@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
   closestCenter,
   DndContext,
@@ -28,11 +29,14 @@ import {
   IconChevronsRight,
   IconCircleCheckFilled,
   IconDotsVertical,
+  IconFilter,
   IconGripVertical,
   IconLayoutColumns,
   IconLoader,
   IconPlus,
+  IconSearch,
   IconTrendingUp,
+  IconX,
 } from "@tabler/icons-react"
 import {
   columnFilteringFeature,
@@ -79,7 +83,6 @@ import {
 } from "@/registry/new-york-v4/ui/drawer"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -106,8 +109,6 @@ import {
 import {
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@/registry/new-york-v4/ui/tabs"
 
 // New in v9: declare the features this table uses — anything you don't
@@ -380,6 +381,7 @@ export function DataTable({
   const [view, setView] = React.useState("all")
   const [statusFilter, setStatusFilter] = React.useState("all")
   const [query, setQuery] = React.useState("")
+  const [filtersOpen, setFiltersOpen] = React.useState(false)
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] =
     React.useState<ColumnVisibilityState>({})
@@ -459,97 +461,29 @@ export function DataTable({
       onValueChange={changeView}
       className="w-full flex-col justify-start gap-6"
     >
-      <div className="flex items-center justify-between px-4 lg:px-6">
-        <Label htmlFor="view-selector" className="sr-only">
-          View
-        </Label>
-        <Select value={view} onValueChange={changeView}>
-          <SelectTrigger
-            className="flex w-fit @4xl/main:hidden"
-            size="sm"
-            id="view-selector"
-          >
-            <SelectValue placeholder="Select a view" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部邀请</SelectItem>
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>{c}</SelectItem>
-            ))}
-            <SelectItem value="mine">我的学校</SelectItem>
-          </SelectContent>
-        </Select>
-        <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
-          <TabsTrigger value="all">全部邀请</TabsTrigger>
-          {CATEGORIES.map((c) => (
-            <TabsTrigger key={c} value={c}>
-              {c.replace("搭子", "")} <Badge variant="secondary">{countOf(c)}</Badge>
-            </TabsTrigger>
-          ))}
-          <TabsTrigger value="mine">我的学校</TabsTrigger>
-        </TabsList>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索邀请…"
-              className="h-8 w-36 sm:w-48"
-              aria-label="搜索邀请"
-            />
-            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}>
-              <SelectTrigger size="sm" className="w-32" aria-label="按状态筛选">
-                <SelectValue placeholder="全部状态" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="招募中">招募中</SelectItem>
-                <SelectItem value="已满员">已满员</SelectItem>
-                <SelectItem value="已结束">已结束</SelectItem>
-              </SelectContent>
-            </Select>
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconLayoutColumns />
-                <span className="hidden lg:inline">自定义列</span>
-                <span className="lg:hidden">列</span>
-                <IconChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              {table
-                .getAllColumns()
-                .filter(
-                  (column) =>
-                    typeof column.accessorFn !== "undefined" &&
-                    column.getCanHide()
-                )
-                .map((column) => {
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={column.id}
-                      className="capitalize"
-                      checked={column.getIsVisible()}
-                      onCheckedChange={(value) =>
-                        column.toggleVisibility(!!value)
-                      }
-                    >
-                      {COLUMN_LABELS[column.id] ?? column.id}
-                    </DropdownMenuCheckboxItem>
-                  )
-                })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => (window.location.href = "/lobby")}
-          >
-            <IconPlus />
-            <span className="hidden lg:inline">发布邀请</span>
-          </Button>
-        </div>
-      </div>
+      <FilterBar
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        view={view}
+        onView={changeView}
+        status={statusFilter}
+        onStatus={(v) => {
+          setStatusFilter(v)
+          setPagination((p) => ({ ...p, pageIndex: 0 }))
+        }}
+        query={query}
+        onQuery={(v) => {
+          setQuery(v)
+          setPagination((p) => ({ ...p, pageIndex: 0 }))
+        }}
+        countOf={countOf}
+        total={data.length}
+        shown={viewData.length}
+        columns={table
+          .getAllColumns()
+          .filter((c) => typeof c.accessorFn !== "undefined" && c.getCanHide())
+          .map((c) => ({ id: c.id, label: COLUMN_LABELS[c.id] ?? c.id, visible: c.getIsVisible(), toggle: () => c.toggleVisibility(!c.getIsVisible()) }))}
+      />
       <TabsContent
         value={view}
         className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6"
@@ -860,5 +794,172 @@ function TableCellViewer({ item }: { item: z.infer<typeof schema> }) {
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
+  )
+}
+
+const STATUSES = ["招募中", "已满员", "已结束"] as const
+
+// 表格上方的筛选：收起时只显示已选条件，展开后是搜索、搭子类型、状态、自定义列和发布入口；手机上自动换行
+function FilterBar({
+  open,
+  onOpenChange,
+  view,
+  onView,
+  status,
+  onStatus,
+  query,
+  onQuery,
+  countOf,
+  total,
+  shown,
+  columns,
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  view: string
+  onView: (v: string) => void
+  status: string
+  onStatus: (v: string) => void
+  query: string
+  onQuery: (v: string) => void
+  countOf: (type: string) => number
+  total: number
+  shown: number
+  columns: { id: string; label: string; visible: boolean; toggle: () => void }[]
+}) {
+  const types = [
+    { value: "all", label: "全部", count: total },
+    ...CATEGORIES.map((c) => ({ value: c, label: c, count: countOf(c) })),
+    { value: "mine", label: "我的学校", count: undefined },
+  ]
+  const typeLabel = types.find((t) => t.value === view)?.label ?? "全部"
+  const active = [
+    view !== "all" && { key: "view", label: typeLabel, clear: () => onView("all") },
+    status !== "all" && { key: "status", label: status, clear: () => onStatus("all") },
+    query.trim() && { key: "query", label: `“${query.trim()}”`, clear: () => onQuery("") },
+  ].filter(Boolean) as { key: string; label: string; clear: () => void }[]
+  const hidden = columns.filter((c) => !c.visible).length
+  const reset = () => {
+    onView("all")
+    onStatus("all")
+    onQuery("")
+  }
+  const chip = (on: boolean) =>
+    on
+      ? "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300"
+      : "border-border text-foreground hover:bg-accent"
+
+  return (
+    <div className="mx-4 rounded-xl border bg-card lg:mx-6">
+      <div className="flex flex-wrap items-center gap-2 p-3">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onOpenChange(!open)}
+          aria-expanded={open}
+          aria-controls="invite-filters"
+        >
+          <IconFilter />
+          筛选
+          {active.length > 0 && (
+            <span className="rounded-full bg-orange-500 px-1.5 text-[11px] leading-4 text-white">{active.length}</span>
+          )}
+          <IconChevronDown className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+        </Button>
+        {active.map((a) => (
+          <button
+            key={a.key}
+            type="button"
+            onClick={a.clear}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${chip(true)}`}
+            title="点击清除"
+          >
+            {a.label}
+            <IconX className="size-3" />
+          </button>
+        ))}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {shown === total ? `共 ${total} 条` : `筛选出 ${shown} / ${total} 条`}
+        </span>
+      </div>
+      {open && (
+        <div id="invite-filters" className="flex flex-col gap-4 border-t p-3 text-sm">
+          <div className="relative">
+            <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              placeholder="搜索标题、类型、学校、发起人…"
+              className="h-9 pl-8"
+              aria-label="搜索邀请"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">搭子类型</span>
+            <div className="flex flex-wrap gap-1.5">
+              {types.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => onView(t.value)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${chip(view === t.value)}`}
+                >
+                  {t.label}
+                  {t.count !== undefined && <span className="text-muted-foreground">{t.count}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">状态</span>
+            <div className="flex flex-wrap gap-1.5">
+              {(["all", ...STATUSES] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => onStatus(v)}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${chip(status === v)}`}
+                >
+                  {v === "all" ? "全部状态" : v}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <IconLayoutColumns className="size-3.5" />
+              自定义列{hidden > 0 && `（已隐藏 ${hidden} 列）`}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {columns.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={c.toggle}
+                  aria-pressed={c.visible}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${chip(c.visible)}`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <Button variant="ghost" size="sm" onClick={reset} disabled={!active.length}>
+              重置筛选
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+              收起
+            </Button>
+            <Button asChild size="sm" className="ml-auto">
+              <Link href="/publish">
+                <IconPlus />
+                发布邀请
+              </Link>
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
