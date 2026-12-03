@@ -8,7 +8,6 @@ import {
   IconDatabase,
   IconCategory,
   IconDeviceGamepad2,
-  IconFolder,
   IconHelp,
   IconListDetails,
   IconReport,
@@ -37,7 +36,6 @@ const data = {
     { title: "数据看板", url: "/", icon: IconDashboard },
     { title: "邀请卡片", url: "/lobby", icon: IconListDetails },
     { title: "一键匹配", url: "/match", icon: IconChartBar },
-    { title: "我的邀请", url: "/lobby", icon: IconFolder },
     { title: "我的标签", url: "/profile", icon: IconUsers },
   ],
   // 设置、帮助、搜索只是 demo，没有对应界面
