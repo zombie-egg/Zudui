@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/reg
 // 第一次是匹配度最高的，再洗牌就按匹配度往下抽还没抽过的，前 POOL 名都抽过一遍后从头再来
 type Phase = 'idle' | 'shuffle' | 'deal' | 'reveal' | 'done'
 const POOL = 10
+const PAGE = 9
 const DECK = 12
 const T_SHUFFLE = 1700
 const T_DEAL = 650
@@ -106,6 +107,9 @@ function Match() {
   const [pick, setPick] = useState<{ r: MatchResult; rank: number; pool: number; n: number } | null>(null)
   // 已经抽到过的邀请，再洗牌时跳过
   const seen = useRef<Set<string>>(new Set())
+  // 本次抽卡时算出的完整推荐列表，抽中的那张单独展示，其余按匹配度排在下面
+  const [list, setList] = useState<MatchResult[]>([])
+  const [more, setMore] = useState(PAGE)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
@@ -120,7 +124,8 @@ function Match() {
     if (phase === 'shuffle' || phase === 'deal' || phase === 'reveal') return
     timers.current.forEach(clearTimeout)
     timers.current = []
-    const rs = recommend(profile, invites, Date.now(), (i) => isMine(i) || hasJoined(i)).slice(0, POOL)
+    const ranked = recommend(profile, invites, Date.now(), (i) => isMine(i) || hasJoined(i))
+    const rs = ranked.slice(0, POOL)
     if (!rs.length) {
       toast.error('暂时没有可加入的邀请，稍后再来看看')
       return
@@ -132,6 +137,8 @@ function Match() {
       rank = 0
     }
     seen.current.add(rs[rank].invite.id)
+    setList(ranked)
+    setMore(PAGE)
     setPick((p) => ({ r: rs[rank], rank, pool: rs.length, n: (p?.n ?? 0) + 1 }))
     setPhase('shuffle')
     later(T_SHUFFLE, () => setPhase('deal'))
@@ -272,8 +279,35 @@ function Match() {
       </Card>
 
       {phase === 'done' && pick && (
-        <div className='mx-auto w-full max-w-md'>
-          <InviteCard invite={pick.r.invite} score={pick.r.score} onReport={onReport} extra={<Breakdown r={pick.r} />} />
+        <div className='mx-auto flex w-full max-w-5xl flex-col gap-6'>
+          <section className='mx-auto flex w-full max-w-md flex-col gap-2'>
+            <h2 className='text-sm font-medium'>本次抽中</h2>
+            <InviteCard invite={pick.r.invite} score={pick.r.score} onReport={onReport} extra={<Breakdown r={pick.r} />} />
+          </section>
+          {list.length > 1 && (
+            <section className='flex flex-col gap-3'>
+              <div className='flex items-baseline justify-between gap-2'>
+                <h2 className='text-sm font-medium'>为你推荐</h2>
+                <span className='text-xs text-muted-foreground'>按匹配度从高到低 · 共 {list.length - 1} 张</span>
+              </div>
+              <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+                {list
+                  .filter((r) => r.invite.id !== pick.r.invite.id)
+                  .slice(0, more)
+                  .map((r) => (
+                    <div key={r.invite.id} className='flex flex-col gap-1'>
+                      <span className='text-xs text-muted-foreground'>第 {list.indexOf(r) + 1} 位</span>
+                      <InviteCard invite={r.invite} score={r.score} onReport={onReport} extra={<Breakdown r={r} />} />
+                    </div>
+                  ))}
+              </div>
+              {more < list.length - 1 && (
+                <Button variant='outline' className='mx-auto' onClick={() => setMore((m) => m + PAGE)}>
+                  查看更多
+                </Button>
+              )}
+            </section>
+          )}
         </div>
       )}
     </>
