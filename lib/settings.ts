@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 const KEY = 'zudui:settings'
 let transient = ''
 
-export type Settings = { theme: 'light' | 'dark'; notify: boolean }
-const DEFAULTS: Settings = { theme: 'light', notify: true }
+export type Settings = { theme: 'light' | 'dark'; notify: boolean; shuffleSound: boolean }
+const DEFAULTS: Settings = { theme: 'light', notify: true, shuffleSound: true }
 
 function subscribe(onChange: () => void) {
   window.addEventListener(KEY, onChange)
