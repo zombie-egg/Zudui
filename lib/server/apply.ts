@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { doJoin, doLinkAnswer, doLinkRequest, doPublish, doRead, doRemove, doReport, doSend, doToggle, type Out } from '../actions'
+import { doJoin, doLeave, doLinkAnswer, doLinkRequest, doPublish, doRead, doRemove, doReport, doSend, doToggle, type Out } from '../actions'
 import { CATEGORIES, type Shared } from '../team'
 import { getUser, linkedOf, linkPair, readShared, tx, unlinkPair, writeShared } from './db'
 import { whoOf } from './state'
@@ -21,7 +21,8 @@ export const NewInviteSchema = z.object({
 export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('publish'), invite: NewInviteSchema }),
   z.object({ type: z.literal('join'), id }),
-  z.object({ type: z.literal('toggle'), id }),
+  z.object({ type: z.literal('leave'), id }),
+  z.object({ type: z.literal('toggle'), id, closed: z.boolean().optional() }),
   z.object({ type: z.literal('remove'), id }),
   z.object({ type: z.literal('report'), id }),
   z.object({ type: z.literal('send'), to: email, text: z.string().max(500) }),
@@ -50,8 +51,11 @@ export function apply(me: string, a: Action): Out {
       case 'join':
         o = doJoin(s, who, a.id)
         break
+      case 'leave':
+        o = doLeave(s, who, a.id)
+        break
       case 'toggle':
-        o = doToggle(s, who, a.id)
+        o = doToggle(s, who, a.id, a.closed)
         break
       case 'remove':
         o = doRemove(s, who, a.id)

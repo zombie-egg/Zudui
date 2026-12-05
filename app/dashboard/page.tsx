@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation'
+import { Overview } from '@/components/team/overview'
 
 export default function Page() {
-  redirect('/')
+  return <Overview />
 }

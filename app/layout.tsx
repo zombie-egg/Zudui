@@ -1,30 +1,22 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./campus.css";
 import { TeamProvider } from "@/lib/store";
 import { TeamPanels } from "@/components/team/panels";
 import { Toaster } from "@/registry/new-york-v4/ui/sonner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "组队大厅",
-  description: "找到志同道合的搭子：语言、考研、运动、娱乐，一键匹配",
+  title: "黎安组队 · 校际组队大厅",
+  description: "发现黎安校园搭子，约饭、自习、运动、拼车和周末出发。",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="zh-CN"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
         <TeamProvider>

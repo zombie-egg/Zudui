@@ -14,7 +14,7 @@ export type Profile = {
   games: string[]
 }
 
-export const CATEGORIES = ['语言搭子', '考研搭子', '运动搭子', '娱乐搭子', '学习搭子', '旅行搭子', '其他搭子'] as const
+export const CATEGORIES = ['语言搭子', '考研搭子', '运动搭子', '娱乐搭子', '学习搭子', '旅行搭子', '其他搭子', '拼车', '约饭', '拼单'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export type Invite = {
@@ -41,8 +41,7 @@ export function inviteStatus(i: Pick<Invite, 'joined' | 'limit' | 'closed'>): '�
 }
 
 // 每个人的默认头像
-export const DEFAULT_AVATAR =
-  'https://cdn.21st.dev/assets/localized/dcbd1f440d0c95b1438a854dca3e23c7171ca4703e6d58ee91e98c159b1874c6.png'
+export const DEFAULT_AVATAR = '/default-avatar.svg'
 
 export const DISCLAIMER =
   '交友需谨慎，请勿涉及金钱交易，初次见面请选择公共场合。平台仅提供信息匹配服务。'
@@ -61,7 +60,11 @@ export function hasContactInfo(...texts: string[]): boolean {
   return CONTACT_PATTERNS.some((r) => r.test(t))
 }
 
-export type JoinEvent = { inviteId: string; userId: string; at: number }
+export type JoinEvent = { inviteId: string; userId: string; at: number; leftAt?: number }
+
+export function activeJoins(log: JoinEvent[]) {
+  return log.filter((entry) => entry.leftAt === undefined)
+}
 // kind 为 link 时是「关联许可」请求，status 记录对方是否同意
 export type Message = {
   id: string

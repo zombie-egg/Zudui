@@ -1,50 +1,108 @@
 'use client'
 
+import { useState } from 'react'
+import { toast } from 'sonner'
+
+import { ConfirmInviteAction, LeaveInviteButton } from '@/components/team/invite-actions'
 import { useTeam } from '@/lib/store'
-import { inviteStatus } from '@/lib/team'
+import { inviteStatus, type Invite } from '@/lib/team'
 import { Badge } from '@/registry/new-york-v4/ui/badge'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/registry/new-york-v4/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/registry/new-york-v4/ui/tabs'
+
+function CreatedInviteActions({ invite }: { invite: Invite }) {
+  const { setInviteClosed, removeInvite } = useTeam()
+  const [pending, setPending] = useState(false)
+
+  async function reopen() {
+    setPending(true)
+    const result = await setInviteClosed(invite.id, false)
+    setPending(false)
+    if (result.ok) toast.success('已重新开放招募')
+    else toast.error(result.error ?? '操作失败，请再试一次')
+  }
+
+  return (
+    <div className='flex flex-wrap gap-2'>
+      {invite.closed ? (
+        <Button variant='secondary' size='sm' disabled={pending} onClick={reopen}>{pending ? '处理中…' : '重新开放'}</Button>
+      ) : (
+        <ConfirmInviteAction
+          trigger={<Button variant='secondary' size='sm'>结束招募</Button>}
+          title='结束这个组队的招募？'
+          description={`「${invite.what}」将停止接受新成员，已加入的队员会收到通知。之后可在这里重新开放。`}
+          confirmLabel='确认结束'
+          success='已结束招募'
+          onConfirm={() => setInviteClosed(invite.id, true)}
+        />
+      )}
+      {invite.id.startsWith('m') && (
+        <ConfirmInviteAction
+          trigger={<Button variant='ghost' size='sm' className='text-destructive'>删除邀请</Button>}
+          title='删除这条组队邀请？'
+          description={`「${invite.what}」及其报名记录将被移除。删除后无法恢复。`}
+          confirmLabel='确认删除'
+          success='已删除邀请'
+          onConfirm={() => removeInvite(invite.id)}
+        />
+      )}
+    </div>
+  )
+}
+
+function GroupRow({ invite, created }: { invite: Invite; created?: boolean }) {
+  const { membersOf, openPanel } = useTeam()
+  const members = created ? membersOf(invite.id) : []
+  return (
+    <article className='grid gap-2 rounded-xl border bg-card p-3 text-sm'>
+      <div className='flex items-center justify-between gap-2'>
+        <button type='button' className='min-h-11 text-left font-semibold wrap-anywhere hover:underline' onClick={() => openPanel('invite', invite.id)}>
+          {invite.what}
+        </button>
+        <Badge variant='outline'>{inviteStatus(invite)}</Badge>
+      </div>
+      <p className='wrap-anywhere text-xs text-muted-foreground'>
+        {invite.category} · {created ? `已加入 ${invite.joined ?? 1}/${invite.limit ?? 2}` : `发起人 ${invite.author}`}
+        {members.length > 0 && ` · ${members.join('、')} 已加入`}
+      </p>
+      {created ? <CreatedInviteActions invite={invite} /> : (
+        <div className='flex flex-wrap gap-2'>
+          <Button variant='secondary' size='sm' onClick={() => openPanel('messages', invite.authorId ?? invite.author)}>私信</Button>
+          <LeaveInviteButton invite={invite} />
+        </div>
+      )}
+    </article>
+  )
+}
 
 export function MineSheet() {
-  const { panel, closePanel, myInvites, membersOf, toggleClosed, removeInvite } = useTeam()
+  const { panel, closePanel, myInvites, joinedInvites } = useTeam()
   const open = panel?.name === 'mine'
+  const focusId = open ? panel.peer : undefined
+  const focused = myInvites.find((invite) => invite.id === focusId)
+  const created = focused ? [focused, ...myInvites.filter((invite) => invite.id !== focused.id)] : myInvites
   return (
     <Sheet open={open} onOpenChange={(v) => !v && closePanel()}>
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
-          <SheetTitle>我的邀请</SheetTitle>
-          <SheetDescription>你发起的组队邀请，可以结束、重新开放或删除，状态按已加入人数自动更新</SheetDescription>
+          <SheetTitle>我的组队</SheetTitle>
+          <SheetDescription>查看已加入的活动，或管理你发起的招募。</SheetDescription>
         </SheetHeader>
-        <div className='flex flex-col gap-3 px-4 pb-6'>
-          {myInvites.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>你还没有发起过邀请，去「邀请卡片」页发布一张吧</p>}
-          {myInvites.map((i) => {
-            const st = inviteStatus(i)
-            const members = membersOf(i.id)
-            return (
-              <div key={i.id} className='flex flex-col gap-2 rounded-lg border p-3 text-sm'>
-                <div className='flex items-start justify-between gap-2'>
-                  <span className='font-medium'>{i.what}</span>
-                  <Badge variant='outline'>{st}</Badge>
-                </div>
-                <div className='text-xs text-muted-foreground'>
-                  {i.category} · 已加入 {i.joined ?? 1}/{i.limit ?? 2}
-                  {members.length > 0 && ` · ${members.join('、')} 已加入`}
-                </div>
-                <div className='flex gap-2'>
-                  <Button size='sm' variant='secondary' onClick={() => toggleClosed(i.id)}>
-                    {st === '已结束' ? '重新开放' : '结束邀请'}
-                  </Button>
-                  {i.id.startsWith('m') && (
-                    <Button size='sm' variant='secondary' onClick={() => removeInvite(i.id)}>
-                      删除
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <Tabs key={focusId ?? 'all'} defaultValue={focused ? 'created' : 'joined'} className='min-w-0 px-4 pb-6'>
+          <TabsList aria-label='组队列表' className='min-h-12 w-full'>
+            <TabsTrigger className='min-h-10' value='joined'>我加入的</TabsTrigger>
+            <TabsTrigger className='min-h-10' value='created'>我发起的</TabsTrigger>
+          </TabsList>
+          <TabsContent value='joined' className='space-y-2'>
+            {joinedInvites.length === 0 && <p className='py-7 text-center text-sm text-muted-foreground'>你还没有加入组队，可以去大厅看看正在招募的活动。</p>}
+            {joinedInvites.map((invite) => <GroupRow key={invite.id} invite={invite} />)}
+          </TabsContent>
+          <TabsContent value='created' className='space-y-2'>
+            {created.length === 0 && <p className='py-7 text-center text-sm text-muted-foreground'>你还没有发布过组队邀请。</p>}
+            {created.map((invite) => <GroupRow key={invite.id} invite={invite} created />)}
+          </TabsContent>
+        </Tabs>
       </SheetContent>
     </Sheet>
   )

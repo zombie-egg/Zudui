@@ -1,9 +1,11 @@
 'use client'
 
-import { IconClock, IconFlag, IconMapPin, IconSchool, IconUsers } from '@tabler/icons-react'
-import { toast } from 'sonner'
+import { IconFlag, IconSchool, IconUsers } from '@tabler/icons-react'
 
 import { useTeam } from '@/lib/store'
+import { CategoryMark } from '@/components/team/categories'
+import { ConfirmInviteAction, JoinInviteButton, LeaveInviteButton } from '@/components/team/invite-actions'
+import { InviteFacts } from '@/components/team/invite-card'
 import { DEFAULT_AVATAR, fmtTime, inviteStatus, type Invite } from '@/lib/team'
 import { Avatar, AvatarFallback, AvatarImage } from '@/registry/new-york-v4/ui/avatar'
 import { Badge } from '@/registry/new-york-v4/ui/badge'
@@ -11,7 +13,7 @@ import { Button } from '@/registry/new-york-v4/ui/button'
 
 // 邀请详情：完整展示发起人标签、队伍成员，并可直接加入、私信、举报
 export function InviteDetail({ invite, onMessage }: { invite: Invite; onMessage: (peer: string) => void }) {
-  const { isMine, hasJoined, join, report, avatarOf, nameOf, memberIdsOf } = useTeam()
+  const { isMine, hasJoined, report, openPanel, avatarOf, nameOf, memberIdsOf } = useTeam()
   const p = invite.profile
   const status = inviteStatus(invite)
   const mine = isMine(invite)
@@ -41,25 +43,12 @@ export function InviteDetail({ invite, onMessage }: { invite: Invite; onMessage:
             {invite.school} · 发布于 {fmtTime(invite.createdAt)}
           </span>
         </div>
-        <Badge variant='outline'>{invite.category}</Badge>
+        <CategoryMark category={invite.category} />
       </div>
 
       <div className='flex flex-col gap-1.5'>
-        <h3 className='text-lg font-semibold'>{invite.what}</h3>
-        <div className='flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground'>
-          {invite.where && (
-            <span className='flex items-center gap-1'>
-              <IconMapPin className='size-4' />
-              {invite.where}
-            </span>
-          )}
-          {invite.when && (
-            <span className='flex items-center gap-1'>
-              <IconClock className='size-4' />
-              {invite.when}
-            </span>
-          )}
-        </div>
+        <h3 className='text-xl font-bold wrap-anywhere'>{invite.what}</h3>
+        <InviteFacts invite={invite} />
         {invite.requirement && <p className='rounded-md bg-muted/60 p-2'>搭子要求：{invite.requirement}</p>}
       </div>
 
@@ -100,31 +89,23 @@ export function InviteDetail({ invite, onMessage }: { invite: Invite; onMessage:
         </div>
       </div>
 
-      {!mine && (
+      {mine ? (
+        <Button variant='outline' className='w-fit' onClick={() => openPanel('mine', invite.id)}>管理组队</Button>
+      ) : (
         <div className='flex flex-wrap gap-2'>
-          <Button
-            disabled={joined || status !== '招募中'}
-            onClick={() => {
-              const r = join(invite.id)
-              if (r.ok) toast.success('已加入，可以私信发起人约定细节')
-              else toast.error(r.error)
-            }}
-          >
-            {joined ? '已加入' : status === '招募中' ? '加入' : status}
-          </Button>
+          {!joined && status === '招募中' && <JoinInviteButton invite={invite} />}
           <Button variant='secondary' onClick={() => onMessage(invite.authorId ?? invite.author)}>
             私信
           </Button>
-          <Button
-            variant='ghost'
-            className='ml-auto text-muted-foreground'
-            onClick={() => {
-              const author = report(invite.id)
-              if (author) toast.success(`已举报，${author} 已被封禁，其邀请已下架`)
-            }}
-          >
-            <IconFlag /> 举报广告
-          </Button>
+          {joined && <LeaveInviteButton invite={invite} />}
+          <ConfirmInviteAction
+            trigger={<Button variant='ghost' className='ml-auto text-muted-foreground'><IconFlag aria-hidden='true' />举报广告</Button>}
+            title='确认举报广告？'
+            description={`举报后，${invite.author} 的账号将被封禁，其邀请将被下架。请确认这条邀请属于广告。`}
+            confirmLabel='确认举报'
+            success='已举报，相关邀请已下架'
+            onConfirm={() => report(invite.id)}
+          />
         </div>
       )}
     </div>

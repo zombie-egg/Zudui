@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { useSettings } from '@/lib/settings'
@@ -20,13 +20,13 @@ import {
 } from '@/registry/new-york-v4/ui/sheet'
 
 export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  return open ? <SettingsEditor onOpenChange={onOpenChange} /> : null
+}
+
+function SettingsEditor({ onOpenChange }: { onOpenChange: (v: boolean) => void }) {
   const { profile, saveProfile } = useTeam()
   const { settings, update } = useSettings()
-  const [nickname, setNickname] = useState('')
-
-  useEffect(() => {
-    if (open) setNickname(profile?.nickname ?? '')
-  }, [open, profile])
+  const [nickname, setNickname] = useState(profile?.nickname ?? '')
 
   const save = async () => {
     if (hasContactInfo(nickname)) {
@@ -58,7 +58,7 @@ export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open onOpenChange={onOpenChange}>
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
           <SheetTitle>设置</SheetTitle>

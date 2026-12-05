@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import {
   IconDotsVertical,
   IconFolder,
@@ -33,6 +34,7 @@ function Count({ n }: { n: number }) {
 }
 
 export function NavUser() {
+  const router = useRouter()
   const { isMobile } = useSidebar()
   const { profile, userName, openPanel, unread, unreadMessages } = useTeam()
   const [open, setOpen] = React.useState(false)
@@ -88,7 +90,7 @@ export function NavUser() {
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => openPanel('mine')}>
                   <IconFolder />
-                  我的邀请
+                  我的组队
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => openPanel('messages')}>
                   <IconMail />
@@ -109,7 +111,8 @@ export function NavUser() {
               <DropdownMenuItem
                 onSelect={async () => {
                   await logout()
-                  window.location.href = '/login'
+                  router.replace('/login')
+                  router.refresh()
                 }}
               >
                 <IconLogout />

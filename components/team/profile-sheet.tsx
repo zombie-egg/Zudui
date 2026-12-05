@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 
@@ -45,13 +45,13 @@ function toAvatar(file: File): Promise<string> {
 const EMPTY: Profile = { school: '', interests: [], learningLangs: [], games: [] }
 
 export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  return open ? <ProfileEditor onOpenChange={onOpenChange} /> : null
+}
+
+function ProfileEditor({ onOpenChange }: { onOpenChange: (v: boolean) => void }) {
   const { profile, saveProfile } = useTeam()
   const [p, setP] = useState<Profile>(profile ?? EMPTY)
   const fileRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (open) setP(profile ?? EMPTY)
-  }, [open, profile])
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((x) => ({ ...x, [k]: v }))
 
@@ -91,7 +91,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open onOpenChange={onOpenChange}>
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
           <SheetTitle>个人资料</SheetTitle>
