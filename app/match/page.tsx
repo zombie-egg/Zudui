@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import { IconCards, IconSparkles } from '@tabler/icons-react'
+import { IconCards, IconSparkles, IconVolume, IconVolumeOff } from '@tabler/icons-react'
 import { toast } from 'sonner'
 
 import { Gate } from '@/components/team/gate'
 import { InviteCard } from '@/components/team/invite-card'
 import { Shell } from '@/components/team/shell'
 import { DIM_LABEL, WEIGHTS, recommend, type Dim, type MatchResult } from '@/lib/match'
+import { useSettings } from '@/lib/settings'
 import { useTeam } from '@/lib/store'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/registry/new-york-v4/ui/card'
@@ -30,6 +31,32 @@ const DIM_COLOR: Record<Dim, string> = {
   people: 'bg-violet-400',
   background: 'bg-sky-400',
   fresh: 'bg-neutral-300',
+}
+
+function makeShuffleBuffer(context: AudioContext) {
+  const rate = context.sampleRate
+  const buffer = context.createBuffer(1, Math.ceil(rate * 0.62), rate)
+  const samples = buffer.getChannelData(0)
+  // 两次滑牌各分几下擦声，最后轻点一下收牌。
+  const strokes = [[0, 0.085, 0.45], [0.05, 0.1, 0.7], [0.12, 0.12, 0.55], [0.27, 0.095, 0.63], [0.33, 0.12, 0.8], [0.41, 0.13, 0.47], [0.53, 0.07, 0.38]]
+  const smoothing = 1 - Math.exp(-2 * Math.PI * 3100 / rate)
+  const bassSmoothing = 1 - Math.exp(-2 * Math.PI * 420 / rate)
+  for (const [offset, length, strength] of strokes) {
+    const start = Math.floor(offset * rate)
+    let paper = 0
+    let bass = 0
+    for (let i = 0; i < length * rate; i++) {
+      const t = i / rate
+      const noise = Math.random() * 2 - 1
+      paper += smoothing * (noise - paper)
+      bass += bassSmoothing * (noise - bass)
+      const attack = Math.min(t / 0.004, 1)
+      const rustle = (paper - bass) * (1 - t / length) ** 2
+      const tap = Math.sin(2 * Math.PI * 310 * t) * Math.exp(-140 * t)
+      samples[start + i] += strength * attack * (0.33 * rustle + 0.10 * tap)
+    }
+  }
+  return buffer
 }
 
 function CardBack({ glow }: { glow?: boolean }) {
@@ -103,6 +130,7 @@ function Breakdown({ r }: { r: MatchResult }) {
 
 function Match() {
   const { profile, invites, isMine, hasJoined, openPanel } = useTeam()
+  const { settings, update } = useSettings()
   const [phase, setPhase] = useState<Phase>('idle')
   const [pick, setPick] = useState<{ r: MatchResult; rank: number; pool: number; n: number } | null>(null)
   // 已经抽到过的邀请，再洗牌时跳过
@@ -111,14 +139,37 @@ function Match() {
   const [list, setList] = useState<MatchResult[]>([])
   const [more, setMore] = useState(PAGE)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const shuffleAudio = useRef<{ context: AudioContext; buffer: AudioBuffer | null }>(null)
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
+
+  useEffect(() => () => {
+    const sound = shuffleAudio.current
+    shuffleAudio.current = null
+    if (sound) void sound.context.close().catch(() => {})
+  }, [settings.shuffleSound])
 
   const tagCount = (profile?.interests.length ?? 0) + (profile?.games.length ?? 0)
 
   if (!profile) return null
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms))
+
+  const playShuffle = async () => {
+    if (!settings.shuffleSound || typeof AudioContext !== 'function') return
+    try {
+      const sound = (shuffleAudio.current ??= { context: new AudioContext(), buffer: null })
+      const { context } = sound
+      if (context.state !== 'running') await context.resume()
+      if (shuffleAudio.current !== sound) return
+      const cue = context.createBufferSource()
+      cue.buffer = (sound.buffer ??= makeShuffleBuffer(context))
+      cue.connect(context.destination)
+      cue.start()
+    } catch {
+      // 浏览器拒绝播放时，继续完成抽卡。
+    }
+  }
 
   const start = () => {
     if (phase === 'shuffle' || phase === 'deal' || phase === 'reveal') return
@@ -140,9 +191,21 @@ function Match() {
     setList(ranked)
     setMore(PAGE)
     setPick((p) => ({ r: rs[rank], rank, pool: rs.length, n: (p?.n ?? 0) + 1 }))
+    void playShuffle()
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setPhase('done')
       return
+    }
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
+      try {
+        navigator.vibrate([20, 30, 20])
+      } catch {
+        // 部分内嵌浏览器会拦截触感反馈。
+      }
     }
     setPhase('shuffle')
     later(T_SHUFFLE, () => setPhase('deal'))
@@ -248,6 +311,17 @@ function Match() {
             <Button size='lg' onClick={start} disabled={busy} className='min-w-40'>
               <IconSparkles />
               {phase === 'shuffle' ? '洗牌中…' : phase === 'deal' ? '抽牌中…' : phase === 'reveal' ? '翻牌中…' : phase === 'done' ? '再洗一次，换一位' : '洗牌抽卡'}
+            </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              aria-pressed={settings.shuffleSound}
+              onClick={() => update({ shuffleSound: !settings.shuffleSound })}
+              className='h-11 text-xs text-muted-foreground aria-pressed:text-primary'
+            >
+              {settings.shuffleSound ? <IconVolume aria-hidden='true' /> : <IconVolumeOff aria-hidden='true' />}
+              洗牌音效
+              <span aria-hidden='true'>{settings.shuffleSound ? '开' : '关'}</span>
             </Button>
             {phase === 'done' && pick && (
               <span className='text-[11px] text-muted-foreground'>
