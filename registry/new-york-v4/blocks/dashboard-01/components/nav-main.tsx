@@ -1,6 +1,7 @@
 "use client"
 
 import { IconCirclePlusFilled, IconMail, type Icon } from "@tabler/icons-react"
+import Link from "next/link"
 
 import { useTeam } from "@/lib/store"
 import { Button } from "@/registry/new-york-v4/ui/button"
@@ -29,11 +30,10 @@ export function NavMain({
           <SidebarMenuItem className="flex items-center gap-2">
             <SidebarMenuButton
               tooltip="发布邀请"
-              onClick={() => (window.location.href = "/publish")}
+              asChild
               className="min-w-8 bg-neutral-100 text-neutral-900 duration-200 ease-linear hover:bg-neutral-200 hover:text-neutral-900 active:bg-neutral-200 active:text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
             >
-              <IconCirclePlusFilled />
-              <span>发布邀请</span>
+              <Link href="/publish"><IconCirclePlusFilled /><span>发布邀请</span></Link>
             </SidebarMenuButton>
             <Button
               size="icon"

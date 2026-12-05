@@ -102,7 +102,7 @@ function Breakdown({ r }: { r: MatchResult }) {
 }
 
 function Match() {
-  const { profile, invites, report, isMine, hasJoined, openPanel } = useTeam()
+  const { profile, invites, isMine, hasJoined, openPanel } = useTeam()
   const [phase, setPhase] = useState<Phase>('idle')
   const [pick, setPick] = useState<{ r: MatchResult; rank: number; pool: number; n: number } | null>(null)
   // 已经抽到过的邀请，再洗牌时跳过
@@ -140,6 +140,10 @@ function Match() {
     setList(ranked)
     setMore(PAGE)
     setPick((p) => ({ r: rs[rank], rank, pool: rs.length, n: (p?.n ?? 0) + 1 }))
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPhase('done')
+      return
+    }
     setPhase('shuffle')
     later(T_SHUFFLE, () => setPhase('deal'))
     later(T_SHUFFLE + T_DEAL, () => setPhase('reveal'))
@@ -148,30 +152,25 @@ function Match() {
 
   const busy = phase === 'shuffle' || phase === 'deal' || phase === 'reveal'
   const open = phase === 'reveal' || phase === 'done'
-  const onReport = (id: string) => {
-    const author = report(id)
-    if (author) toast.success(`已举报，${author} 已被封禁，其邀请已下架`)
-  }
-
   return (
     <>
       <Card className='zd-anim mx-auto w-full max-w-3xl overflow-hidden'>
         <CardHeader>
           <CardTitle className='flex items-center gap-2'>
-            <IconCards className='size-5 text-orange-500' /> 一键匹配
+            <IconCards className='size-5 text-primary' /> 抽取搭子
           </CardTitle>
           <CardDescription>按你的标签给每张可加入的邀请打分。第一次抽到的是匹配度最高的搭子，再洗牌会换成下一位高匹配的</CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col items-center gap-5'>
           {tagCount === 0 && (
-            <p className='w-full rounded-lg border border-dashed border-orange-300 bg-orange-50 p-3 text-xs text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200'>
+            <p className='w-full rounded-lg border border-dashed bg-secondary p-3 text-sm text-secondary-foreground'>
               你还没有选兴趣和游戏标签，匹配只能参考学校，结果不准。先去 <Link href='/profile' className='font-medium underline'>我的标签</Link> 选几个吧。
             </p>
           )}
 
           {/* 牌桌 */}
           <div
-            className='relative h-[min(80vw,320px)] w-full overflow-hidden rounded-2xl border bg-gradient-to-br from-orange-50 via-amber-50 to-white [perspective:1200px] dark:from-orange-950/40 dark:via-neutral-900 dark:to-neutral-900'
+            className='relative h-[min(80vw,320px)] w-full overflow-hidden rounded-2xl border bg-secondary [perspective:1200px]'
             style={{ '--cw': 'min(30vw, 140px)' } as CSSProperties}
           >
             {/* 虚化的试验区标志水印 */}
@@ -246,7 +245,7 @@ function Match() {
           </div>
 
           <div className='flex flex-col items-center gap-1.5'>
-            <Button size='lg' onClick={start} disabled={busy} className='min-w-40 bg-orange-600 text-white hover:bg-orange-700'>
+            <Button size='lg' onClick={start} disabled={busy} className='min-w-40'>
               <IconSparkles />
               {phase === 'shuffle' ? '洗牌中…' : phase === 'deal' ? '抽牌中…' : phase === 'reveal' ? '翻牌中…' : phase === 'done' ? '再洗一次，换一位' : '洗牌抽卡'}
             </Button>
@@ -282,7 +281,7 @@ function Match() {
         <div className='mx-auto flex w-full max-w-5xl flex-col gap-6'>
           <section className='mx-auto flex w-full max-w-md flex-col gap-2'>
             <h2 className='text-sm font-medium'>本次抽中</h2>
-            <InviteCard invite={pick.r.invite} score={pick.r.score} onReport={onReport} extra={<Breakdown r={pick.r} />} />
+            <InviteCard invite={pick.r.invite} score={pick.r.score} extra={<Breakdown r={pick.r} />} />
           </section>
           {list.length > 1 && (
             <section className='flex flex-col gap-3'>
@@ -297,7 +296,7 @@ function Match() {
                   .map((r) => (
                     <div key={r.invite.id} className='flex flex-col gap-1'>
                       <span className='text-xs text-muted-foreground'>第 {list.indexOf(r) + 1} 位</span>
-                      <InviteCard invite={r.invite} score={r.score} onReport={onReport} extra={<Breakdown r={r} />} />
+                      <InviteCard invite={r.invite} score={r.score} extra={<Breakdown r={r} />} />
                     </div>
                   ))}
               </div>

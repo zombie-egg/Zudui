@@ -38,9 +38,11 @@ function Chips({
           <button
             key={o}
             type='button'
+            className='min-h-11 rounded-full px-0.5'
+            aria-pressed={on}
             onClick={() => onChange(single ? (on ? [] : [o]) : on ? value.filter((x) => x !== o) : [...value, o])}
           >
-            <Badge variant={on ? 'selected' : 'outline'}>{o}</Badge>
+            <Badge className='px-3 py-2 text-sm' variant={on ? 'selected' : 'outline'}>{o}</Badge>
           </button>
         )
       })}
@@ -70,7 +72,7 @@ export function ProfileForm({ onSaved }: { onSaved?: () => void }) {
   return (
     <Card className='mx-auto w-full max-w-2xl'>
       <CardHeader>
-        <CardTitle>我的标签</CardTitle>
+        <CardTitle>院校与兴趣</CardTitle>
         <CardDescription>填写院校信息后即可进入组队大厅，软标签和语言标签用来展示个性、提高匹配度</CardDescription>
       </CardHeader>
       <CardContent>

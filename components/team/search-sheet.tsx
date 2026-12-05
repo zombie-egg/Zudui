@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { IconChevronLeft, IconChevronRight, IconClock, IconMapPin, IconSchool } from '@tabler/icons-react'
 
 import { InviteDetail } from '@/components/team/invite-detail'
+import { matchesInvite } from '@/components/team/categories'
 
 import { useTeam } from '@/lib/store'
-import { inviteStatus, type Invite } from '@/lib/team'
+import { inviteStatus } from '@/lib/team'
 import { Badge } from '@/registry/new-york-v4/ui/badge'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import { Input } from '@/registry/new-york-v4/ui/input'
@@ -18,30 +19,15 @@ import {
   SheetTitle,
 } from '@/registry/new-york-v4/ui/sheet'
 
-// 关键字检索：多个关键字用空格分隔，需要全部命中
-function haystack(i: Invite) {
-  const p = i.profile
-  return [
-    i.what, i.where, i.when, i.requirement, i.category, i.author, i.school,
-    p.major ?? '', p.grade ?? '', p.mbti ?? '', p.zodiac ?? '', p.nativeLang ?? '',
-    ...p.interests, ...p.learningLangs, ...p.games, inviteStatus(i),
-  ]
-    .join(' ')
-    .toLowerCase()
-}
-
 export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { profile, invites, openPanel } = useTeam()
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   // 从最新的邀请列表里取，加入或举报后详情会同步刷新
   const opened = openId ? invites.find((i) => i.id === openId) : undefined
-  const terms = q.toLowerCase().split(' ').filter(Boolean)
+  const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const results = terms.length
-    ? invites.filter((i) => {
-        const h = haystack(i)
-        return terms.every((t) => h.includes(t))
-      })
+    ? invites.filter((i) => matchesInvite(i, terms))
     : []
 
   return (
@@ -76,7 +62,7 @@ export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChang
             <p className='text-sm text-muted-foreground'>请先在「我的标签」填写学校，才能检索组队邀请。</p>
           ) : (
             <>
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder='如：英语 图书馆' autoFocus />
+              <Input type='search' aria-label='搜索组队邀请' value={q} onChange={(e) => setQ(e.target.value)} placeholder='如：英语 图书馆' autoFocus />
               {terms.length > 0 && <p className='text-xs text-muted-foreground'>找到 {results.length} 条邀请</p>}
               <div className='flex flex-col gap-3'>
                 {results.map((i) => (
@@ -84,7 +70,7 @@ export function SearchSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                     key={i.id}
                     type='button'
                     onClick={() => setOpenId(i.id)}
-                    className='flex flex-col gap-2 rounded-lg border p-3 text-left text-sm transition-colors hover:border-orange-300 hover:bg-orange-50/60 dark:hover:border-orange-900 dark:hover:bg-orange-950/30'
+                    className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-secondary'
                   >
                     <div className='flex items-start justify-between gap-2'>
                       <span className='font-medium'>{i.what}</span>

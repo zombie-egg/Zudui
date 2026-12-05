@@ -1,42 +1,54 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
 const KEY = 'zudui:settings'
+let transient = ''
 
 export type Settings = { theme: 'light' | 'dark'; notify: boolean }
-
 const DEFAULTS: Settings = { theme: 'light', notify: true }
 
-function applyTheme(t: Settings['theme']) {
-  document.documentElement.classList.toggle('dark', t === 'dark')
+function subscribe(onChange: () => void) {
+  window.addEventListener(KEY, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(KEY, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+function readSettings() {
+  try {
+    return transient || localStorage.getItem(KEY) || ''
+  } catch {
+    return transient
+  }
 }
 
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>(DEFAULTS)
+  const raw = useSyncExternalStore(subscribe, readSettings, () => '')
+  const settings = useMemo<Settings>(() => {
+    try {
+      return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS
+    } catch {
+      return DEFAULTS
+    }
+  }, [raw])
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY)
-      if (raw) {
-        const v = { ...DEFAULTS, ...JSON.parse(raw) } as Settings
-        setSettings(v)
-        applyTheme(v.theme)
-      }
-    } catch {}
-  }, [])
+    document.documentElement.classList.toggle('dark', settings.theme === 'dark')
+  }, [settings.theme])
 
-  const update = useCallback(
-    (patch: Partial<Settings>) => {
-      const next = { ...settings, ...patch }
-      setSettings(next)
-      applyTheme(next.theme)
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next))
-      } catch {}
-    },
-    [settings],
-  )
+  const update = useCallback((patch: Partial<Settings>) => {
+    const next = JSON.stringify({ ...settings, ...patch })
+    try {
+      localStorage.setItem(KEY, next)
+      transient = ''
+    } catch {
+      transient = next
+    }
+    window.dispatchEvent(new Event(KEY))
+  }, [settings])
 
   return { settings, update }
 }

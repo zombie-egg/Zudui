@@ -375,9 +375,11 @@ export function DataTable({
   mySchool?: string
 }) {
   const [data, setData] = React.useState(() => initialData)
-  React.useEffect(() => {
+  const [previousData, setPreviousData] = React.useState(initialData)
+  if (previousData !== initialData) {
+    setPreviousData(initialData)
     setData(initialData)
-  }, [initialData])
+  }
   const [view, setView] = React.useState("all")
   const [statusFilter, setStatusFilter] = React.useState("all")
   const [query, setQuery] = React.useState("")

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { IconArrowLeft, IconLink } from '@tabler/icons-react'
 import { toast } from 'sonner'
 
+import { LeaveInviteButton } from '@/components/team/invite-actions'
+import { aid } from '@/lib/actions'
 import { useTeam } from '@/lib/store'
 import { fmtTime, type Message } from '@/lib/team'
 import { Avatar, AvatarFallback, AvatarImage } from '@/registry/new-york-v4/ui/avatar'
@@ -12,9 +14,10 @@ import { Input } from '@/registry/new-york-v4/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/registry/new-york-v4/ui/sheet'
 
 export function MessagesSheet() {
-  const { panel, closePanel, openPanel, messages, userId, nameOf, avatarOf, sendMessage, markThreadRead, answerLink } = useTeam()
+  const { panel, closePanel, openPanel, joinedInvites, messages, userId, nameOf, avatarOf, sendMessage, markThreadRead, answerLink } = useTeam()
   const open = panel?.name === 'messages'
   const peer = panel?.peer
+  const groups = peer ? joinedInvites.filter((invite) => aid(invite) === peer) : []
   const [text, setText] = useState('')
   // 正在二次确认同意的关联许可
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -54,8 +57,8 @@ export function MessagesSheet() {
   }
 
   const linkCard = (x: Message, mine: boolean) => (
-    <div className='flex flex-col gap-2 rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/40'>
-      <span className='flex items-center gap-1 font-medium text-orange-700 dark:text-orange-300'>
+    <div className='flex flex-col gap-2 rounded-lg border bg-secondary p-3 text-secondary-foreground'>
+      <span className='flex items-center gap-1 font-medium'>
         <IconLink className='size-4' /> 关联许可
       </span>
       <p className='text-xs'>{mine ? `你请求与 ${nameOf(x.to)} 的账号关联` : `${nameOf(x.from)} 请求与你的账号关联，同意后对方可以免密切换到你的账号`}</p>
@@ -105,6 +108,17 @@ export function MessagesSheet() {
               <Button variant='ghost' size='sm' className='w-fit' onClick={() => openPanel('messages')}>
                 <IconArrowLeft /> 返回列表
               </Button>
+              {groups.length > 0 && (
+                <section aria-label='我加入的组队' className='grid gap-2 rounded-xl border bg-card p-3'>
+                  <h3 className='font-semibold'>我加入的组队</h3>
+                  {groups.map((invite) => (
+                    <div key={invite.id} className='flex flex-wrap items-center justify-between gap-x-2 border-t pt-1'>
+                      <span className='min-w-0 flex-1 wrap-anywhere'>{invite.what}</span>
+                      <LeaveInviteButton invite={invite} />
+                    </div>
+                  ))}
+                </section>
+              )}
               {thread.length === 0 && <p className='py-6 text-center text-muted-foreground'>还没有聊天记录，打个招呼吧</p>}
               {thread.map((x) => {
                 const mine = x.from === userId
@@ -115,7 +129,7 @@ export function MessagesSheet() {
                       {x.kind === 'link' ? (
                         linkCard(x, mine)
                       ) : (
-                        <div className={mine ? 'rounded-lg bg-neutral-200 px-3 py-2 dark:bg-neutral-700' : 'rounded-lg border px-3 py-2'}>{x.text}</div>
+                        <div className={mine ? 'rounded-lg bg-secondary px-3 py-2 wrap-anywhere text-secondary-foreground' : 'rounded-lg border bg-card px-3 py-2 wrap-anywhere'}>{x.text}</div>
                       )}
                       <span className='text-xs text-muted-foreground'>{fmtTime(x.at)}</span>
                     </div>
@@ -125,7 +139,7 @@ export function MessagesSheet() {
             </>
           ) : (
             <>
-              {threads.length === 0 && <p className='py-6 text-center text-muted-foreground'>还没有私信，去邀请卡片上点「私信」开始聊天</p>}
+              {threads.length === 0 && <p className='py-6 text-center text-muted-foreground'>还没有私信，可在组队详情联系发起人。</p>}
               {threads.map((t) => (
                 <button key={t.peer} type='button' onClick={() => openPanel('messages', t.peer)} className='flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-muted/50'>
                   <span className='relative'>
@@ -149,8 +163,10 @@ export function MessagesSheet() {
         </div>
         {peer && (
           <SheetFooter className='flex-row gap-2'>
-            <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder='输入消息' />
-            <Button variant='secondary' onClick={send}>
+            <Input aria-label='私信内容' value={text} maxLength={500} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) send()
+            }} placeholder='输入消息' />
+            <Button onClick={send}>
               发送
             </Button>
           </SheetFooter>

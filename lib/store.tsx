@@ -3,10 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { aid, doJoin, doLinkAnswer, doLinkRequest, doPublish, doRead, doRemove, doReport, doSend, doToggle, effectiveInvites, rawInvites, type NewInvite, type Out, type Who } from './actions'
+import { aid, doLinkAnswer, doLinkRequest, doPublish, doRead, doSend, effectiveInvites, rawInvites, type NewInvite, type Out, type Who } from './actions'
 import { post } from './auth'
 import { DEMO_ACCOUNTS } from './demo'
-import { DEFAULT_AVATAR, EMPTY_SHARED, buildChart, lobbyStats, type Invite, type Message, type Notice, type Profile, type Result, type Shared } from './team'
+import { DEFAULT_AVATAR, EMPTY_SHARED, activeJoins, buildChart, lobbyStats, type Invite, type Message, type Notice, type Profile, type Result, type Shared } from './team'
 
 export type { NewInvite }
 
@@ -27,6 +27,7 @@ const POLL_MS = 5000
 
 type Ctx = {
   ready: boolean
+  now: number
   signedIn: boolean
   userId: string
   userName: string
@@ -36,15 +37,17 @@ type Ctx = {
   saveProfile: (p: Profile) => Promise<Result>
   invites: Invite[]
   myInvites: Invite[]
+  joinedInvites: Invite[]
   isMine: (i: Invite) => boolean
   hasJoined: (i: Invite) => boolean
   membersOf: (id: string) => string[]
   memberIdsOf: (id: string) => string[]
   publish: (n: NewInvite) => Result
-  join: (id: string) => Result
-  toggleClosed: (id: string) => void
-  removeInvite: (id: string) => void
-  report: (id: string) => string | null
+  join: (id: string) => Promise<Result>
+  leave: (id: string) => Promise<Result>
+  setInviteClosed: (id: string, closed: boolean) => Promise<Result>
+  removeInvite: (id: string) => Promise<Result>
+  report: (id: string) => Promise<Result>
   messages: Message[]
   sendMessage: (to: string, text: string) => Result
   linked: string[]
@@ -74,20 +77,24 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   // 当前时间只在浏览器挂载后读取，避免预渲染时读到不稳定的 Date.now()
   const [now, setNow] = useState(0)
   const ver = useRef({ v: 0, me: '' })
+  const session = useRef(0)
 
-  const apply = useCallback((s: ServerState) => {
-    ver.current = { v: s.version, me: s.me?.email ?? '' }
+  const apply = useCallback((s: ServerState, fromSession: number) => {
+    const me = s.me?.email ?? ''
+    if (fromSession !== session.current || (me === ver.current.me && s.version < ver.current.v)) return
+    ver.current = { v: s.version, me }
     setSt(s)
   }, [])
 
   // 拉取最新数据：带上版本号，服务端没有变化时不返回整份数据
   const refresh = useCallback(async () => {
+    const fromSession = session.current
     try {
       const q = `v=${ver.current.v}&me=${encodeURIComponent(ver.current.me)}`
       const r = await fetch(`/api/state?${q}`, { cache: 'no-store' })
       if (!r.ok) return
       const j = await r.json()
-      if (!j.same) apply(j as ServerState)
+      if (!j.same) apply(j as ServerState, fromSession)
     } catch {}
   }, [apply])
 
@@ -98,10 +105,16 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       setNow(Date.now())
       setReady(true)
     })
-    const t = setInterval(() => document.visibilityState === 'visible' && refresh(), POLL_MS)
-    const onFocus = () => refresh()
+    const onFocus = () => {
+      setNow(Date.now())
+      void refresh()
+    }
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') onFocus()
+    }, POLL_MS)
     // 登录、退出、切换账号后强制重新拉取
     const onSession = () => {
+      session.current += 1
       ver.current = { v: 0, me: '' }
       setPanel(null)
       refresh()
@@ -134,6 +147,12 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const invites = useMemo(() => effectiveInvites(shared), [shared])
   const raw = useMemo(() => rawInvites(shared), [shared])
   const myInvites = useMemo(() => invites.filter((i) => aid(i) === userId), [invites, userId])
+  const activeMemberships = useMemo(() => activeJoins(shared.joinLog), [shared.joinLog])
+  const joinedIds = useMemo(
+    () => new Set(activeMemberships.filter((entry) => entry.userId === userId).map((entry) => entry.inviteId)),
+    [activeMemberships, userId],
+  )
+  const joinedInvites = useMemo(() => invites.filter((i) => joinedIds.has(i.id)), [invites, joinedIds])
   const messages = useMemo(() => shared.messages.filter((m) => m.from === userId || m.to === userId), [shared.messages, userId])
   const notices = useMemo(() => shared.notices.filter((n) => n.to === userId).sort((a, b) => b.at - a.at), [shared.notices, userId])
   const chart = useMemo(() => buildChart(raw, shared.joinLog, 90, now), [raw, shared.joinLog, now])
@@ -146,8 +165,10 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       if (!signedIn) return { result: { ok: false, error: '请先登录' } }
       if (!local.result.ok) return local
       if (local.next) setSt((s) => ({ ...s, shared: local.next! }))
+      const fromSession = session.current
       post('/api/action', action).then((r) => {
-        if (r.state) apply(r.state as ServerState)
+        if (fromSession !== session.current) return
+        if (r.state) apply(r.state as ServerState, fromSession)
         if (!r.ok) toast.error(r.error ?? '操作失败，请稍后再试')
       })
       return local
@@ -157,23 +178,24 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
   const saveProfile = useCallback(
     async (p: Profile): Promise<Result> => {
+      const fromSession = session.current
       const r = await post('/api/profile', p)
-      if (r.state) apply(r.state as ServerState)
+      if (r.state) apply(r.state as ServerState, fromSession)
       return { ok: r.ok, error: r.error }
     },
     [apply],
   )
   const publish = useCallback((n: NewInvite) => act(doPublish(shared, who, n), { type: 'publish', invite: n }).result, [shared, who, act])
-  const join = useCallback((id: string) => act(doJoin(shared, who, id), { type: 'join', id }).result, [shared, who, act])
-  const toggleClosed = useCallback((id: string) => void act(doToggle(shared, who, id), { type: 'toggle', id }), [shared, who, act])
-  const removeInvite = useCallback((id: string) => void act(doRemove(shared, who, id), { type: 'remove', id }), [shared, who, act])
-  const report = useCallback(
-    (id: string) => {
-      const o = act(doReport(shared, who, id), { type: 'report', id })
-      return o.result.ok ? (o.extra ?? null) : null
-    },
-    [shared, who, act],
-  )
+  const updateInvite = useCallback(async (
+    action: { type: 'join' | 'leave' | 'remove' | 'report'; id: string } | { type: 'toggle'; id: string; closed: boolean },
+  ): Promise<Result> => {
+    if (!ver.current.me) return { ok: false, error: '请先登录' }
+    const fromSession = session.current
+    const r = await post('/api/action', action)
+    if (fromSession !== session.current) return { ok: false, error: '账号已切换，请重试' }
+    if (r.state) apply(r.state as ServerState, fromSession)
+    return { ok: r.ok, error: r.error }
+  }, [apply])
   const sendMessage = useCallback((to: string, text: string) => act(doSend(shared, who, to, text), { type: 'send', to, text }).result, [shared, who, act])
   const requestLink = useCallback(
     (to: string) => {
@@ -211,6 +233,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     ready,
+    now,
     signedIn,
     userId,
     userName,
@@ -220,15 +243,17 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     saveProfile,
     invites,
     myInvites,
+    joinedInvites,
     isMine: (i) => !!userId && aid(i) === userId,
-    hasJoined: (i) => shared.joinLog.some((e) => e.inviteId === i.id && e.userId === userId),
-    membersOf: (id) => shared.joinLog.filter((e) => e.inviteId === id).map((e) => nameOf(e.userId)),
-    memberIdsOf: (id) => shared.joinLog.filter((e) => e.inviteId === id).map((e) => e.userId),
+    hasJoined: (i) => joinedIds.has(i.id),
+    membersOf: (id) => activeMemberships.filter((e) => e.inviteId === id).map((e) => nameOf(e.userId)),
+    memberIdsOf: (id) => activeMemberships.filter((e) => e.inviteId === id).map((e) => e.userId),
     publish,
-    join,
-    toggleClosed,
-    removeInvite,
-    report,
+    join: (id) => updateInvite({ type: 'join', id }),
+    leave: (id) => updateInvite({ type: 'leave', id }),
+    setInviteClosed: (id, closed) => updateInvite({ type: 'toggle', id, closed }),
+    removeInvite: (id) => updateInvite({ type: 'remove', id }),
+    report: (id) => updateInvite({ type: 'report', id }),
     messages,
     sendMessage,
     linked,

@@ -1,5 +1,5 @@
 import { ALL_SEED } from './seed-extra'
-import { hasContactInfo, inviteStatus, type Category, type Invite, type Profile, type Result, type Shared } from './team'
+import { activeJoins, hasContactInfo, inviteStatus, type Category, type Invite, type Profile, type Result, type Shared } from './team'
 
 export type NewInvite = { category: Category; what: string; where: string; when: string; requirement: string; limit?: number }
 export type Who = { id: string; name: string; profile: Profile | null }
@@ -22,10 +22,14 @@ export function rawInvites(s: Shared): Invite[] {
 }
 
 export function effectiveInvites(s: Shared): Invite[] {
+  const counts = new Map<string, number>()
+  for (const entry of activeJoins(s.joinLog)) {
+    counts.set(entry.inviteId, (counts.get(entry.inviteId) ?? 0) + 1)
+  }
   return rawInvites(s)
     .map((i) => ({
       ...i,
-      joined: (i.joined ?? 1) + s.joinLog.filter((e) => e.inviteId === i.id).length,
+      joined: (i.joined ?? 1) + (counts.get(i.id) ?? 0),
       closed: !!i.closed !== s.closed.includes(i.id),
     }))
     .sort((a, b) => b.createdAt - a.createdAt)
@@ -64,10 +68,10 @@ export function doJoin(s: Shared, who: Who, id: string, now = Date.now()): Out {
   if (!inv) return no('邀请不存在或已下架')
   const owner = aid(inv)
   if (owner === who.id) return no('不能加入自己发起的邀请')
+  if (activeJoins(s.joinLog).some((e) => e.inviteId === id && e.userId === who.id)) return no('你已经加入过了')
   const st = inviteStatus(inv)
   if (st === '已结束') return no('该邀请已结束')
   if (st === '已满员') return no('该邀请已满员')
-  if (s.joinLog.some((e) => e.inviteId === id && e.userId === who.id)) return no('你已经加入过了')
   const limit = inv.limit ?? 2
   const after = (inv.joined ?? 1) + 1
   const ns = [
@@ -81,11 +85,26 @@ export function doJoin(s: Shared, who: Who, id: string, now = Date.now()): Out {
   }
 }
 
-export function doToggle(s: Shared, who: Who, id: string, now = Date.now()): Out {
+export function doLeave(s: Shared, who: Who, id: string, now = Date.now()): Out {
+  const isMyActiveJoin = (entry: Shared['joinLog'][number]) =>
+    entry.inviteId === id && entry.userId === who.id && entry.leftAt === undefined
+  // 重试已成功的退出时，不重复通知发起人。
+  if (!s.joinLog.some(isMyActiveJoin)) return { result: { ok: true } }
+
+  const joinLog = s.joinLog.map((entry) => isMyActiveJoin(entry) ? { ...entry, leftAt: now } : entry)
+  const invite = rawInvites(s).find((i) => i.id === id)
+  const notices = invite
+    ? [...s.notices, note(aid(invite), `${who.name} 退出了你的组队「${invite.what}」`, now)]
+    : s.notices
+  return { result: { ok: true }, next: { ...s, joinLog, notices } }
+}
+
+export function doToggle(s: Shared, who: Who, id: string, closed?: boolean, now = Date.now()): Out {
   const inv = effectiveInvites(s).find((i) => i.id === id)
   if (!inv || aid(inv) !== who.id) return no('只能管理自己发起的邀请')
-  const willClose = !inv.closed
-  const members = s.joinLog.filter((e) => e.inviteId === id).map((e) => e.userId)
+  const willClose = closed ?? !inv.closed
+  if (willClose === inv.closed) return { result: { ok: true } }
+  const members = activeJoins(s.joinLog).filter((e) => e.inviteId === id).map((e) => e.userId)
   const ns = members.map((m, k) => note(m, `你加入的「${inv.what}」已被发起人${willClose ? '结束' : '重新开放'}`, now, k))
   return {
     result: { ok: true },

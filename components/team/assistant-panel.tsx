@@ -34,8 +34,8 @@ function DraftCard({ draft, published, onPublished }: { draft: NewInvite; publis
   }
 
   return (
-    <div className='flex flex-col gap-2 rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-xs dark:border-orange-900 dark:bg-orange-950/30'>
-      <span className='font-medium text-orange-700 dark:text-orange-300'>邀请草稿{published ? '（已发布）' : '，确认无误后发布'}</span>
+    <div className='flex flex-col gap-2 rounded-lg border bg-secondary p-3 text-xs text-secondary-foreground'>
+      <span className='font-medium'>邀请草稿{published ? '（已发布）' : '，确认无误后发布'}</span>
       <div className='flex flex-wrap gap-1'>
         {CATEGORIES.map((c) => (
           <button key={c} type='button' disabled={published} onClick={() => set('category', c)}>
@@ -105,7 +105,7 @@ export function AssistantPanel() {
         {turns.length === 0 && (
           <div className='flex flex-col gap-3 rounded-lg border bg-muted/30 p-3 text-sm'>
             <p className='flex items-center gap-1.5 font-medium'>
-              <IconSparkles className='size-4 text-orange-500' /> 说说你想找什么样的搭子
+              <IconSparkles className='size-4 text-primary' /> 说说你想找什么样的搭子
             </p>
             <p className='text-xs text-muted-foreground'>
               我会按你的需求{profile?.school ? '和标签' : ''}检索组队邀请，也可以帮你起草邀请，或者回答平台的使用问题。
