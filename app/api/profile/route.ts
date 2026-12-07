@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MBTI_TYPES } from '@/lib/onboarding'
 import { saveProfileRow } from '@/lib/server/db'
 import { fail, readJson } from '@/lib/server/http'
 import { currentUser } from '@/lib/server/session'
@@ -17,19 +18,24 @@ const avatar = z
   .optional()
 
 const ProfileSchema = z.object({
-  nickname: short,
-  avatar,
+  nickname: z.string().trim().min(1).max(30),
+  avatar: avatar.default(DEFAULT_AVATAR),
   school: z.string().trim().min(1).max(30),
+  className: z.string().trim().min(1).max(30),
   grade: short,
   major: short,
   gender: short,
-  mbti: z.enum(['E人', 'I人']).optional(),
+  mbti: z.enum([...MBTI_TYPES, 'E人', 'I人']).optional(),
   zodiac: short,
   interests: tags,
   nativeLang: short,
   learningLangs: tags,
   langLevel: short,
   games: tags,
+  singers: tags.optional(),
+  sports: tags.optional(),
+  activities: z.string().trim().max(120).optional(),
+  tagOnboardingDone: z.boolean().optional(),
 })
 
 export async function POST(req: Request) {
@@ -38,7 +44,9 @@ export async function POST(req: Request) {
   const body = await readJson(req, ProfileSchema)
   if ('error' in body) return body.error
   const p = body.data
-  if (hasContactInfo(p.nickname ?? '', p.school, p.grade ?? '', p.major ?? '', ...p.interests, ...p.games)) {
+  const classText = /^\d+$/.test(p.className) ? '' : p.className
+  if (hasContactInfo(p.nickname, p.school, classText, p.grade ?? '', p.major ?? '', p.nativeLang ?? '',
+    p.langLevel ?? '', p.activities ?? '', ...p.interests, ...p.games, ...p.learningLangs, ...(p.singers ?? []), ...(p.sports ?? []))) {
     return fail('个人资料里不能留微信号、QQ、手机号或二维码')
   }
   saveProfileRow(me.email, p)
