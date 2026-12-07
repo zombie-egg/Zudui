@@ -21,10 +21,14 @@ const EXAMPLES = ['帮我找周末一起打羽毛球的搭子', '有没有海南
 function DraftCard({ draft, published, onPublished }: { draft: NewInvite; published?: boolean; onPublished: () => void }) {
   const { publish } = useTeam()
   const [d, setD] = useState(draft)
+  const [pending, setPending] = useState(false)
   const set = <K extends keyof NewInvite>(k: K, v: NewInvite[K]) => setD((x) => ({ ...x, [k]: v }))
 
-  const submit = () => {
-    const r = publish({ ...d, limit: Number(d.limit) || 2 })
+  const submit = async () => {
+    if (pending) return
+    setPending(true)
+    const r = await publish({ ...d, limit: Number(d.limit) || 2 })
+    setPending(false)
     if (!r.ok) {
       toast.error(r.error)
       return
@@ -61,7 +65,7 @@ function DraftCard({ draft, published, onPublished }: { draft: NewInvite; publis
         <Input className='h-8 w-20 text-xs' type='number' min={2} max={10} value={d.limit ?? 2} disabled={published} onChange={(e) => set('limit', Number(e.target.value))} />
       </label>
       {!published && (
-        <Button size='sm' className='mt-1 w-fit' onClick={submit}>
+        <Button size='sm' className='mt-1 w-fit' onClick={submit} disabled={pending}>
           确认发布
         </Button>
       )}
