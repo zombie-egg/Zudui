@@ -1,3 +1,4 @@
+import { mbtiGroup } from './onboarding'
 import { inviteStatus, type Category, type Invite, type Profile } from './team'
 
 // 一键匹配算法。核心原则：先看这张邀请「要做的事」和你的标签有没有关系，再看人合不合得来。
@@ -68,7 +69,7 @@ function activityFit(me: Profile, inv: Invite): [number, string[]] {
   const text = `${inv.what} ${inv.requirement}`
   const hits: [string, number][] = []
   let sameCat = false
-  for (const t of me.interests) {
+  for (const t of new Set([...me.interests, ...(me.sports ?? []), ...(me.singers ?? [])])) {
     const rule = TAG_RULES[t]
     const words = rule?.words ?? [t]
     if (text.includes(t) || words.some((w) => text.includes(w))) hits.push([t, 1])
@@ -100,7 +101,7 @@ function checkRequirement(me: Profile, inv: Invite): [number, number, string[]] 
   const mbti = text.match(/[EI]人/)?.[0]
   if (mbti) {
     total++
-    if (me.mbti === mbti) {
+    if (mbtiGroup(me.mbti) === mbti) {
       hit++
       ok.push(mbti)
     }
@@ -165,7 +166,8 @@ export function matchDetail(me: Profile, inv: Invite, now: number): Omit<MatchRe
 
   const sharedI = me.interests.filter((x) => o.interests.includes(x))
   const sharedG = me.games.filter((x) => o.games.includes(x))
-  const people = Math.min(1, 0.6 * jaccard(me.interests, o.interests) + 0.25 * jaccard(me.games, o.games) + (me.mbti && me.mbti === o.mbti ? 0.15 : 0) + (sharedI.length ? 0.2 : 0))
+  const personality = mbtiGroup(me.mbti)
+  const people = Math.min(1, 0.6 * jaccard(me.interests, o.interests) + 0.25 * jaccard(me.games, o.games) + (personality && personality === mbtiGroup(o.mbti) ? 0.15 : 0) + (sharedI.length ? 0.2 : 0))
   if (sharedI.length || sharedG.length) reasons.push(`和发起人都喜欢${[...sharedI, ...sharedG].join('、')}`)
 
   let background = 0
