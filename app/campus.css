@@ -331,6 +331,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .profile-form { min-width: 0; }
 .profile-form [data-slot='button'], .onboarding-top [data-slot='button'] { min-height: 44px; }
 .profile-section-title { font-size: 1.0625rem; font-weight: 700; }
+.profile-tag-field[data-invalid='true'] { outline: 2px solid var(--destructive); outline-offset: 6px; }
 .profile-select { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--input); border-radius: 10px; background: var(--campus-surface); color: var(--foreground); font: inherit; }
 .profile-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .profile-chips:empty { display: none; }
