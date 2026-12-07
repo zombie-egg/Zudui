@@ -1,11 +1,13 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { aid, doLinkAnswer, doLinkRequest, doPublish, doRead, doSend, effectiveInvites, rawInvites, type NewInvite, type Out, type Who } from './actions'
+import { aid, doLinkAnswer, doLinkRequest, doRead, doSend, effectiveInvites, rawInvites, type NewInvite, type Out, type Who } from './actions'
 import { post } from './auth'
 import { DEMO_ACCOUNTS } from './demo'
+import { PROFILE_REQUIREMENTS, publishingRequirement } from './onboarding'
 import { DEFAULT_AVATAR, EMPTY_SHARED, activeJoins, buildChart, lobbyStats, type Invite, type Message, type Notice, type Profile, type Result, type Shared } from './team'
 
 export type { NewInvite }
@@ -42,7 +44,7 @@ type Ctx = {
   hasJoined: (i: Invite) => boolean
   membersOf: (id: string) => string[]
   memberIdsOf: (id: string) => string[]
-  publish: (n: NewInvite) => Result
+  publish: (n: NewInvite) => Promise<Result>
   join: (id: string) => Promise<Result>
   leave: (id: string) => Promise<Result>
   setInviteClosed: (id: string, closed: boolean) => Promise<Result>
@@ -71,6 +73,7 @@ type Ctx = {
 const TeamCtx = createContext<Ctx | null>(null)
 
 export function TeamProvider({ children }: { children: ReactNode }) {
+  const router = useRouter()
   const [ready, setReady] = useState(false)
   const [st, setSt] = useState<ServerState>(EMPTY)
   const [panel, setPanel] = useState<Ctx['panel']>(null)
@@ -163,17 +166,23 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const act = useCallback(
     (local: Out, action: Record<string, unknown>): Out => {
       if (!signedIn) return { result: { ok: false, error: '请先登录' } }
-      if (!local.result.ok) return local
+      if (!local.result.ok) {
+        if (local.result.requiredProfile) router.push(PROFILE_REQUIREMENTS[local.result.requiredProfile].path)
+        return local
+      }
       if (local.next) setSt((s) => ({ ...s, shared: local.next! }))
       const fromSession = session.current
       post('/api/action', action).then((r) => {
         if (fromSession !== session.current) return
         if (r.state) apply(r.state as ServerState, fromSession)
-        if (!r.ok) toast.error(r.error ?? '操作失败，请稍后再试')
+        if (!r.ok) {
+          toast.error(r.error ?? '操作失败，请稍后再试')
+          if (r.requiredProfile === 'basic' || r.requiredProfile === 'tags') router.push(PROFILE_REQUIREMENTS[r.requiredProfile].path)
+        }
       })
       return local
     },
-    [signedIn, apply],
+    [signedIn, apply, router],
   )
 
   const saveProfile = useCallback(
@@ -185,17 +194,25 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     },
     [apply],
   )
-  const publish = useCallback((n: NewInvite) => act(doPublish(shared, who, n), { type: 'publish', invite: n }).result, [shared, who, act])
   const updateInvite = useCallback(async (
-    action: { type: 'join' | 'leave' | 'remove' | 'report'; id: string } | { type: 'toggle'; id: string; closed: boolean },
+    action: { type: 'join' | 'leave' | 'remove' | 'report'; id: string } | { type: 'toggle'; id: string; closed: boolean } | { type: 'publish'; invite: NewInvite },
   ): Promise<Result> => {
     if (!ver.current.me) return { ok: false, error: '请先登录' }
     const fromSession = session.current
     const r = await post('/api/action', action)
     if (fromSession !== session.current) return { ok: false, error: '账号已切换，请重试' }
     if (r.state) apply(r.state as ServerState, fromSession)
-    return { ok: r.ok, error: r.error }
-  }, [apply])
+    const requiredProfile = r.requiredProfile === 'basic' || r.requiredProfile === 'tags' ? r.requiredProfile : undefined
+    if (requiredProfile) router.push(PROFILE_REQUIREMENTS[requiredProfile].path)
+    return { ok: r.ok, error: r.error, requiredProfile }
+  }, [apply, router])
+  const publish = useCallback((invite: NewInvite): Promise<Result> => {
+    const requiredProfile = publishingRequirement(profile)
+    if (!requiredProfile) return updateInvite({ type: 'publish', invite })
+    const { path, message } = PROFILE_REQUIREMENTS[requiredProfile]
+    router.push(path)
+    return Promise.resolve({ ok: false, error: message, requiredProfile })
+  }, [profile, router, updateInvite])
   const sendMessage = useCallback((to: string, text: string) => act(doSend(shared, who, to, text), { type: 'send', to, text }).result, [shared, who, act])
   const requestLink = useCallback(
     (to: string) => {
