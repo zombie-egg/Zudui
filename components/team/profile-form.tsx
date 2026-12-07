@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { IconCamera, IconPlus, IconX } from '@tabler/icons-react'
 
-import { hasBasicProfile, hasCompleteTags, MBTI_TYPES, PROFILE_REQUIREMENTS, ZODIACS } from '@/lib/onboarding'
+import { hasBasicProfile, MBTI_TYPES, missingProfileTags, PROFILE_REQUIREMENTS, PROFILE_TAG_FIELDS, ZODIACS } from '@/lib/onboarding'
 import { useTeam } from '@/lib/store'
 import { DEFAULT_AVATAR, type Profile } from '@/lib/team'
 import { Avatar, AvatarFallback, AvatarImage } from '@/registry/new-york-v4/ui/avatar'
@@ -17,6 +17,15 @@ const LANGS = ['中文', '英语', '日语', '韩语', '法语', '德语', '西�
 const LEVELS = ['入门', '初级', '中级', '高级', '母语水平']
 const GAMES = ['原神', '王者荣耀', '英雄联盟', '光遇', 'Switch', '蛋仔派对']
 const INTERESTS = ['羽毛球', '吉他', '考研', '剧本杀', '冲浪', '跑步', '篮球', '英语口语', '读书', '旅行', '摄影', '健身']
+const TAG_OPTIONS = { singers: [], sports: SPORTS, games: GAMES, learningLangs: LANGS }
+const CUSTOM_TAG_FIELDS = ['singers', 'sports', 'games', 'learningLangs'] as const
+type TagDrafts = Partial<Record<(typeof CUSTOM_TAG_FIELDS)[number], string>>
+type Feedback = { 'aria-invalid'?: true; 'aria-describedby'?: string }
+
+function withDraft(value: string[], draft: string) {
+  const tag = draft.trim()
+  return tag && value.length < 20 && !value.includes(tag) ? [...value, tag] : value
+}
 
 // 复用资料页原有的 160px 方形头像裁切与 JPEG 压缩规格。
 function toAvatar(file: File): Promise<string> {
@@ -46,19 +55,20 @@ function toAvatar(file: File): Promise<string> {
   })
 }
 
-function PickField({ label, value, options, onChange, required, empty }: {
+function PickField({ label, value, options, onChange, required, empty, feedback }: {
   label: string
   value?: string
   options: readonly string[]
   onChange: (value: string) => void
   required?: boolean
   empty?: string
+  feedback?: Feedback
 }) {
   const id = useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}{required && '（必填）'}</FieldLabel>
-      <select id={id} className='profile-select' required={required} value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
+      <select id={id} className='profile-select' required={required} value={value ?? ''} onChange={(event) => onChange(event.target.value)} {...feedback}>
         <option value=''>{empty ?? '请选择'}</option>
         {value && !options.includes(value) && <option value={value}>{value}</option>}
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -67,28 +77,32 @@ function PickField({ label, value, options, onChange, required, empty }: {
   )
 }
 
-function TagField({ label, options = [], value, onChange }: {
+function TagField({ label, options = [], value, onChange, custom, feedback }: {
   label: string
   options?: readonly string[]
   value: string[]
   onChange: (value: string[]) => void
+  custom?: { draft: string; setDraft: (draft: string) => void }
+  feedback?: Feedback
 }) {
   const id = useId()
-  const [draft, setDraft] = useState('')
+  const [localDraft, setLocalDraft] = useState('')
+  const draft = custom?.draft ?? localDraft
+  const setDraft = custom?.setDraft ?? setLocalDraft
   const toggle = (tag: string) => {
     if (value.includes(tag)) onChange(value.filter((part) => part !== tag))
     else if (value.length < 20) onChange([...value, tag])
   }
   const addDraft = () => {
-    const tag = draft.trim()
-    if (!tag || value.length >= 20) return
-    if (!value.includes(tag)) toggle(tag)
+    if (!draft.trim() || value.length >= 20) return
+    const next = withDraft(value, draft)
+    if (next !== value) onChange(next)
     setDraft('')
   }
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className='profile-chips' role='group' aria-label={label}>
+      <div className='profile-chips' role='group' aria-label={label} aria-describedby={feedback?.['aria-describedby']}>
         {[...new Set([...options, ...value])].map((tag) => (
           <button key={tag} type='button' aria-pressed={value.includes(tag)} onClick={() => toggle(tag)}>
             {tag}{value.includes(tag) && <IconX aria-hidden='true' />}
@@ -96,7 +110,7 @@ function TagField({ label, options = [], value, onChange }: {
         ))}
       </div>
       <div className='flex gap-2'>
-        <Input id={id} value={draft} maxLength={20} className='min-w-0' placeholder='输入自定义标签'
+        <Input id={id} value={draft} maxLength={20} className='min-w-0' placeholder='输入自定义标签' {...feedback}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -121,11 +135,18 @@ export function ProfileForm({ mode, onSaved, onSkipped }: { mode: Mode; onSaved:
   const [pending, setPending] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const [drafts, setDrafts] = useState<TagDrafts>({})
+  const [showTagErrors, setShowTagErrors] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const id = useId()
   const showBasic = mode !== 'tags'
   const showTags = mode === 'tags' || mode === 'edit'
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setP((previous) => ({ ...previous, [key]: value }))
+  const profileToSave = { ...p }
+  for (const key of CUSTOM_TAG_FIELDS) {
+    if (drafts[key]?.trim()) profileToSave[key] = withDraft(p[key] ?? [], drafts[key])
+  }
+  const missingTags = showTags ? missingProfileTags(profileToSave) : []
 
   async function selectAvatar(file?: File) {
     if (!file) return
@@ -151,16 +172,27 @@ export function ProfileForm({ mode, onSaved, onSkipped }: { mode: Mode; onSaved:
       setError(PROFILE_REQUIREMENTS.basic.message)
       return
     }
-    if (mode === 'tags' && !hasCompleteTags(p)) {
-      setError('请补全 8 项个人标签后保存。也可以先跳过，稍后再完善。')
+    const firstMissing = missingTags[0]
+    if (mode === 'tags' && firstMissing) {
+      setError('')
+      setShowTagErrors(true)
+      const field = document.getElementById(id + '-tag-' + firstMissing.key)
+      requestAnimationFrame(() => {
+        field?.focus({ preventScroll: true })
+        field?.scrollIntoView({ block: 'center' })
+      })
       return
     }
     setPending(true)
     setError('')
-    const result = await saveProfile({ ...p, tagOnboardingDone: mode === 'tags' ? true : p.tagOnboardingDone })
+    const result = await saveProfile({ ...profileToSave, tagOnboardingDone: mode === 'tags' ? true : p.tagOnboardingDone })
     setPending(false)
-    if (result.ok) onSaved()
-    else setError(result.error ?? '保存失败，请稍后再试。')
+    if (result.ok) {
+      setP(profileToSave)
+      setDrafts({})
+      setShowTagErrors(false)
+      onSaved()
+    } else setError(result.error ?? '保存失败，请稍后再试。')
   }
 
   async function skip() {
@@ -226,25 +258,49 @@ export function ProfileForm({ mode, onSaved, onSkipped }: { mode: Mode; onSaved:
         )}
 
         {showTags && (
-          <FieldGroup className={showBasic ? 'border-t pt-6' : ''}>
+          <FieldGroup className={showBasic ? 'gap-4 border-t pt-6' : 'gap-4'}>
             {showBasic && <h2 className='profile-section-title'>个人标签</h2>}
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <PickField label='MBTI' value={p.mbti} options={MBTI_TYPES} empty='请选择 16 型人格' onChange={(value) => set('mbti', value ? value as Profile['mbti'] : undefined)} />
-              <PickField label='星座' value={p.zodiac} options={ZODIACS} onChange={(value) => set('zodiac', value)} />
-            </div>
-            <TagField label='喜欢的歌手' value={p.singers ?? []} onChange={(value) => set('singers', value)} />
-            <TagField label='喜欢的运动' options={SPORTS} value={p.sports ?? []} onChange={(value) => set('sports', value)} />
-            <TagField label='喜欢的游戏' options={GAMES} value={p.games} onChange={(value) => set('games', value)} />
-            <Field>
-              <FieldLabel htmlFor={id + '-activities'}>喜欢做的事</FieldLabel>
-              <Input id={id + '-activities'} className='profile-underline' maxLength={120} placeholder='如：逛书店、做手账、周末拍照' value={p.activities ?? ''} onChange={(event) => set('activities', event.target.value)} />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={id + '-native'}>母语</FieldLabel>
-              <Input id={id + '-native'} list={id + '-languages'} maxLength={30} value={p.nativeLang ?? ''} placeholder='选择或输入语言' onChange={(event) => set('nativeLang', event.target.value)} />
-              <datalist id={id + '-languages'}>{LANGS.map((lang) => <option value={lang} key={lang} />)}</datalist>
-            </Field>
-            <TagField label='正在学习的语言' options={LANGS} value={p.learningLangs} onChange={(value) => set('learningLangs', value)} />
+            <p aria-live='polite' className='text-sm font-medium text-muted-foreground tabular-nums'>
+              已填写 {PROFILE_TAG_FIELDS.length - missingTags.length} / {PROFILE_TAG_FIELDS.length} 项
+            </p>
+            <ol role='list' className='grid min-w-0 gap-6 sm:grid-cols-2'>
+              {PROFILE_TAG_FIELDS.map((field, index) => {
+                const key = field.key
+                const label = `${index + 1}. ${field.label}`
+                const fieldId = id + '-tag-' + key
+                const invalid = showTagErrors && missingTags.some((missing) => missing.key === key)
+                const feedback: Feedback = invalid ? { 'aria-invalid': true, 'aria-describedby': fieldId + '-error' } : {}
+
+                let input
+                if (key === 'mbti') {
+                  input = <PickField label={label} value={MBTI_TYPES.find((type) => type === p.mbti)} options={MBTI_TYPES} empty='请选择 16 型人格' onChange={(value) => set('mbti', MBTI_TYPES.find((type) => type === value))} feedback={feedback} />
+                } else if (key === 'zodiac') {
+                  input = <PickField label={label} value={ZODIACS.find((sign) => sign === p.zodiac)} options={ZODIACS} onChange={(value) => set('zodiac', value)} feedback={feedback} />
+                } else if (key === 'activities') {
+                  input = <Field>
+                    <FieldLabel htmlFor={fieldId + '-input'}>{label}</FieldLabel>
+                    <Input id={fieldId + '-input'} className='profile-underline' maxLength={120} placeholder='如：逛书店、做手账、周末拍照' value={p.activities ?? ''} onChange={(event) => set('activities', event.target.value)} {...feedback} />
+                  </Field>
+                } else if (key === 'nativeLang') {
+                  input = <Field>
+                    <FieldLabel htmlFor={fieldId + '-input'}>{label}</FieldLabel>
+                    <Input id={fieldId + '-input'} list={id + '-languages'} maxLength={30} value={p.nativeLang ?? ''} placeholder='选择或输入语言' onChange={(event) => set('nativeLang', event.target.value)} {...feedback} />
+                    <datalist id={id + '-languages'}>{LANGS.map((lang) => <option value={lang} key={lang} />)}</datalist>
+                  </Field>
+                } else {
+                  input = <TagField label={label} options={TAG_OPTIONS[key]} value={p[key] ?? []} onChange={(value) => set(key, value)} feedback={feedback}
+                    custom={{ draft: drafts[key] ?? '', setDraft: (draft) => setDrafts((previous) => ({ ...previous, [key]: draft })) }} />
+                }
+
+                return (
+                  <li key={key} id={fieldId} tabIndex={-1} aria-label={label} aria-describedby={feedback['aria-describedby']} data-invalid={invalid || undefined}
+                    className={'profile-tag-field grid min-w-0 gap-2 rounded-xl scroll-my-20 ' + (index > 1 ? 'sm:col-span-2' : '')}>
+                    {input}
+                    {invalid && <p id={fieldId + '-error'} className='text-sm font-medium text-destructive'>{field.hint}</p>}
+                  </li>
+                )
+              })}
+            </ol>
           </FieldGroup>
         )}
 
