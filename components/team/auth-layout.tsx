@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
-import { IconChevronLeft } from '@tabler/icons-react'
 
 export function BrandPanel() {
   return (
@@ -17,7 +15,6 @@ export function BrandPanel() {
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <main className='auth-page'>
-      <Link href='/' className='auth-back'><IconChevronLeft aria-hidden='true' />返回大厅</Link>
       <div className='auth-layout'>
         <BrandPanel />
         <div className='auth-panel'>{children}</div>
