@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { doJoin, doLeave, doLinkAnswer, doLinkRequest, doPublish, doRead, doRemove, doReport, doSend, doToggle, type Out } from '../actions'
+import { hasBasicProfile, PROFILE_REQUIREMENTS } from '../onboarding'
 import { CATEGORIES, type Shared } from '../team'
 import { getUser, linkedOf, linkPair, readShared, tx, unlinkPair, writeShared } from './db'
 import { whoOf } from './state'
@@ -36,13 +37,16 @@ export const ActionSchema = z.discriminatedUnion('type', [
 export type Action = z.infer<typeof ActionSchema>
 
 export function apply(me: string, a: Action): Out {
-  if (a.type === 'unlink') {
-    unlinkPair(me, a.email)
-    return { result: { ok: true } }
-  }
   return tx((d) => {
-    const s = readShared(d)
     const who = whoOf(me)
+    if (!hasBasicProfile(who.profile)) {
+      return { result: { ok: false, error: PROFILE_REQUIREMENTS.basic.message, requiredProfile: 'basic' } }
+    }
+    if (a.type === 'unlink') {
+      unlinkPair(me, a.email)
+      return { result: { ok: true } }
+    }
+    const s = readShared(d)
     let o: Out
     switch (a.type) {
       case 'publish':
