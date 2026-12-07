@@ -51,7 +51,7 @@ export function SignupForm({
       return
     }
     toast.success('注册成功')
-    router.push('/profile')
+    router.replace('/')
     router.refresh()
   }
 
