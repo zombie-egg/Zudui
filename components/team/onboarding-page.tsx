@@ -29,7 +29,7 @@ export function OnboardingPage({ step }: { step: ProfileStep }) {
           <p className='onboarding-step'>{basic ? '第 2 步，共 3 步' : '第 3 步，共 3 步'}</p>
           <h1 id='onboarding-title'>{basic ? '完善基础资料' : '完善个人标签'}</h1>
           <p className='text-sm leading-relaxed text-muted-foreground'>
-            {basic ? '请填写昵称、学校和班级。头像可以稍后修改。' : PROFILE_REQUIREMENTS.tags.message}
+            {basic ? PROFILE_REQUIREMENTS.basic.message + '头像可以稍后修改。' : PROFILE_REQUIREMENTS.tags.message}
           </p>
         </div>
         {!ready ? <LobbySkeleton /> : signedIn && (
