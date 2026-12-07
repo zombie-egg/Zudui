@@ -44,7 +44,7 @@ export function LoginForm({
       toast.error(r.error ?? '登录失败')
       return
     }
-    router.push('/')
+    router.replace('/')
     router.refresh()
   }
 
