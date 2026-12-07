@@ -18,18 +18,23 @@ function hasTag(values: string[] | undefined) {
   return !!values?.some((value) => value.trim())
 }
 
+export const PROFILE_TAG_FIELDS = [
+  { key: 'mbti', label: 'MBTI', hint: '请选择一种 MBTI 类型。', filled: (p) => MBTI_TYPES.some((type) => type === p.mbti) },
+  { key: 'zodiac', label: '星座', hint: '请选择你的星座。', filled: (p) => ZODIACS.some((sign) => sign === p.zodiac) },
+  { key: 'singers', label: '喜欢的歌手', hint: '请填写至少一位歌手。', filled: (p) => hasTag(p.singers) },
+  { key: 'sports', label: '喜欢的运动', hint: '请选择或填写至少一项运动。', filled: (p) => hasTag(p.sports) },
+  { key: 'games', label: '喜欢的游戏', hint: '请选择或填写至少一个游戏。', filled: (p) => hasTag(p.games) },
+  { key: 'activities', label: '喜欢做的事', hint: '请填写至少一件你喜欢做的事。', filled: (p) => Boolean(p.activities?.trim()) },
+  { key: 'nativeLang', label: '母语', hint: '请选择或填写你的母语。', filled: (p) => Boolean(p.nativeLang?.trim()) },
+  { key: 'learningLangs', label: '正在学习的语言', hint: '请选择或填写至少一种正在学习的语言。', filled: (p) => hasTag(p.learningLangs) },
+] as const satisfies readonly { key: keyof Profile; label: string; hint: string; filled: (profile: Profile) => boolean }[]
+
+export function missingProfileTags(profile: Profile | null | undefined) {
+  return PROFILE_TAG_FIELDS.filter((field) => !profile || !field.filled(profile))
+}
+
 export function hasCompleteTags(profile: Profile | null | undefined) {
-  return !!(
-    profile &&
-    MBTI_TYPES.some((type) => type === profile.mbti) &&
-    ZODIACS.some((sign) => sign === profile.zodiac) &&
-    hasTag(profile.singers) &&
-    hasTag(profile.sports) &&
-    hasTag(profile.games) &&
-    profile.activities?.trim() &&
-    profile.nativeLang?.trim() &&
-    hasTag(profile.learningLangs)
-  )
+  return missingProfileTags(profile).length === 0
 }
 
 export function publishingRequirement(profile: Profile | null | undefined): ProfileStep | undefined {
