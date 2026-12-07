@@ -11,5 +11,5 @@ export async function POST(req: Request) {
   if ('error' in body) return body.error
   if (!allow(`action:${me.email}`, 120, 60e3)) return fail('操作太频繁，请稍后再试', 429)
   const o = apply(me.email, body.data)
-  return Response.json({ ...o.result, extra: o.extra, state: buildState(me.email) })
+  return Response.json({ ...o.result, extra: o.extra, state: buildState(me.email) }, { status: o.result.requiredProfile ? 403 : 200 })
 }
