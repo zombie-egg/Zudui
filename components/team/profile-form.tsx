@@ -214,8 +214,8 @@ export function ProfileForm({ mode, onSaved, onSkipped }: { mode: Mode; onSaved:
             </div>
             <div className='grid gap-4 sm:grid-cols-2'>
               <Field>
-                <FieldLabel htmlFor={id + '-grade'}>年级（选填）</FieldLabel>
-                <Input id={id + '-grade'} maxLength={30} value={p.grade ?? ''} onChange={(event) => set('grade', event.target.value)} placeholder='如：大二' />
+                <FieldLabel htmlFor={id + '-grade'}>年级（必填）</FieldLabel>
+                <Input id={id + '-grade'} required maxLength={30} value={p.grade ?? ''} onChange={(event) => set('grade', event.target.value)} placeholder='如：大二' />
               </Field>
               <Field>
                 <FieldLabel htmlFor={id + '-major'}>专业（选填）</FieldLabel>
