@@ -1,5 +1,6 @@
 import type { Who } from '../actions'
-import type { Profile, Shared } from '../team'
+import { hasBasicProfile } from '../onboarding'
+import { EMPTY_SHARED, type Profile, type Shared } from '../team'
 import { allNames, allProfiles, getProfile, getUser, linkedOf, readShared, version } from './db'
 
 export type ClientState = {
@@ -13,13 +14,28 @@ export type ClientState = {
 
 // 发给浏览器的数据：邀请、加入、封禁对所有人可见；私信和通知只给当事人
 export function buildState(email: string | null): ClientState {
-  const s = readShared()
   const me = email ? getUser(email) : undefined
+  const self = me ? getProfile(me.email) : null
+  if (!me || !hasBasicProfile(self)) {
+    return {
+      version: version(),
+      me: me ? { email: me.email, name: me.name } : null,
+      names: {},
+      profiles: me && self ? { [me.email]: self } : {},
+      shared: EMPTY_SHARED,
+      linked: [],
+    }
+  }
+  const s = readShared()
+  const profiles = allProfiles()
+  for (const [id, profile] of Object.entries(profiles)) {
+    if (id !== me.email) profiles[id] = { ...profile, className: undefined, tagOnboardingDone: undefined }
+  }
   return {
     version: version(),
     me: me ? { email: me.email, name: me.name } : null,
     names: allNames(),
-    profiles: allProfiles(),
+    profiles,
     shared: {
       ...s,
       messages: email ? s.messages.filter((m) => m.from === email || m.to === email) : [],

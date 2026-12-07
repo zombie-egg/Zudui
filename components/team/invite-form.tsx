@@ -25,14 +25,18 @@ export function InviteForm({ onPublished, compact = false }: { onPublished?: () 
   const [limit, setLimit] = useState(2)
   const [showCalendar, setShowCalendar] = useState(false)
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
   const errorNotice = useRef<HTMLParagraphElement>(null)
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
+    if (pending) return
     const place = category === '拼车' ? [where.trim(), destination.trim()].filter(Boolean).join(' → ') : where
+    setPending(true)
     const r = place.length > 40
       ? { ok: false, error: '起点和终点合计最多 37 字，请简化地点名称。' }
-      : publish({ category, what, where: place, when, requirement, limit })
+      : await publish({ category, what, where: place, when, requirement, limit })
+    setPending(false)
     if (!r.ok) {
       setError(r.error ?? '发布失败，请稍后重试。')
       requestAnimationFrame(() => errorNotice.current?.focus())
@@ -111,7 +115,7 @@ export function InviteForm({ onPublished, compact = false }: { onPublished?: () 
         {error && <p ref={errorNotice} tabIndex={-1} role='alert' className='invite-form-error'>{error}</p>}
       </div>
       <div className='invite-form-submit'>
-        <Button type='submit'><IconCheck aria-hidden='true' />发布邀请</Button>
+        <Button type='submit' disabled={pending}><IconCheck aria-hidden='true' />{pending ? '发布中…' : '发布邀请'}</Button>
       </div>
     </form>
   )

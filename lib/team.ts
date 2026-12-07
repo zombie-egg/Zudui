@@ -1,17 +1,24 @@
+import type { Mbti, ProfileStep } from './onboarding'
+
 export type Profile = {
   nickname?: string
   avatar?: string
   school: string
+  className?: string
   grade?: string
   major?: string
   gender?: string
-  mbti?: 'E人' | 'I人'
+  mbti?: Mbti | 'E人' | 'I人'
   zodiac?: string
   interests: string[]
   nativeLang?: string
   learningLangs: string[]
   langLevel?: string
   games: string[]
+  singers?: string[]
+  sports?: string[]
+  activities?: string
+  tagOnboardingDone?: boolean
 }
 
 export const CATEGORIES = ['语言搭子', '考研搭子', '运动搭子', '娱乐搭子', '学习搭子', '旅行搭子', '其他搭子', '拼车', '约饭', '拼单'] as const
@@ -77,7 +84,7 @@ export type Message = {
   status?: 'pending' | 'accepted' | 'declined'
 }
 export type Notice = { id: string; to: string; text: string; at: number; read: boolean }
-export type Result = { ok: boolean; error?: string }
+export type Result = { ok: boolean; error?: string; requiredProfile?: ProfileStep }
 
 // closed 记录状态被翻转过的邀请：发起人结束或重新开放都记在这里
 export type Shared = {

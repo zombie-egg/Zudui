@@ -7,6 +7,7 @@ import { IconSchool } from '@tabler/icons-react'
 import { BrandPanel } from '@/components/team/auth-layout'
 import { DemoLogins } from '@/components/team/demo-logins'
 import { useTeam } from '@/lib/store'
+import { hasBasicProfile, PROFILE_REQUIREMENTS } from '@/lib/onboarding'
 import { Button } from '@/registry/new-york-v4/ui/button'
 
 export function LobbySkeleton() {
@@ -42,13 +43,13 @@ export function Gate({ children, requireSchool = true }: { children: ReactNode; 
       </section>
     )
   }
-  if (requireSchool && !profile?.school) {
+  if (requireSchool && !hasBasicProfile(profile)) {
     return (
       <div className='lobby-empty'>
         <span><IconSchool aria-hidden='true' /></span>
-        <h2>填写院校后进入大厅</h2>
-        <p>填写学校后可以查看组队、识别校友，并发布自己的组队计划。</p>
-        <Button asChild><Link href='/profile'>填写院校</Link></Button>
+        <h2>完善基础资料后进入大厅</h2>
+        <p>{PROFILE_REQUIREMENTS.basic.message}</p>
+        <Button asChild><Link href={PROFILE_REQUIREMENTS.basic.path}>完善基础资料</Link></Button>
       </div>
     )
   }

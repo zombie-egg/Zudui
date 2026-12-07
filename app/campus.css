@@ -323,3 +323,21 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .skeleton-block, [data-slot='sheet-content'], [data-slot='sheet-overlay'] { animation: none !important; }
   .invite-card, [data-slot='button'], .lobby-categories button, .campus-desktop-nav a { transition: none; }
 }
+.onboarding-page { width: min(100% - 32px, 660px); margin-inline: auto; padding: 20px 0 max(32px, env(safe-area-inset-bottom)); }
+.onboarding-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.onboarding-card { display: grid; gap: 22px; min-width: 0; padding: clamp(16px, 5vw, 32px); border: 1px solid var(--border); border-radius: 20px; background: var(--campus-surface); box-shadow: var(--campus-shadow); }
+.onboarding-card h1 { font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.2; font-weight: 750; letter-spacing: -.025em; }
+.onboarding-step { font-size: .8125rem; color: var(--ink-mint); font-weight: 650; }
+.profile-form { min-width: 0; }
+.profile-form [data-slot='button'], .onboarding-top [data-slot='button'] { min-height: 44px; }
+.profile-section-title { font-size: 1.0625rem; font-weight: 700; }
+.profile-select { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--input); border-radius: 10px; background: var(--campus-surface); color: var(--foreground); font: inherit; }
+.profile-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.profile-chips:empty { display: none; }
+.profile-chips button { display: inline-flex; min-height: 44px; max-width: 100%; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--campus-surface); font-size: .8125rem; overflow-wrap: anywhere; }
+.profile-chips button[aria-pressed='true'] { background: var(--tone-mint); color: var(--ink-mint); border-color: var(--ring); }
+.profile-chips svg { width: 14px; height: 14px; flex: none; }
+.profile-form .profile-underline { border: 0; border-bottom: 1px solid var(--input); box-shadow: none; border-radius: 0; padding-inline: 2px; }
+.profile-form :is(.profile-underline, .profile-select, .profile-chips button):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.profile-form-actions { display: flex; gap: 8px; }
+.profile-form-actions [type='submit'] { flex: 1; }

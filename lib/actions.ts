@@ -1,4 +1,5 @@
 import { ALL_SEED } from './seed-extra'
+import { hasBasicProfile, PROFILE_REQUIREMENTS, publishingRequirement } from './onboarding'
 import { activeJoins, hasContactInfo, inviteStatus, type Category, type Invite, type Profile, type Result, type Shared } from './team'
 
 export type NewInvite = { category: Category; what: string; where: string; when: string; requirement: string; limit?: number }
@@ -38,6 +39,8 @@ export function effectiveInvites(s: Shared): Invite[] {
 export function doPublish(s: Shared, who: Who, n: NewInvite, now = Date.now()): Out {
   if (!who.profile?.school) return no('请先填写院校信息')
   if (s.banned.includes(who.id)) return no('账号已被封禁，不能发布邀请')
+  const requiredProfile = publishingRequirement(who.profile)
+  if (requiredProfile) return { result: { ok: false, error: PROFILE_REQUIREMENTS[requiredProfile].message, requiredProfile } }
   if (!n.what.trim()) return no('请填写想找什么搭子')
   if (hasContactInfo(n.what, n.where, n.when, n.requirement)) {
     return no('组队邀请里不能留微信号、QQ、手机号或二维码，请在私信里再给')
@@ -53,7 +56,7 @@ export function doPublish(s: Shared, who: Who, n: NewInvite, now = Date.now()): 
     author: who.name,
     authorId: who.id,
     school: who.profile.school,
-    profile: who.profile,
+    profile: { ...who.profile, className: undefined, tagOnboardingDone: undefined },
     createdAt: now,
     joined: 1,
     limit,
@@ -63,6 +66,7 @@ export function doPublish(s: Shared, who: Who, n: NewInvite, now = Date.now()): 
 
 export function doJoin(s: Shared, who: Who, id: string, now = Date.now()): Out {
   if (!who.profile?.school) return no('请先填写院校信息')
+  if (!hasBasicProfile(who.profile)) return no(PROFILE_REQUIREMENTS.basic.message)
   if (s.banned.includes(who.id)) return no('账号已被封禁')
   const inv = effectiveInvites(s).find((i) => i.id === id)
   if (!inv) return no('邀请不存在或已下架')

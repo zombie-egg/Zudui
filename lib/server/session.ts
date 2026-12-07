@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers'
 
 import { getDb, getUser } from './db'
 
-const COOKIE = 'zd_session'
+export const SESSION_COOKIE = 'zd_session'
 const TTL = 30 * 86400e3
 
 const digest = (t: string) => createHash('sha256').update(t).digest('hex')
@@ -15,18 +15,21 @@ export async function startSession(email: string) {
   const h = await headers()
   const secure = h.get('x-forwarded-proto') === 'https'
   const c = await cookies()
-  c.set(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: TTL / 1000 })
+  c.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: TTL / 1000 })
 }
 
 export async function endSession() {
   const c = await cookies()
-  const t = c.get(COOKIE)?.value
+  const t = c.get(SESSION_COOKIE)?.value
   if (t) getDb().prepare('DELETE FROM sessions WHERE token = ?').run(digest(t))
-  c.delete(COOKIE)
+  c.delete(SESSION_COOKIE)
 }
 
 export async function currentUser(): Promise<{ email: string; name: string } | null> {
-  const t = (await cookies()).get(COOKIE)?.value
+  return sessionUser((await cookies()).get(SESSION_COOKIE)?.value)
+}
+
+export function sessionUser(t: string | undefined): { email: string; name: string } | null {
   if (!t) return null
   const d = getDb()
   const s = d.prepare('SELECT email, expires FROM sessions WHERE token = ?').get(digest(t)) as { email: string; expires: number } | undefined

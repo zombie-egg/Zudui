@@ -14,6 +14,7 @@ import { ProfileSheet } from '@/components/team/profile-sheet'
 import { SearchSheet } from '@/components/team/search-sheet'
 import { SettingsSheet } from '@/components/team/settings-sheet'
 import { logout } from '@/lib/auth'
+import { PROFILE_REQUIREMENTS, publishingRequirement } from '@/lib/onboarding'
 import { useSettings } from '@/lib/settings'
 import { useTeam } from '@/lib/store'
 import { Avatar, AvatarFallback, AvatarImage } from '@/registry/new-york-v4/ui/avatar'
@@ -38,8 +39,9 @@ function PublishButton({ mobile = false }: { mobile?: boolean }) {
   const [open, setOpen] = useState(false)
   const label = <><IconPlus aria-hidden='true' /><span>发起组队</span></>
   const className = mobile ? 'campus-fab' : 'campus-publish'
-  if (!profile?.school) {
-    return <Button asChild className={className}><Link href='/publish'>{label}</Link></Button>
+  const requiredProfile = publishingRequirement(profile)
+  if (requiredProfile) {
+    return <Button asChild className={className}><Link href={PROFILE_REQUIREMENTS[requiredProfile].path}>{label}</Link></Button>
   }
   return (
     <Sheet open={open} onOpenChange={setOpen}>
