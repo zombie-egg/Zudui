@@ -22,7 +22,7 @@ const ProfileSchema = z.object({
   avatar: avatar.default(DEFAULT_AVATAR),
   school: z.string().trim().min(1).max(30),
   className: z.string().trim().min(1).max(30),
-  grade: short,
+  grade: z.string().trim().min(1).max(30),
   major: short,
   gender: short,
   mbti: z.enum([...MBTI_TYPES, 'E人', 'I人']).optional(),
