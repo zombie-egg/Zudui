@@ -23,6 +23,8 @@ const DECK = 12
 const T_SHUFFLE = 1700
 const T_DEAL = 650
 const T_FLIP = 550
+// Twinkling Chime Magic Reveal 12 by SFXMint (CC0): https://sfxmint.com/sounds/magic-sparkle-12
+const SHUFFLE_SOUND = '/magic-sparkle-12.mp3'
 const DIMS = Object.keys(WEIGHTS) as Dim[]
 const DIM_COLOR: Record<Dim, string> = {
   activity: 'bg-orange-500',
@@ -31,32 +33,6 @@ const DIM_COLOR: Record<Dim, string> = {
   people: 'bg-violet-400',
   background: 'bg-sky-400',
   fresh: 'bg-neutral-300',
-}
-
-function makeShuffleBuffer(context: AudioContext) {
-  const rate = context.sampleRate
-  const buffer = context.createBuffer(1, Math.ceil(rate * 0.62), rate)
-  const samples = buffer.getChannelData(0)
-  // 两次滑牌各分几下擦声，最后轻点一下收牌。
-  const strokes = [[0, 0.085, 0.45], [0.05, 0.1, 0.7], [0.12, 0.12, 0.55], [0.27, 0.095, 0.63], [0.33, 0.12, 0.8], [0.41, 0.13, 0.47], [0.53, 0.07, 0.38]]
-  const smoothing = 1 - Math.exp(-2 * Math.PI * 3100 / rate)
-  const bassSmoothing = 1 - Math.exp(-2 * Math.PI * 420 / rate)
-  for (const [offset, length, strength] of strokes) {
-    const start = Math.floor(offset * rate)
-    let paper = 0
-    let bass = 0
-    for (let i = 0; i < length * rate; i++) {
-      const t = i / rate
-      const noise = Math.random() * 2 - 1
-      paper += smoothing * (noise - paper)
-      bass += bassSmoothing * (noise - bass)
-      const attack = Math.min(t / 0.004, 1)
-      const rustle = (paper - bass) * (1 - t / length) ** 2
-      const tap = Math.sin(2 * Math.PI * 310 * t) * Math.exp(-140 * t)
-      samples[start + i] += strength * attack * (0.33 * rustle + 0.10 * tap)
-    }
-  }
-  return buffer
 }
 
 function CardBack({ glow }: { glow?: boolean }) {
@@ -139,14 +115,13 @@ function Match() {
   const [list, setList] = useState<MatchResult[]>([])
   const [more, setMore] = useState(PAGE)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const shuffleAudio = useRef<{ context: AudioContext; buffer: AudioBuffer | null }>(null)
+  const shuffleAudio = useRef<HTMLAudioElement>(null)
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  useEffect(() => () => {
-    const sound = shuffleAudio.current
-    shuffleAudio.current = null
-    if (sound) void sound.context.close().catch(() => {})
+  useEffect(() => {
+    const audio = shuffleAudio.current
+    return () => audio?.pause()
   }, [settings.shuffleSound])
 
   const tagCount = (profile?.interests.length ?? 0) + (profile?.games.length ?? 0)
@@ -155,20 +130,13 @@ function Match() {
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms))
 
-  const playShuffle = async () => {
-    if (!settings.shuffleSound || typeof AudioContext !== 'function') return
-    try {
-      const sound = (shuffleAudio.current ??= { context: new AudioContext(), buffer: null })
-      const { context } = sound
-      if (context.state !== 'running') await context.resume()
-      if (shuffleAudio.current !== sound) return
-      const cue = context.createBufferSource()
-      cue.buffer = (sound.buffer ??= makeShuffleBuffer(context))
-      cue.connect(context.destination)
-      cue.start()
-    } catch {
+  const playShuffle = () => {
+    const audio = shuffleAudio.current
+    if (!settings.shuffleSound || !audio) return
+    audio.currentTime = 0
+    void audio.play().catch(() => {
       // 浏览器拒绝播放时，继续完成抽卡。
-    }
+    })
   }
 
   const start = () => {
@@ -191,7 +159,7 @@ function Match() {
     setList(ranked)
     setMore(PAGE)
     setPick((p) => ({ r: rs[rank], rank, pool: rs.length, n: (p?.n ?? 0) + 1 }))
-    void playShuffle()
+    playShuffle()
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setPhase('done')
       return
@@ -217,6 +185,7 @@ function Match() {
   const open = phase === 'reveal' || phase === 'done'
   return (
     <>
+      {settings.shuffleSound && <audio ref={shuffleAudio} src={SHUFFLE_SOUND} preload='auto' />}
       <Card className='zd-anim mx-auto w-full max-w-3xl overflow-hidden'>
         <CardHeader>
           <CardTitle className='flex items-center gap-2'>
