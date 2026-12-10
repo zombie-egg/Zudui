@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./campus.css";
+import "./hall.css";
 import { TeamProvider } from "@/lib/store";
 import { TeamPanels } from "@/components/team/panels";
 import { Toaster } from "@/registry/new-york-v4/ui/sonner";

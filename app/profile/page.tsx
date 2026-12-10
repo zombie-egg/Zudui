@@ -2,6 +2,7 @@
 
 import { toast } from 'sonner'
 
+import { FigureCard } from '@/components/hall/figure-editor'
 import { Gate } from '@/components/team/gate'
 import { ProfileForm } from '@/components/team/profile-form'
 import { Shell } from '@/components/team/shell'
@@ -21,6 +22,7 @@ export default function Page() {
             </p>
             <Button variant='outline' onClick={() => openPanel('mine')}>我的组队</Button>
           </div>
+          <FigureCard />
           <ProfileForm key={userId} mode='edit' onSaved={() => toast.success('个人资料已保存')} />
         </div>
       </Gate>
