@@ -130,11 +130,80 @@ iframe{width:100%;height:100%;display:block;border:0;position:relative}
 @media(max-width:550px){dialog{width:100%;max-width:100%;margin:auto auto 0;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
 @media(max-height:560px){#brand small,#hint,#credit{display:none}#dock{bottom:10px;width:350px}#dock button{height:43px}#controls{bottom:12px}#viewerBar{padding-top:4px;padding-bottom:4px}#viewerBar small{display:none}#trip{padding:4px}#trip button{height:32px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#overview, #backdrop, .shortName { display: none }
+@media (max-width: 720px) and (orientation: portrait) {
+  #backdrop {
+    display: block;
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(18px);
+    pointer-events: none;
+    opacity: .72;
+  }
+  #map { background: linear-gradient(#0c70ca, #44b3e7 32%, #074058 84%, #04253c) }
+  #land.framed {
+    -webkit-mask-image: linear-gradient(transparent, black 11%, black 88%, transparent);
+    mask-image: linear-gradient(transparent, black 11%, black 88%, transparent);
+  }
+  #controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    bottom: calc(var(--bottom) + 105px);
+    left: 5%;
+    right: 5%;
+  }
+  #controls > div { display: flex; align-items: center }
+  #controls > div button, #controls .round { width: 42px; height: 42px }
+  #controls > div hr { height: 18px; width: 1px; border: none; background: #dce6ed }
+  #overview {
+    display: flex;
+    margin-right: auto;
+    height: 42px;
+    padding: 0 17px;
+    color: #065fab;
+    border-radius: 32px;
+    font-size: 14px;
+  }
+  #hint { top: max(76px, 11%); font-size: 12px }
+  .pin { padding-bottom: 25px }
+  .pin::before { height: 25px }
+  .pin .tag { font-size: 12px; padding: 5px 9px 5px 5px; gap: 5px }
+  .pin .tag i { width: 23px; height: 23px }
+  .pin .tag svg { width: 15px; height: 15px }
+  .compact .pin { padding-bottom: 11px }
+  .compact .pin::before { height: 10px }
+  .compact .pin:nth-child(5) { padding-bottom: 26px }
+  .compact .pin:nth-child(5)::before { height: 25px }
+  .compact .pin::after { width: 6px; height: 6px; border-width: 2px }
+  .compact .tag { display: none }
+  .compact .shortName {
+    display: block;
+    font-size: 12px;
+    line-height: 26px;
+    white-space: nowrap;
+    padding: 0 7px;
+    border-radius: 18px;
+    background: white;
+    box-shadow: 0 2px 10px #00325c4f;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  #controls { gap: 6px }
+  #overview { padding: 0 11px }
+  .pin .tag { font-size: 11px; padding-right: 7px; gap: 3px }
+  .compact .shortName { font-size: 11px; padding: 0 4px }
+}
+
 </style>
 </head>
 <body>
 <main id="home">
   <div id="map" aria-label="园区鸟瞰插画，可拖动缩放" tabindex="0">
+    <img id="backdrop" alt="" draggable="false">
     <div id="land"><img src="lian-bay.webp" alt="黎安湾畔的图书馆、蓝色跑道和教学楼，园区鸟瞰示意插画" draggable="false"></div>
     <div id="pins"></div>
   </div>
@@ -151,6 +220,7 @@ iframe{width:100%;height:100%;display:block;border:0;position:relative}
     </div>
   </header>
   <div id="controls">
+    <button id="overview" class="glass" aria-pressed="false">全图</button>
     <button id="labels" class="round glass" title="隐藏地标" aria-label="隐藏地标" data-icon="eye"></button>
     <div class="glass">
       <button id="plus" aria-label="放大" title="放大" data-icon="plus"></button>
@@ -1564,59 +1634,155 @@ const buttons=landmarks.map(([id,x,y,title])=>{
   pins.appendChild(b);
   return b;
 });
-let W,H,w,h,x,y,z;
-const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-function render(){
-  x=clamp(x,W-w*z,0);y=clamp(y,H-h*z,0);
-  land.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+z+')';
-  const used=[];
-  buttons.forEach((b,i)=>{
-    const [,px,py]=landmarks[i],l=x+w*z*px/100,t=y+h*z*py/100;
-    b.style.left=l+'px';b.style.top=t+'px';
-    const r=b.offsetWidth/2,short=H<=560;
-    const hidden=l<r+5||l>W-r-5||t<(short?105:145)||t>H-(short?64:116)||
-      (l+r>W-68&&t>H-(W<=720?315:255))||
-      used.some(([a,c,d])=>Math.abs(l-a)<r+d+6&&Math.abs(t-c)<76);
-    b.style.visibility=hidden?'hidden':'visible';
-    if(!hidden) used.push([l,t,r]);
+let W, H, w, h, x, y, z;
+let portrait, minZoom, controlsTop;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const overview = $('overview');
+const backdrop = $('backdrop');
+const shortNames = ['图书馆', '滨海体育场', '体育中心', '实验楼', '北体大', '教学楼'];
+buttons.forEach((button, index) => {
+  const label = document.createElement('span');
+  label.className = 'shortName';
+  label.textContent = shortNames[index];
+  button.append(label);
+});
+
+function render() {
+  const width = w * z;
+  const height = h * z;
+  const compact = portrait && width <= W * 1.45;
+  const fit = portrait && width <= W + 1;
+  x = clamp(x, Math.min(0, W - width), 0);
+  y = height < H ? (H - height) * .40 : clamp(y, H - height, 0);
+  land.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + z + ')';
+  land.classList.toggle('framed', portrait && height < H);
+  pins.classList.toggle('compact', compact);
+  const label = fit ? '还原' : '全图';
+  if (overview.textContent !== label) overview.textContent = label;
+  overview.setAttribute('aria-pressed', String(fit));
+  const used = [];
+  buttons.forEach((button, index) => {
+    const [, px, py] = landmarks[index];
+    const left = x + width * px / 100;
+    const top = y + height * py / 100;
+    button.style.left = left + 'px';
+    button.style.top = top + 'px';
+    const radius = button.offsetWidth / 2;
+    const short = H <= 560;
+    const offscreen = left < radius + 2 || left > W - radius - 2;
+    const covered = portrait
+      ? top < (compact ? 110 : 139) || top > controlsTop - 8
+      : top < (short ? 105 : 145) || top > H - (short ? 64 : 116) ||
+        (left + radius > W - 68 && top > H - (W <= 720 ? 315 : 255));
+    const labelY = top - parseFloat(getComputedStyle(button).paddingBottom);
+    const overlaps = used.some(([a,b,r]) =>
+      Math.abs(left - a) < radius + r + 4 && Math.abs(labelY - b) < (compact ? 29 : 66)
+    );
+    const hidden = offscreen || covered || overlaps;
+    button.style.visibility = hidden ? 'hidden' : 'visible';
+    if (!hidden) used.push([left, labelY, radius]);
   });
-  $('minus').disabled=z<=1.001;$('plus').disabled=z>=2.999;
+  $('minus').disabled = z <= minZoom + .001;
+  $('plus').disabled = z >= 2.999;
 }
-function reset(){
-  W=map.clientWidth;H=map.clientHeight;if(!W||!H)return;
-  w=Math.max(W,H*1672/941);h=w*941/1672;
-  z=1;x=W<H?W*.59-w*.361:(W-w)*.5;y=(H-h)*.49;
-  land.style.width=w+'px';land.style.height=h+'px';render();
+
+function reset() {
+  W = map.clientWidth;
+  H = map.clientHeight;
+  if (!W || !H) return;
+  portrait = matchMedia('(max-width: 720px) and (orientation: portrait)').matches;
+  const ratio = 1672 / 941;
+  controlsTop = $('controls').getBoundingClientRect().top;
+  if (portrait) {
+    if (!backdrop.src) backdrop.src = land.querySelector('img').src;
+    // 留出工具栏空间，并让第一屏同时显示体育场、图书馆和教学楼。
+    w = Math.max(W, Math.min(W * 2.55, (controlsTop - 28) * ratio));
+    minZoom = W / w;
+    x = clamp(W * .16 - w * .163, W - w, 0);
+    $('hint').lastChild.textContent = '左右滑动看园区，双指缩放';
+  } else {
+    w = Math.max(W, H * ratio);
+    minZoom = 1;
+    x = (W - w) / 2;
+    $('hint').lastChild.textContent = '拖动画面，点击地标看实景';
+  }
+  h = w / ratio;
+  y = (H - h) * .49;
+  z = 1;
+  land.style.width = w + 'px';
+  land.style.height = h + 'px';
+  render();
 }
-function zoom(factor,cx=W/2,cy=H/2){
-  const nz=clamp(z*factor,1,3);
-  x=cx-(cx-x)*nz/z;y=cy-(cy-y)*nz/z;z=nz;render();
+
+function zoom(factor, cx = W / 2, cy = H / 2) {
+  const next = clamp(z * factor, minZoom, 3);
+  x = cx - (cx - x) * next / z;
+  y = cy - (cy - y) * next / z;
+  z = next;
+  render();
 }
-const touches=new Map();
-let dragged=false,origin;
-const distance=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
-function hideHint(){$('hint').style.opacity=0}
-map.onpointerdown=e=>{
-  if(e.button!==0)return;
-  if(!touches.size){dragged=false;origin=[e.clientX,e.clientY]}
-  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(touches.size>1)dragged=true;
+
+overview.onclick = () => {
+  hideHint();
+  if (w * z <= W + 1) reset();
+  else zoom(minZoom / z);
 };
-map.onpointermove=e=>{
-  const old=touches.get(e.pointerId);if(!old)return;
-  const px=e.clientX,py=e.clientY;
-  if(!dragged&&Math.hypot(px-origin[0],py-origin[1])<5)return;
-  dragged=true;hideHint();map.classList.add('drag');
-  if(!map.hasPointerCapture(e.pointerId))map.setPointerCapture(e.pointerId);
-  const d=touches.size===2?distance():0;
-  touches.set(e.pointerId,{x:px,y:py});
-  if(d>0){
-    const [a,b]=[...touches.values()];
-    zoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2);
-  }else if(touches.size===1){x+=px-old.x;y+=py-old.y;render()}
+
+const touches = new Map();
+let dragged = false;
+function hideHint() { $('hint').style.opacity = 0; }
+
+map.onpointerdown = event => {
+  if (event.button !== 0) return;
+  if (!touches.size) dragged = false;
+  touches.set(event.pointerId, {x: event.clientX, y: event.clientY});
+  if (touches.size > 1) dragged = true;
+  // 触屏保持初始元素的隐式捕获。只为鼠标捕获指针，保留地标的点击目标。
+  if (event.pointerType === 'mouse') {
+    (event.target.closest('.pin') || map).setPointerCapture(event.pointerId);
+  }
 };
-function release(e){touches.delete(e.pointerId);if(!touches.size)map.classList.remove('drag')}
-map.onpointerup=map.onpointercancel=map.onlostpointercapture=release;
+
+map.onpointermove = event => {
+  const previous = touches.get(event.pointerId);
+  if (!previous) return;
+  const current = {x: event.clientX, y: event.clientY};
+  const dx = current.x - previous.x;
+  const dy = current.y - previous.y;
+  if (!dragged && Math.hypot(dx, dy) < 5) return;
+  dragged = true;
+  hideHint();
+  map.classList.add('drag');
+  touches.set(event.pointerId, current);
+  if (touches.size === 1) {
+    x += dx;
+    y += dy;
+    render();
+  } else if (touches.size === 2) {
+    const [a,b] = touches.values();
+    const other = a === current ? b : a;
+    const before = Math.hypot(other.x - previous.x, other.y - previous.y);
+    if (before < 1) return;
+    const after = Math.hypot(other.x - current.x, other.y - current.y);
+    x += dx / 2;
+    y += dy / 2;
+    zoom(after / before, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+};
+
+function release(event) {
+  touches.delete(event.pointerId);
+  if (!touches.size) map.classList.remove('drag');
+}
+map.onpointerup = map.onpointercancel = release;
+map.onlostpointercapture = event => {
+  if (event.pointerType === 'mouse') release(event);
+};
+window.addEventListener('blur', () => {
+  touches.clear();
+  map.classList.remove('drag');
+});
+
 map.addEventListener('click',e=>{if(dragged&&e.detail){e.preventDefault();e.stopPropagation()}},true);
 map.addEventListener('wheel',e=>{e.preventDefault();hideHint();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 map.onkeydown=e=>{
