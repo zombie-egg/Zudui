@@ -1,0 +1,1775 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d619d">
+<title>云游黎安 · 海南陵水黎安国际教育创新试验区全景导览</title>
+<meta name="description" content="在鸟瞰插画上点选地标，走进海南陵水黎安国际教育创新试验区的 22 个 360° 实景。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='15' fill='%230477da'/%3E%3Cpath d='M29 7v33L9 37zm4 9 18 24-18 1zM6 41q12-2 22 2t26 0q-7 9-24 5T6 47z' fill='white'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color:#102f4c;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--blue:#0669d9;--soft:#eff6fe;--shadow:0 8px 30px #04294132,0 1px 3px #032f4b14;--top:max(24px,env(safe-area-inset-top));--bottom:max(26px,env(safe-area-inset-bottom));--g:clamp(24px,3.2vw,62px)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#278eca}
+button,a,input{font:inherit;color:inherit}
+button,a{border:0;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .18s,color .18s,transform .18s,box-shadow .18s}
+button{background:none;padding:0;font-weight:600}
+button:active,a:active{transform:scale(.96)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ffc955;outline-offset:3px}
+[hidden]{display:none!important}svg{display:block;flex-shrink:0;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#home,#map,.shade,#view{position:fixed;inset:0;overflow:hidden}
+#map{cursor:grab;touch-action:none;user-select:none}
+#map.drag{cursor:grabbing}
+#land{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#land img{display:block;width:100%;height:100%;pointer-events:none}
+.shade{pointer-events:none;background:linear-gradient(180deg,#022c5b8f 0,transparent 21%, transparent 69%,#002c5030 80%,#00203ed1 100%)}
+#brand{color:white;display:flex;align-items:center;gap:13px;text-shadow:0 1px 10px #00295c33}
+#brand .sail{width:54px;height:54px;stroke:none;fill:white;filter:drop-shadow(0 2px 8px #003e6330)}
+h1{font-size:32px;letter-spacing:4px;line-height:1.24;font-weight:800;margin:0 0 3px}
+#brand small{font:600 10px/1.4 Arial;letter-spacing:2.1px;display:block}
+#brand p{padding:5px 0 5px 21px;margin:0 0 0 9px;font-size:15px;font-weight:500;letter-spacing:1.1px;border-left:1px solid #fffa}
+header{position:absolute;inset:var(--top) var(--g) auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.tools{pointer-events:auto;display:flex;gap:10px}
+.glass{background:#fcfefff2;box-shadow:var(--shadow);backdrop-filter:blur(14px);border:1px solid #ffffffc2}
+.round{width:44px;height:44px;border-radius:50%}
+#share{border-radius:32px;padding:0 18px;font-size:14px}
+#pins{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;padding:0 0 39px;z-index:1;--accent:#0874e4}
+.pin:active{transform:translate(-50%,-100%)}
+.pin::after{position:absolute;bottom:-6px;width:10px;height:10px;background:var(--accent);border:3px solid white;border-radius:100%;box-shadow:0 0 0 5px #ffffff57,0 1px 8px #10325990;content:""}
+.pin::before{position:absolute;content:"";bottom:4px;left:calc(50% - 1px);height:36px;width:2px;background:white;box-shadow:0 2px 5px #002a5150}
+.tag{display:flex;align-items:center;gap:8px;padding:6px 13px 6px 6px;font-weight:700;font-size:15px;letter-spacing:.4px;border-radius:28px;box-shadow:0 6px 22px #06324d46,0 1px 3px #0831522a;background:#fffffff7;white-space:nowrap;transition:transform .2s,box-shadow .2s}
+.tag i,.tile{display:flex;align-items:center;justify-content:center;color:white;background:var(--accent);height:30px;width:30px;border-radius:50%;flex-shrink:0}
+.tag svg{width:18px;height:18px}
+#dock{position:absolute;bottom:calc(var(--bottom) + 9px);display:flex;padding:7px;border-radius:48px;left:50%;transform:translateX(-50%);justify-content:space-between;align-items:center;white-space:nowrap}
+#dock button{border-radius:40px;padding:0 23px;font-size:15px;gap:9px;height:54px}
+#dock button>svg{width:22px;height:22px}
+#dock #enter,.primary{color:#fff;background:linear-gradient(118deg,#058cfa,#0860d9);box-shadow:0 5px 12px #0059c330,inset 0 1px 1px #ffffff69}
+#dock #enter{font-size:17px;letter-spacing:.5px;padding:0 28px}
+#dock #enter svg{width:29px;height:29px}
+#controls{position:absolute;right:var(--g);bottom:calc(var(--bottom) + 9px);display:grid;gap:10px}
+#controls>div{display:grid;border-radius:28px;overflow:hidden}
+#controls>div button{height:43px;width:44px;border-radius:50%}
+#controls>div hr{width:22px;border:0;border-top:1px solid #dde6ee;margin:0 auto}
+#credit{position:absolute;bottom:calc(var(--bottom) + 11px);left:var(--g);height:38px;font-size:12px;font-weight:400;letter-spacing:.45px;color:white;text-shadow:0 1px 5px #00224c}
+#credit svg{width:16px;height:16px}
+#hint{pointer-events:none;position:absolute;display:flex;align-items:center;gap:6px;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 94px);background:#092f4bbf;backdrop-filter:blur(10px);color:white;padding:8px 15px;border-radius:20px;white-space:nowrap;font-size:13px;transition:opacity .4s}
+#hint svg{width:17px;height:17px}
+dialog{color:#103450;padding:0;border:0;border-radius:26px;box-shadow:0 26px 80px #07244449;max-width:calc(100% - 30px);width:530px;max-height:86%;background:#fff;overscroll-behavior:contain}
+dialog[open]{display:flex;flex-direction:column;animation:appear .21s ease-out}
+dialog::backdrop{background:#00213e68;backdrop-filter:blur(5px)}
+@keyframes appear{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+.head{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 16px;flex-shrink:0}
+.head h2{font-size:22px;letter-spacing:.6px;margin:0}
+.head button{width:36px;height:36px;background:#f0f5fa;border-radius:50%}
+#panel{padding:0 24px 24px;overflow:auto}
+#finder{padding:0 24px 14px}
+.search{background:#f0f5fa;display:flex;align-items:center;gap:9px;border-radius:14px;padding:0 13px;color:#6a8092}
+.search input{outline:none;min-width:0;width:100%;background:none;height:45px;color:#102f4c;border:0;font-size:16px}
+.search:focus-within{box-shadow:0 0 0 2px #2486e7}
+#groups{display:flex;gap:6px;justify-content:space-between;margin-top:14px}
+#groups button{height:34px;flex:1;border-radius:20px;font-size:14px;background:#f2f6f9;font-weight:500}
+#groups .current{background:var(--blue);color:white}
+.result{display:flex;gap:11px;width:100%;justify-content:flex-start;padding:12px 4px;text-align:left;border-bottom:1px solid #e8eef2}
+.result .tile{height:39px;width:39px;border-radius:13px}
+.result span{flex:1;font-size:15px}
+.result small{display:block;margin-top:4px;font-size:12px;color:#5c7586;font-weight:400}
+.result>svg{color:#8197a7;width:17px}
+.result em{font-style:normal;color:#008470;font-size:12px}
+.route{position:relative;overflow:hidden;display:flex;align-items:flex-start;text-align:left;flex-direction:column;padding:22px 42px 22px 20px;border-radius:17px;width:100%;color:white;isolation:isolate;min-height:124px;background-size:cover;background-position:center 18%;line-height:1.65}
+.route+.route{margin-top:12px}
+.route::before{position:absolute;inset:0;background:linear-gradient(90deg,#002e5df0,#003a6482 80%,#00366937);content:"";z-index:-1}
+.route b{font-size:19px}
+.route span{font-size:13px;font-weight:400}
+.route svg{position:absolute;right:14px;top:calc(50% - 10px)}
+.micro{font-size:13px;line-height:1.75;color:#55748a;margin:0 0 15px}
+.about{font-size:15px;line-height:1.9;margin:0 0 16px}
+.link{color:var(--blue);font-weight:600}
+.sharecard{text-align:center}
+.sharecard img{display:block;margin:4px auto 15px;width:min(58vw,232px);border-radius:15px;box-shadow:0 0 0 1px #e1eafa}
+.sharecard a,.primary{font-weight:600;border-radius:30px;font-size:15px;height:45px;width:100%}
+.sharecard code{display:block;font-family:Arial,sans-serif;font-size:13px;user-select:all;margin-bottom:16px;overflow-wrap:anywhere}
+#view{background:#071622;color:white;display:flex;flex-direction:column;z-index:4}
+#viewerBar{padding:max(10px,env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;background:#0b2437}
+#viewerBar button,#viewerBar a{height:38px;padding:0 13px;background:#ffffff17;border-radius:25px;font-size:14px;white-space:nowrap}
+#viewerBar strong{flex:1;font-size:16px;text-align:center;line-height:1.5}
+#viewerBar small{display:block;font-size:11px;color:#b4d7ef;font-weight:400}
+#stage{position:relative;flex:1;background:#000;min-height:0}
+iframe{width:100%;height:100%;display:block;border:0;position:relative}
+#trip{display:flex;align-items:center;justify-content:center;gap:24px;padding:10px 14px max(10px,env(safe-area-inset-bottom));font-size:14px}
+#trip button{border-radius:25px;background:#ffffff18;padding:0 15px;height:39px}
+#trip #next{background:var(--blue)}
+#loading{position:absolute;top:20%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;white-space:nowrap;background:#082d49dc;color:white;padding:10px 16px;border-radius:24px;pointer-events:none;font-size:13px}
+#loading::before{content:"";width:14px;height:14px;border:2px solid #ffffff52;border-top-color:white;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(hover:hover){
+.pin:hover{z-index:3}.pin:hover .tag{transform:translateY(-3px) scale(1.06);box-shadow:0 6px 25px #002d5260}
+.glass:is(a,button):hover,#controls button:hover,#dock button:hover,.head button:hover,.result:hover{background:var(--soft);color:var(--blue)}
+#dock #enter:hover,.primary:hover{box-shadow:0 4px 19px #066dd570;transform:translateY(-1px)}
+}
+@media(max-width:940px){#brand p{display:none}#credit{bottom:3px;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;height:31px}#dock{bottom:calc(var(--bottom) + 12px)}}
+@media(max-width:720px),(max-height:560px){
+:root{--g:16px;--top:max(16px,env(safe-area-inset-top));--bottom:max(14px,env(safe-area-inset-bottom))}
+#brand{gap:7px}#brand .sail{width:38px;height:38px}h1{font-size:23px;letter-spacing:2px;margin-bottom:2px}#brand small{font-size:8px;letter-spacing:1.1px}
+.tools{gap:7px}.round,#controls>div button{width:39px;height:39px}#share{padding:0;width:39px;height:39px}#share span{display:none}
+#controls{bottom:calc(var(--bottom) + 109px);gap:8px}
+#dock{padding:5px;bottom:calc(var(--bottom) + 28px);width:min(94%,406px)}
+#dock button{height:52px;flex:1;gap:3px;flex-direction:column;font-size:11px;padding:0 6px}
+#dock #enter{padding:0 10px;flex:1.9;flex-direction:row;font-size:15px;gap:6px}
+#dock button>svg{height:20px;width:20px}#dock #enter svg{height:25px;width:25px}
+#hint{bottom:auto;top:14%;font-size:12px}
+#credit{bottom:calc(var(--bottom) - 4px);font-size:11px}
+#credit svg{width:13px;height:13px}
+.tag{font-size:13px;gap:6px;padding:5px 11px 5px 5px}
+.tag i{height:26px;width:26px}.tag svg{width:16px;height:16px}
+.pin{padding-bottom:32px}.pin::before{height:30px}.pin::after{width:8px;height:8px}
+.head{padding:18px 18px 14px}#panel{padding:0 18px 18px}#finder{padding:0 18px 12px}
+#viewerBar{padding-left:9px;padding-right:9px;gap:6px}#viewerBar button,#viewerBar a{padding:0 10px;font-size:13px;gap:4px}#viewerBar strong{font-size:14px}#viewerBar svg{width:17px}#trip{gap:12px;font-size:13px}
+}
+@media(max-width:550px){dialog{width:100%;max-width:100%;margin:auto auto 0;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+@media(max-height:560px){#brand small,#hint,#credit{display:none}#dock{bottom:10px;width:350px}#dock button{height:43px}#controls{bottom:12px}#viewerBar{padding-top:4px;padding-bottom:4px}#viewerBar small{display:none}#trip{padding:4px}#trip button{height:32px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="home">
+  <div id="map" aria-label="园区鸟瞰插画，可拖动缩放" tabindex="0">
+    <div id="land"><img src="lian-bay.webp" alt="黎安湾畔的图书馆、蓝色跑道和教学楼，园区鸟瞰示意插画" draggable="false"></div>
+    <div id="pins"></div>
+  </div>
+  <div class="shade"></div>
+  <header>
+    <div id="brand">
+      <svg class="sail" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2Q27 19 4 39Q19 34 30 39Z"/><path d="M34 11Q36 28 33 40Q44 44 55 40Z" fill="#b8f6ff"/><path d="M0 45Q12 36 29 43Q45 50 60 43Q45 56 29 49Q13 42 0 45Z"/><path d="M10 51Q17 48 28 53Q37 57 46 55Q37 61 25 56Q15 51 10 51Z" fill="#b8f6ff"/></svg>
+      <div><h1>云游黎安</h1><small>LI’AN CAMPUS TOUR</small></div>
+      <p>海南陵水黎安国际教育创新试验区</p>
+    </div>
+    <div class="tools">
+      <button id="full" class="round glass" aria-label="全屏浏览" title="全屏浏览" data-icon="full"></button>
+      <button id="share" class="glass" aria-label="分享导览" data-icon="share"><span>分享</span></button>
+    </div>
+  </header>
+  <div id="controls">
+    <button id="labels" class="round glass" title="隐藏地标" aria-label="隐藏地标" data-icon="eye"></button>
+    <div class="glass">
+      <button id="plus" aria-label="放大" title="放大" data-icon="plus"></button>
+      <hr><button id="minus" aria-label="缩小" title="缩小" data-icon="minus"></button>
+      <hr><button id="reset" aria-label="复位视角" title="复位视角" data-icon="target"></button>
+    </div>
+  </div>
+  <div id="hint" data-icon="hand">拖动画面，点击地标看实景</div>
+  <nav id="dock" class="glass" aria-label="实景导览">
+    <button id="all" data-icon="grid">全部场景</button>
+    <button id="enter" data-icon="pano">360° 高空鸟瞰</button>
+    <button id="routes" data-icon="route">推荐路线</button>
+  </nav>
+  <button id="credit" data-icon="info">鸟瞰插画示意 · 实景来自 720云</button>
+</main>
+<div id="view" hidden>
+  <div id="viewerBar">
+    <button id="back" data-icon="left">导览图</button>
+    <strong id="current"></strong>
+    <button id="switch" data-icon="grid">切换</button>
+    <a id="direct" target="_blank" rel="noopener noreferrer" aria-label="在 720 云打开原景" title="若播放失败，点此打开原景" data-icon="external">原景</a>
+  </div>
+  <div id="stage"></div>
+  <div id="trip" hidden>
+    <button id="prev" data-icon="left">上一站</button><span id="step"></span><button id="next"></button>
+  </div>
+</div>
+<dialog id="dialog" aria-labelledby="heading">
+  <div class="head"><h2 id="heading"></h2><button id="close" data-icon="x" aria-label="关闭"></button></div>
+  <div id="finder" hidden>
+    <label class="search" data-icon="search"><input type="search" id="query" autocomplete="off" placeholder="搜索地点，如宿舍、食堂、北邮" aria-label="搜索地点"></label>
+    <div id="groups"></div>
+  </div>
+  <div id="panel"></div>
+</dialog>
+<noscript><a style="position:fixed;inset:0;background:white" href="https://www.720yun.com/vr/5dejtgefzu6">进入黎安园区 360° 实景</a></noscript>
+<script>
+/* QRCode for JavaScript. Browser bundle of vendor/QRCode.
+Copyright (c) 2009 Kazuhiko Arase
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE. */
+
+const QRCode=(()=>{const modules={};
+modules.QRMode=(()=>{var module={};
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+return module.exports})();
+modules.QRErrorCorrectLevel=(()=>{var module={};
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+return module.exports})();
+modules.QRMath=(()=>{var module={};
+var QRMath = {
+
+	glog : function(n) {
+
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+
+		return QRMath.LOG_TABLE[n];
+	},
+
+	gexp : function(n) {
+
+		while (n < 0) {
+			n += 255;
+		}
+
+		while (n >= 256) {
+			n -= 255;
+		}
+
+		return QRMath.EXP_TABLE[n];
+	},
+
+	EXP_TABLE : new Array(256),
+
+	LOG_TABLE : new Array(256)
+
+};
+
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+return module.exports})();
+modules.QRMaskPattern=(()=>{var module={};
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+return module.exports})();
+modules.QRBitBuffer=(()=>{var module={};
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+
+	getLengthInBits : function() {
+		return this.length;
+	},
+
+	putBit : function(bit) {
+
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+return module.exports})();
+modules.QR8bitByte=(()=>{var module={};
+var QRMode = modules.QRMode;
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+return module.exports})();
+modules.QRPolynomial=(()=>{var module={};
+var QRMath = modules.QRMath;
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+
+	getLength : function() {
+		return this.num.length;
+	},
+
+	multiply : function(e) {
+
+		var num = new Array(this.getLength() + e.getLength() - 1);
+
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+
+		return new QRPolynomial(num, 0);
+	},
+
+	mod : function(e) {
+
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+
+		var num = new Array(this.getLength() );
+
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+return module.exports})();
+modules.QRRSBlock=(()=>{var module={};
+var QRErrorCorrectLevel = modules.QRErrorCorrectLevel;
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+
+	// 7
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+
+	// 10
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+
+	var list = [];
+
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );
+		}
+	}
+
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+return module.exports})();
+modules.QRUtil=(()=>{var module={};
+var QRMode = modules.QRMode;
+var QRPolynomial = modules.QRPolynomial;
+var QRMath = modules.QRMath;
+var QRMaskPattern = modules.QRMaskPattern;
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+
+        switch (maskPattern) {
+
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0;
+        var col = 0;
+
+
+        // LEVEL1
+
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row, col + 1) &&
+                         qrCode.isDark(row, col + 2) &&
+                         qrCode.isDark(row, col + 3) &&
+                         qrCode.isDark(row, col + 4) &&
+                        !qrCode.isDark(row, col + 5) &&
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;
+    }
+
+};
+
+module.exports = QRUtil;
+
+return module.exports})();
+modules.index=(()=>{var module={};
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = modules.QR8bitByte;
+var QRUtil = modules.QRUtil;
+var QRPolynomial = modules.QRPolynomial;
+var QRRSBlock = modules.QRRSBlock;
+var QRBitBuffer = modules.QRBitBuffer;
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+
+	makeImpl : function(test, maskPattern) {
+
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+
+		for (var row = 0; row < this.moduleCount; row++) {
+
+			this.modules[row] = new Array(this.moduleCount);
+
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+
+		for (var r = -1; r <= 7; r++) {
+
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+
+			for (var c = -1; c <= 7; c++) {
+
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) ||
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) ||
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}
+		}
+	},
+
+	getBestMaskPattern : function() {
+
+		var minLostPoint = 0;
+		var pattern = 0;
+
+		for (var i = 0; i < 8; i++) {
+
+			this.makeImpl(true, i);
+
+			var lostPoint = QRUtil.getLostPoint(this);
+
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+
+		return pattern;
+	},
+
+	createMovieClip : function(target_mc, instance_name, depth) {
+
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+
+			var y = row * cs;
+
+			for (var col = 0; col < this.modules[row].length; col++) {
+
+				var x = col * cs;
+				var dark = this.modules[row][col];
+
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+
+	setupPositionAdjustPattern : function() {
+
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+
+		for (var i = 0; i < pos.length; i++) {
+
+			for (var j = 0; j < pos.length; j++) {
+
+				var row = pos[i];
+				var col = pos[j];
+
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+
+				for (var r = -2; r <= 2; r++) {
+
+					for (var c = -2; c <= 2; c++) {
+
+						if (Math.abs(r) === 2 ||
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+
+	setupTypeNumber : function(test) {
+
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+
+	setupTypeInfo : function(test, maskPattern) {
+
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+
+		// vertical
+		for (var v = 0; v < 15; v++) {
+
+			mod = (!test && ( (bits >> v) & 1) === 1);
+
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+
+			mod = (!test && ( (bits >> h) & 1) === 1);
+
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+
+	},
+
+	mapData : function(data, maskPattern) {
+
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+
+			if (col === 6) col--;
+
+			while (true) {
+
+				for (var c = 0; c < 2; c++) {
+
+					if (this.modules[row][col - c] === null) {
+
+						var dark = false;
+
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+
+						if (mask) {
+							dark = !dark;
+						}
+
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+
+				row += inc;
+
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+
+	var buffer = new QRBitBuffer();
+
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" +
+            buffer.getLengthInBits() +
+            ">" +
+            totalDataCount * 8 +
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+
+		dcdata[r] = new Array(dcCount);
+
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+return module.exports})();
+return modules.index;})();
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const shapes = {
+  full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  shrink:'M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5',
+  share:'M7.7 10.5l8.6-5m-8.6 8l8.6 5M8 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  eye:'M2 12Q12-4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  eyeOff:'M3 3l18 18M9 5.5Q16 3 22 12l-3 4M5 8l-3 4q5 8 14 6',
+  plus:'M12 5v14M5 12h14',minus:'M5 12h14',target:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 2v4m0 12v4M2 12h4m12 0h4M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+  hand:'M7 12V6a1.5 1.5 0 0 1 3 0v4-6a1.5 1.5 0 0 1 3 0v6-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7q0 7-6 7-3 0-5-3l-5-7q1-2 4 0z',
+  grid:'M4 3h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 1-1zm10 0h6q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1zM4 14h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1v-5q0-1 1-1zm11 0h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1z',
+  route:'M8 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M8 5h9a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h8m6 0a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 1 1 5.4 0',
+  pano:'M5 12V6q7 3 14 0v6M2.5 12C-2 18 19 19 22 15q1-2-.5-3M10 14l3 3-3 3',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.3',
+  book:'M12 7Q7 4 2 6v13q5-2 10 1 5-3 10-1V6q-5-2-10 1zm0 0v13',
+  school:'M2 9l10-6 10 6H2zm3 3v6m4.5-6v6m5-6v6m4.5-6v6M2 21h20',
+  ball:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14M5 19 19 5M2 12q10 0 10 10m0-20q0 10 10 10',
+  house:'M3 10l9-7 9 7v10H3zm6 10v-6h6v6',
+  eat:'M3 3v6q3 3 6 0V3M6 3v18m12 0V3q-5 3-5 11h5',
+  lab:'M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',
+  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',x:'M5 5l14 14M5 19 19 5',
+  external:'M14 4h6v6m0-6L10 14m9 0v6H4V5h6',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6'
+};
+const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[name]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+const root='https://www.720yun.com/vr/5dejtgefzu6';
+// 同一文件可以放在站点根目录或任意子目录。分享时不带跟踪参数、查询串和片段。
+function shareTarget(page){
+  const u=new URL(page);
+  const local=!['http:','https:'].includes(u.protocol)||
+    /^(?:localhost|127\.[\d.]+|0\.0\.0\.0|\[::1\])$/i.test(u.hostname);
+  return {address:local?'https://zudui.lianxiaoji.cn/campus.html':u.origin+u.pathname};
+}
+function makeQR(text){
+  const qr=new QRCode(0,3);
+  qr.addData(text);qr.make();
+  const n=qr.getModuleCount(),step=Math.max(6,Math.ceil(1280/(n+10)));
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=step*(n+10);
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#063761';
+  for(let row=0;row<n;row++){
+    for(let col=0;col<n;col++){
+      if(qr.isDark(row,col))ctx.fillRect((col+5)*step,(row+5)*step,step,step);
+    }
+  }
+  return canvas.toDataURL('image/png');
+}
+const categories=['全部','鸟瞰','教学','生活','运动'];
+const colors=['','#2063d1','#0872dc','#ae5615','#008576'];
+// 仅使用 720 云「分享当前场景」提供的公开嵌入链接。两个公共实验楼机位按原作顺序编号。
+const scenes=[
+  [27335710,'高空鸟瞰',1,'pano','全景 全貌 海湾 园区'],
+  [27335703,'图书馆外观',2,'book','图书馆 自习'],
+  [27310152,'图书馆大门',2,'book','图书馆 入口'],
+  [27310174,'图书馆室内',2,'book','阅读 自习'],
+  [27335705,'公共实验楼 · 视角一',2,'lab','实验室'],
+  [27335350,'中央民族大学',2,'school','民大 央民'],
+  [27335349,'北京体育大学',2,'school','北体'],
+  [27335704,'综合体育中心外观',4,'ball','体育馆 球场'],
+  [27335707,'游泳馆室内',4,'ball','泳池'],
+  [27335706,'一号食堂',3,'eat','一食堂 餐厅 饭堂 吃饭'],
+  [27335708,'公共实验楼 · 视角二',2,'lab','实验室'],
+  [27335712,'生活区鸟瞰',1,'pano','宿舍 生活 公寓'],
+  [27335711,'教师公寓',3,'house','宿舍 教工'],
+  [27335352,'学生生活 2 区',3,'house','二区 宿舍 公寓 生活二'],
+  [27335351,'学生生活 1 区',3,'house','一区 宿舍 公寓 生活一'],
+  [27335709,'公共教学楼',2,'school','教室 上课'],
+  [27335713,'滨海体育场',4,'ball','田径 跑道 操场 足球场'],
+  [27335717,'教学区鸟瞰',1,'pano','教室 校园'],
+  [27335353,'中国传媒大学',2,'school','中传'],
+  [27335714,'学生会堂',3,'school','礼堂'],
+  [27335715,'电子科技大学',2,'school','电科 成电'],
+  [27335716,'北京邮电大学',2,'school','北邮']
+];
+const landmarks=[
+  [1,36.1,36.9,'图书馆'],[16,16.3,64.6],[7,87.8,53,'综合体育中心'],
+  [4,55.85,63.4,'公共实验楼'],[6,68.4,47.2],[15,26.7,82.2]
+];
+const routes=[
+  ['新生初到黎安','高空鸟瞰 → 生活区 → 学生公寓 → 一号食堂 → 公共教学楼',[0,11,14,13,9,15],'15% 41%'],
+  ['去海边读书','教学区鸟瞰 → 图书馆外观 → 大门 → 室内 → 滨海体育场',[17,1,2,3,16],'43% 68%'],
+  ['运动场巡游','滨海体育场 → 综合体育中心 → 游泳馆',[16,7,8],'95% 66%'],
+  ['走访五所高校','中国传媒大学 → 中央民族大学 → 北京体育大学 → 电子科技大学 → 北京邮电大学',[18,5,6,20,21],'75% 50%']
+];
+const map=$('map'),land=$('land'),pins=$('pins'),dialog=$('dialog'),panel=$('panel');
+const buttons=landmarks.map(([id,x,y,title])=>{
+  const [,name,cat,symbol]=scenes[id];
+  const b=document.createElement('button');
+  b.className='pin';
+  b.style.setProperty('--accent',colors[cat]);
+  b.setAttribute('aria-label','进入'+name+'实景');
+  b.innerHTML='<span class="tag"><i>'+icon(symbol)+'</i>'+(title||name)+'</span>';
+  b.onclick=()=>openScene(id);
+  pins.appendChild(b);
+  return b;
+});
+let W,H,w,h,x,y,z;
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+function render(){
+  x=clamp(x,W-w*z,0);y=clamp(y,H-h*z,0);
+  land.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+z+')';
+  const used=[];
+  buttons.forEach((b,i)=>{
+    const [,px,py]=landmarks[i],l=x+w*z*px/100,t=y+h*z*py/100;
+    b.style.left=l+'px';b.style.top=t+'px';
+    const r=b.offsetWidth/2,short=H<=560;
+    const hidden=l<r+5||l>W-r-5||t<(short?105:145)||t>H-(short?64:116)||
+      (l+r>W-68&&t>H-(W<=720?315:255))||
+      used.some(([a,c,d])=>Math.abs(l-a)<r+d+6&&Math.abs(t-c)<76);
+    b.style.visibility=hidden?'hidden':'visible';
+    if(!hidden) used.push([l,t,r]);
+  });
+  $('minus').disabled=z<=1.001;$('plus').disabled=z>=2.999;
+}
+function reset(){
+  W=map.clientWidth;H=map.clientHeight;if(!W||!H)return;
+  w=Math.max(W,H*1672/941);h=w*941/1672;
+  z=1;x=W<H?W*.59-w*.361:(W-w)*.5;y=(H-h)*.49;
+  land.style.width=w+'px';land.style.height=h+'px';render();
+}
+function zoom(factor,cx=W/2,cy=H/2){
+  const nz=clamp(z*factor,1,3);
+  x=cx-(cx-x)*nz/z;y=cy-(cy-y)*nz/z;z=nz;render();
+}
+const touches=new Map();
+let dragged=false,origin;
+const distance=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+function hideHint(){$('hint').style.opacity=0}
+map.onpointerdown=e=>{
+  if(e.button!==0)return;
+  if(!touches.size){dragged=false;origin=[e.clientX,e.clientY]}
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size>1)dragged=true;
+};
+map.onpointermove=e=>{
+  const old=touches.get(e.pointerId);if(!old)return;
+  const px=e.clientX,py=e.clientY;
+  if(!dragged&&Math.hypot(px-origin[0],py-origin[1])<5)return;
+  dragged=true;hideHint();map.classList.add('drag');
+  if(!map.hasPointerCapture(e.pointerId))map.setPointerCapture(e.pointerId);
+  const d=touches.size===2?distance():0;
+  touches.set(e.pointerId,{x:px,y:py});
+  if(d>0){
+    const [a,b]=[...touches.values()];
+    zoom(distance()/d,(a.x+b.x)/2,(a.y+b.y)/2);
+  }else if(touches.size===1){x+=px-old.x;y+=py-old.y;render()}
+};
+function release(e){touches.delete(e.pointerId);if(!touches.size)map.classList.remove('drag')}
+map.onpointerup=map.onpointercancel=map.onlostpointercapture=release;
+map.addEventListener('click',e=>{if(dragged&&e.detail){e.preventDefault();e.stopPropagation()}},true);
+map.addEventListener('wheel',e=>{e.preventDefault();hideHint();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+map.onkeydown=e=>{
+  if(e.key==='+'||e.key==='=')zoom(1.25);
+  else if(e.key==='-')zoom(.8);
+  else if(e.key==='Home')reset();
+  else if(e.key.startsWith('Arrow')){
+    if(e.key==='ArrowLeft')x+=70;if(e.key==='ArrowRight')x-=70;
+    if(e.key==='ArrowUp')y+=70;if(e.key==='ArrowDown')y-=70;render();
+  }else return;
+  e.preventDefault();
+};
+$('plus').onclick=()=>zoom(1.3);
+$('minus').onclick=()=>zoom(1/1.3);
+$('reset').onclick=reset;
+function setControl(id,label,symbol){
+  const el=$(id);el.title=label;el.setAttribute('aria-label',label);el.innerHTML=icon(symbol);
+}
+$('labels').onclick=()=>{
+  pins.hidden=!pins.hidden;hideHint();
+  setControl('labels',pins.hidden?'显示地标':'隐藏地标',pins.hidden?'eyeOff':'eye');
+  if(!pins.hidden)render();
+};
+if(!document.fullscreenEnabled)$('full').hidden=true;
+$('full').onclick=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+  catch{$('full').hidden=true}
+};
+document.addEventListener('fullscreenchange',()=>setControl('full',document.fullscreenElement?'退出全屏':'全屏浏览',document.fullscreenElement?'shrink':'full'));
+window.addEventListener('resize',()=>{if(!dialog.open&&$('view').hidden)reset()});
+reset();
+setTimeout(hideHint,6000);
+
+let category=0,route=null,step=0,returnFocus;
+const visited=new Set();
+function showPanel(title,search=false){
+  returnFocus=document.activeElement;
+  $('heading').textContent=title;
+  $('finder').hidden=!search;
+  panel.replaceChildren();dialog.showModal();panel.scrollTop=0;
+}
+$('close').onclick=()=>dialog.close();
+dialog.addEventListener('close',()=>{
+  if($('view').hidden&&(W!==map.clientWidth||H!==map.clientHeight))reset();
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+});
+dialog.onclick=e=>{
+  const r=dialog.getBoundingClientRect();
+  if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+};
+function results(){
+  panel.replaceChildren();
+  const value=$('query').value.replace(/\s+/g,'');
+  $('groups').replaceChildren();
+  categories.forEach((label,i)=>{
+    const b=document.createElement('button');b.textContent=label;
+    b.className=i===category?'current':'';b.setAttribute('aria-pressed',String(i===category));
+    b.onclick=()=>{category=i;results()};$('groups').appendChild(b);
+  });
+  scenes.forEach(([,name,cat,symbol,aliases],id)=>{
+    if((category&&category!==cat)||!(name+aliases+categories[cat]).replace(/\s+/g,'').includes(value))return;
+    const b=document.createElement('button');
+    b.className='result';b.style.setProperty('--accent',colors[cat]);
+    b.innerHTML='<i class="tile">'+icon(symbol)+'</i><span>'+name+'<small>'+categories[cat]+' · 360° 实景</small></span>'+(visited.has(id)?'<em>看过</em>':'')+icon('right');
+    b.onclick=()=>openScene(id);panel.appendChild(b);
+  });
+  if(!panel.childElementCount)panel.innerHTML='<p class="micro">没有找到这个地点，试试其他名称或选择“全部”。</p>';
+  panel.scrollTop=0;
+}
+$('query').oninput=results;
+$('all').onclick=$('switch').onclick=()=>{
+  showPanel('全部场景 · '+scenes.length,true);
+  category=0;$('query').value='';results();
+};
+$('routes').onclick=()=>{
+  showPanel('推荐路线');
+  panel.innerHTML='<p class="micro">按顺序浏览各站实景，路线仅供线上参观。</p>';
+  routes.forEach(([name,desc,list,pos],i)=>{
+    const b=document.createElement('button');
+    b.className='route';b.style.backgroundImage='url("'+land.querySelector('img').src+'")';
+    b.style.backgroundPosition=pos;b.style.backgroundSize='145% auto';
+    b.innerHTML='<b>'+name+' · '+list.length+' 站</b><span>'+desc+'</span>'+icon('right');
+    b.onclick=()=>openScene(list[0],i);panel.appendChild(b);
+  });
+};
+$('credit').onclick=()=>{
+  showPanel('关于云游黎安');
+  panel.innerHTML='<p class="about">海南陵水黎安国际教育创新试验区<br>从海边的蓝色跑道到图书馆的白色塔楼，在 22 个全景里认识黎安。</p><p class="micro">首页是参考园区风貌绘制的 AI 鸟瞰插画，地标位置为示意。拖动画面、双指或滚轮缩放，点击地标进入实拍全景。部分楼宇和场地可能已有变化，请以现场为准。</p><p class="micro">实景摄影与全景作品来自 720云「昆明全景-谢燕钟」，通过原作提供的嵌入链接加载。若加载缓慢，可点右上角“原景”。本页为独立导览。</p><a class="link" rel="noopener noreferrer" target="_blank" href="'+root+'">在 720云 查看原作 '+icon('external')+'</a>';
+};
+$('share').onclick=()=>{
+  const {address}=shareTarget(location.href);
+  showPanel('分享云游黎安');
+  const note='扫码打开云游黎安，浏览 22 个园区实景。';
+  const label='云游黎安';
+  panel.innerHTML='<div class="sharecard"><p class="micro">'+note+'</p><code></code><button class="primary" id="copy">复制'+label+'链接</button></div>';
+  const card=panel.firstElementChild;
+  card.querySelector('code').textContent=address;
+  try{
+    const qr=makeQR(address);
+    const image=new Image();image.alt=label+'二维码';image.src=qr;card.prepend(image);
+    const save=document.createElement('a');save.href=qr;save.download=label+'-二维码.png';
+    save.textContent='保存'+label+'二维码';save.className='link';card.append(save);
+  }catch{
+    card.querySelector('p').textContent='暂时无法生成二维码，请复制下方链接。';
+  }
+  $('copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(address);$('copy').textContent='已复制导览链接'}
+    catch{const sel=window.getSelection(),range=document.createRange();range.selectNodeContents(panel.querySelector('code'));sel.removeAllRanges();sel.addRange(range);$('copy').textContent='已选中链接，请手动复制'}
+  };
+};
+function openScene(id,routeIndex=null,index=0){
+  if(dialog.open)dialog.close();
+  const [sceneId,title]=scenes[id],src=root+'?s='+sceneId;
+  if($('view').hidden){try{history.pushState({tour:true},'')}catch{/* 部分本地文件查看器不支持浏览历史 */}}
+  route=routeIndex;step=index;
+  $('view').hidden=false;$('home').hidden=true;
+  $('direct').href=src;
+  $('current').innerHTML=title+'<small>'+(route===null?'720云 · 实景入口':routes[route][0])+'</small>';
+  const frame=document.createElement('iframe');
+  frame.title=title+' · 720云全景';frame.allowFullscreen=true;
+  frame.allow='fullscreen; gyroscope; accelerometer; xr-spatial-tracking';
+  const loading=document.createElement('span');
+  loading.id='loading';loading.setAttribute('role','status');
+  loading.textContent='正在加载 720云实景…';
+  frame.onload=()=>setTimeout(()=>loading.remove(),1800);
+  setTimeout(()=>{if(loading.isConnected)loading.textContent='加载较慢，可点右上角“原景”'},7000);
+  setTimeout(()=>loading.remove(),14000);
+  frame.src=src;$('stage').replaceChildren(frame,loading);
+  $('trip').hidden=route===null;
+  if(route!==null){
+    const count=routes[route][2].length;
+    $('prev').disabled=!step;$('step').textContent='第 '+(step+1)+' / '+count+' 站';
+    $('next').innerHTML=step+1===count?'完成游览':'下一站'+icon('right');
+  }
+  visited.add(id);$('back').focus({preventScroll:true});
+}
+function goHome(){
+  if(dialog.open)dialog.close();
+  $('stage').replaceChildren();$('view').hidden=true;$('home').hidden=false;
+  if(W!==map.clientWidth||H!==map.clientHeight)reset();
+  $('enter').focus({preventScroll:true});
+}
+function back(){if(history.state?.tour)history.back();else goHome()}
+$('back').onclick=back;
+window.addEventListener('popstate',goHome);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!$('view').hidden)back()});
+$('enter').onclick=()=>openScene(0);
+$('prev').onclick=()=>openScene(routes[route][2][step-1],route,step-1);
+$('next').onclick=()=>{
+  const list=routes[route][2];
+  if(step+1>=list.length)back();else openScene(list[step+1],route,step+1);
+};
+
+</script>
+</body>
+</html>
