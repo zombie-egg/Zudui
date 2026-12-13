@@ -4,8 +4,8 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
-  IconArrowDown, IconBook2, IconCar, IconCompass, IconLayoutGrid, IconMapPin, IconSearch,
-  IconSparkles, IconToolsKitchen2, IconX,
+  IconArrowDown, IconArrowRight, IconBook2, IconCar, IconCompass, IconLayoutGrid, IconMapPin, IconSearch,
+  IconDoorEnter, IconSparkles, IconToolsKitchen2, IconX,
 } from '@tabler/icons-react'
 
 import { BROWSE_CATEGORIES, CATEGORY_UI, matchesInvite } from '@/components/team/categories'
@@ -25,7 +25,12 @@ function LobbyHero({ open }: { open: number }) {
   return (
     <section className='lobby-hero' aria-labelledby='lobby-title'>
       <div className='lobby-hero-content'>
-        <h1 id='lobby-title'>发现校园搭子<span>.</span></h1>
+        <div className='lobby-hero-title'>
+          <h1 id='lobby-title'>发现校园搭子<span>.</span></h1>
+          <Link href='/' className='lobby-hall-button'>
+            <IconDoorEnter aria-hidden='true' /><span>进入大厅</span><IconArrowRight aria-hidden='true' className='lobby-hall-arrow' />
+          </Link>
+        </div>
         <p>约饭、自习、周末出发，找个同学一起。</p>
         <div className='lobby-hero-campus'><IconMapPin aria-hidden='true' /> 黎安校际 <span aria-hidden='true'>·</span> {open} 个组队招募中</div>
       </div>
