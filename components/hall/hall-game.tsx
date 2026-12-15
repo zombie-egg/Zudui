@@ -278,7 +278,7 @@ function Walk({ start, onHome }: { start: Zone; onHome: (z: Zone) => void }) {
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
     </div>
     {overview && <CampusOverview site={current} onHome={() => onHome(current)}
-      onEnter={z => { teleport(z.id); setOverview(false) }} />}
+      onReturn={() => setOverview(false)} onEnter={z => { teleport(z.id); setOverview(false) }} />}
     </>
   )
 }

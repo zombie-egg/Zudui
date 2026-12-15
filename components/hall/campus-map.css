@@ -161,7 +161,7 @@
 @media (max-height:510px) {
   .la-header { top:6px }
   .la-filters { top:58px; right:auto; width:340px; left:12px }
-  .la-info { width:345px; left:12px; translate:0; padding:10px 14px }
+  .la-info { width:calc(100% - 24px); left:12px; translate:0; padding:10px 14px }
   .la-copy p { display:none }
   .la-cycle { top:2px }
   .la-tools { bottom:70px }
@@ -219,9 +219,8 @@
   border:2px solid white; box-shadow:0 2px 6px #00274988;
 }
 .la-route { display:flex; align-items:center; justify-content:space-between; gap:4px; padding:14px 13px 11px }
-.la-route strong { font-size:17px; font-weight:850 }
+.la-route h3 { font-size:17px; font-weight:850 }
 .la-route p,.la-note { font-size:12px; font-weight:500; color:#506379; margin-top:3px }
-.la-route button { min-height:44px; padding:0 11px; border-radius:14px; gap:5px; background:var(--gold); font-size:13px }
 .la-stops { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:0 12px }
 .la-stops button {
   min-height:46px; justify-content:start; padding:0 10px; font-size:14px; gap:8px;
@@ -234,6 +233,82 @@
 @media(max-width:359px){
   .la-stops button { padding:0 7px; font-size:13px; gap:5px }
   .la-route p { font-size:11px }
-  .la-route button { padding:0 8px }
-  .la-route button svg:first-child { display:none }
+}
+
+.la-header nav .la-guide-entry {
+  min-height:44px;
+  padding:0 12px;
+  border-radius:24px;
+  font-size:13px;
+}
+.la-guide-entry svg, .la-choose-spot svg:first-child { color:var(--gold) }
+.la-info .la-choose-spot {
+  display:flex;
+  width:100%;
+  min-height:42px;
+  margin-top:8px;
+  padding:0 10px;
+  border-radius:12px;
+  background:#ffffff16;
+  color:white;
+  font-size:13px;
+  justify-content:flex-start;
+}
+.la-choose-spot svg:last-child { margin-left:auto }
+.la-atlas:not(.la-overview) .la-new,
+.la-atlas:not(.la-overview) .la-tools { bottom:calc(var(--bottom) + 208px) }
+.la-guide header { grid-template-columns:1fr auto 1fr; gap:5px }
+.la-guide h2 { position:static; translate:none; margin:0 }
+.la-guide header .la-guide-return { justify-self:end; gap:4px; color:var(--gold) }
+.la-guide-aerial {
+  height:clamp(200px,34dvh,320px);
+  background:#0b294b url(/lian-bay.webp) center/cover;
+}
+.la-guide-aerial iframe { display:block; width:100%; height:100%; border:0 }
+.la-guide-actions {
+  display:flex;
+  gap:6px;
+  padding:8px 12px;
+  overflow:auto;
+  border-bottom:1px solid #dfe8ef;
+  background:white;
+}
+.la-guide-actions > * {
+  min-height:44px;
+  padding:0 10px;
+  border-radius:12px;
+  background:#edf3f7;
+  font-size:12px;
+}
+.la-guide-actions [aria-pressed=true] { background:var(--navy); color:white }
+.la-guide .la-stops { padding-bottom:16px }
+.la-guide .la-stops button svg:last-child { margin-left:auto }
+.la-guide .la-pano footer { padding-bottom:7px }
+.la-place-action {
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid #ffffff30;
+  background:#103452;
+  color:white;
+}
+.la-place-action > div { display:flex; gap:10px; align-items:center }
+.la-place-action h3 { font-size:19px; font-weight:850 }
+.la-place-action span { color:#ffe4a0; font-size:12px }
+.la-place-action p { margin-top:5px; color:#e5edf5; font-size:13px; line-height:1.5 }
+.la-place-action button {
+  width:100%;
+  min-height:48px;
+  margin-top:10px;
+  border-radius:14px;
+  background:var(--gold);
+  color:var(--navy);
+}
+@media (max-width:480px) {
+  .la-header nav { gap:6px }
+  .la-header nav a { width:44px; padding:0; font-size:0; gap:0 }
+  .la-header nav .la-guide-entry { padding:0 9px; gap:4px }
+  .la-header nav .la-guide-entry svg { width:15px; height:15px }
+}
+@media (max-height:670px) {
+  .la-atlas:not(.la-overview) .la-new,
+  .la-atlas:not(.la-overview) .la-tools { bottom:calc(var(--bottom) + 170px) }
 }

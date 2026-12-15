@@ -50,7 +50,7 @@ export function HallTop({ zone, online, total, onPublish, onMe, onMap, onTelepor
     <header className='hall-top'>
       <div className='hall-top-row'>
         <nav className='hall-tabs' aria-label='主导航'>
-          <button type='button' aria-current='page' onClick={onMap}><IconMap aria-hidden='true' />全图俯览</button>
+          <button type='button' aria-current='page' onClick={onMap}><IconMap aria-hidden='true' />云游黎安</button>
           <Link href='/match'><IconSparkles aria-hidden='true' />一键匹配</Link>
           <button type='button' onClick={onPublish}><IconPlus aria-hidden='true' />发起组队</button>
         </nav>

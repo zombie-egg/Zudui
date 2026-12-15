@@ -24,7 +24,12 @@ const groupIcons = { 全部: MapPinned, 学习: BookOpen, 运动: Trophy, 文艺
 const panoUrl = (scene: number) => 'https://www.720yun.com/vr/5dejtgefzu6?s=' + scene
 const priority: ZoneId[] = ['library','track','media','bsu','lab','pool','class','gym','food','bay','stage','bupt']
 
-function SceneViewer({ site, close, enter }: { site: Zone; close: () => void; enter: () => void }) {
+function SceneViewer({ site, close, enter, match }: {
+  site: Zone
+  close: () => void
+  enter: () => void
+  match?: () => void
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const [scene, setScene] = useState(site.scenes[0][0])
   const [loaded, setLoaded] = useState<number>()
@@ -34,7 +39,7 @@ function SceneViewer({ site, close, enter }: { site: Zone; close: () => void; en
     const timer = setTimeout(() => setSlow(true), 6500)
     return () => clearTimeout(timer)
   }, [scene])
-  return <dialog className="la-pano" ref={ref} onClose={close} aria-label={site.place + '实景'}>
+  return <dialog className={match ? "la-pano la-place-view" : "la-pano"} ref={ref} onClose={close} aria-label={site.place + '实景'}>
     <div>
       <button aria-label="退出实景" onClick={() => ref.current?.close()}><ChevronLeft/>{site.place}</button>
       <a target="_blank" rel="noopener noreferrer" href={panoUrl(scene)}>在新页打开<ExternalLink size={16}/></a>
@@ -42,12 +47,17 @@ function SceneViewer({ site, close, enter }: { site: Zone; close: () => void; en
     <div className="la-frame">
       {loaded !== scene && <section role="status">
         <ScanLine size={40} />
-        {slow ? '720 云响应较慢，可先进入全图俯览' : '正在载入' + site.place + '实景…'}
-        {slow && <button onClick={enter}><MapIcon/>全图俯览</button>}
+        {slow ? (match ? '实景加载较慢，可先查看地点介绍' : '720 云响应较慢，可先进入全图俯览') : '正在载入' + site.place + '实景…'}
+        {slow && !match && <button onClick={enter}><MapIcon/>全图俯览</button>}
       </section>}
       <iframe key={scene} onLoad={() => setLoaded(scene)} title={site.place + ' · 720云实景'} src={panoUrl(scene)} allowFullScreen allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" />
     </div>
     <footer>{site.scenes.map(([id, label]) => <button key={id} aria-pressed={id === scene} onClick={() => { if (scene !== id) { setSlow(false); setLoaded(undefined); setScene(id) } }}>{label}</button>)}</footer>
+    {match && <section className="la-place-action" aria-label="集合地点介绍">
+      <div><h3>{site.place}</h3><span>{site.short}</span></div>
+      <p>{site.intro}</p>
+      <button onClick={match}><UsersRound size={19}/>前往匹配搭子</button>
+    </section>}
   </dialog>
 }
 
@@ -76,40 +86,55 @@ export function Directory({ choose, close }: { choose: (z: Zone) => void; close:
   </dialog>
 }
 
-// 整张导览图与地点表共用同一套编号，手机上也能按名称直接选点。
-export function CampusOverview({ site, onHome, onEnter }: {
+const aerialViews = ALL_PLACES[0].scenes
+
+export function CampusOverview({ site, onHome, onReturn, onEnter }: {
   site: Zone
   onHome: () => void
+  onReturn?: () => void
   onEnter: (z: Zone) => void
 }) {
-  return <section className="la-atlas la-overview" aria-label="全图俯览">
+  const [detail, setDetail] = useState<Zone | null>(null)
+  const [scene, setScene] = useState(aerialViews[0][0])
+  const [showMap, setShowMap] = useState(false)
+  return <section className="la-atlas la-overview la-guide" aria-label="云游黎安">
     <header>
       <button onClick={onHome}><ChevronLeft size={19}/>黎安漫游</button>
-      <h2>全图俯览</h2>
+      <h2>云游黎安</h2>
+      <button className="la-guide-return" onClick={() => onReturn ? onReturn() : onEnter(site)}><UsersRound size={16}/>寻找搭子</button>
     </header>
     <div className="la-overview-body">
-      <div className="la-bird" role="group" aria-label="黎安园区鸟瞰图">
+      {showMap ? <div className="la-bird" role="group" aria-label="校园示意图">
         {ALL_PLACES.map((z, index) => (
-          <button key={z.id} aria-label={'进入' + z.place} aria-current={site === z}
-            style={{ left: z.px + '%', top: z.py + '%' }} onClick={() => onEnter(z)}>
+          <button key={z.id} aria-label={'查看' + z.place} aria-current={site === z}
+            style={{ left: z.px + '%', top: z.py + '%' }} onClick={() => setDetail(z)}>
             {index + 1}
           </button>
         ))}
+      </div> : <div className="la-guide-aerial">
+        {detail === null && <iframe key={scene} title="黎安园区 360° 航拍实景" src={panoUrl(scene)}
+          allowFullScreen allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" />}
+      </div>}
+      <div className="la-guide-actions" aria-label="航拍导览视角">
+        {aerialViews.map(([id, label]) => <button key={id} aria-pressed={!showMap && id === scene}
+          onClick={() => { setScene(id); setShowMap(false) }}>{label}</button>)}
+        <button aria-pressed={showMap} onClick={() => setShowMap(true)}>示意图</button>
+        {!showMap && <a href={panoUrl(scene)} target="_blank" rel="noopener noreferrer" aria-label="在 720 云打开航拍"><ExternalLink size={16}/></a>}
       </div>
       <div className="la-route">
-        <div><strong>选择地点</strong><p>点击编号或地名进入像素场景</p></div>
-        <button onClick={() => onEnter(site)}><MapIcon size={16}/>{site.place}<ChevronRight size={15}/></button>
+        <div><h3>选择你们要集合的地点</h3><p>查看地点介绍和实景，选好后前往对应大厅。</p></div>
       </div>
       <div className="la-stops" role="group" aria-label="校园地点">
-        {ALL_PLACES.map((z, index) => (
-          <button key={z.id} aria-label={z.place} aria-current={z === site} onClick={() => onEnter(z)}>
-            <b>{index + 1}</b>
-            <span>{z.place}</span>
+        {ALL_PLACES.map(z => {
+          const Icon = icons[z.id]
+          return <button key={z.id} aria-label={z.place} aria-current={z === site} onClick={() => setDetail(z)}>
+            <Icon size={16}/><span>{z.place}</span><ChevronRight size={14}/>
           </button>
-        ))}
+        })}
       </div>
-      <p className="la-note">点位为游戏示意，校园实景可在黎安漫游中查看。</p>
     </div>
+    {detail && <SceneViewer key={detail.id} site={detail} close={() => setDetail(null)}
+      enter={() => setDetail(null)} match={() => { setDetail(null); onEnter(detail) }}/>}
   </section>
 }
 
@@ -226,7 +251,8 @@ export function CampusMap({ initial, onEnter }: { initial: Zone; onEnter: (z: Zo
         <div>黎安漫游<small>LI’AN CAMPUS{process.env.NEXT_PUBLIC_ZUDUI_PREVIEW === '1' && ' · 2.1'}</small></div>
       </div>
       <nav>
-        <Link className="la-glass" href="/match"><Sparkles/>一键匹配</Link>
+        <button className="la-glass la-guide-entry" onClick={() => onEnter(site)}><MapIcon/>云游黎安</button>
+        <Link className="la-glass" href="/match" aria-label="一键匹配"><Sparkles/>一键匹配</Link>
         <button className="la-avatar" aria-label="我的设置" onClick={() => setOverlay('me')}>{userName.slice(0, 1)}{notifications > 0 && <i/>}</button>
       </nav>
     </header>
@@ -258,6 +284,7 @@ export function CampusMap({ initial, onEnter }: { initial: Zone; onEnter: (z: Zo
           <button aria-label="下一个地点" onClick={() => cycle(1)}><ChevronRight/></button>
         </div>
       </div>
+      <button className="la-choose-spot" onClick={() => onEnter(site)}><MapPinned size={16}/>选择你们要集合的地点<ChevronRight size={15}/></button>
       <div className="la-actions">
         <button onClick={() => setOverlay('pano')}><ScanLine/>360° 实景</button>
         <button onClick={() => setOverlay('list')}><UsersRound/>找搭子{active > 0 && <b>{active}</b>}</button>
