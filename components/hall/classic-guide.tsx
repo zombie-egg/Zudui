@@ -1,42 +1,51 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconChevronLeft, IconChevronRight, IconExternalLink, IconMapPin, IconUsers } from '@tabler/icons-react'
 import { places, type Place } from '@/lib/meeting-places'
 import './classic-guide.css'
 
 const aerial = { title: '黎安园区航拍', scenes: [[27335710, '园区鸟瞰'], [27335717, '教学区鸟瞰'], [27335712, '生活区鸟瞰']] as [number, string][] }
 
-export function ClassicGuide({ choosePlace, onClose, onMatch }: {
-  choosePlace: boolean
+export function ClassicGuide({ onClose, onMatch }: {
   onClose: () => void
   onMatch: (place: Place) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const placesHeading = useRef<HTMLHeadingElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const overview = useRef({ angle: 0, scrollTop: 0 })
   const [place, setPlace] = useState<Place | null>(null)
   const [angle, setAngle] = useState(0)
   const view = place ?? aerial
   const url = 'https://www.720yun.com/vr/5dejtgefzu6?s=' + view.scenes[angle][0]
 
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => {
-    if (choosePlace) placesHeading.current?.focus({ preventScroll: true })
-  }, [choosePlace])
+  useLayoutEffect(() => {
+    if (!place && scroll.current) scroll.current.scrollTop = overview.current.scrollTop
+  }, [place])
 
-  function show(next: Place | null) {
+  function show(next: Place) {
+    overview.current = { angle, scrollTop: scroll.current?.scrollTop ?? 0 }
     setPlace(next)
     setAngle(0)
+  }
+
+  function goBack() {
+    if (!place) {
+      dialog.current?.close()
+      return
+    }
+    setPlace(null)
+    setAngle(overview.current.angle)
   }
 
   return (
     <dialog className="classic-guide" ref={dialog} aria-labelledby="classic-guide-title" onClose={onClose}>
       <header>
-        {place ? <button onClick={() => show(null)}><IconChevronLeft />全部地点</button> : <span />}
+        <button type="button" onClick={goBack}><IconChevronLeft aria-hidden="true" />返回</button>
         <h2 id="classic-guide-title">云游黎安</h2>
-        <button onClick={() => dialog.current?.close()}><IconUsers />寻找搭子</button>
       </header>
-      <div className="classic-guide-scroll" key={place?.title ?? "aerial"}>
+      <div className="classic-guide-scroll" key={place?.title ?? "aerial"} ref={scroll}>
         <div className="classic-pano">
           <iframe key={url} src={url} title={view.title + ' · 360° 实景'}
             allowFullScreen allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" />
@@ -50,7 +59,7 @@ export function ClassicGuide({ choosePlace, onClose, onMatch }: {
           <h3>{place.title}</h3>
           <p>{place.intro}</p>
         </section> : <section className="classic-spot">
-          <h3 ref={placesHeading} tabIndex={-1}>选择你们要集合的地点</h3>
+          <h3>选择你们要集合的地点</h3>
           <div className="classic-place-list">
             {places.map(spot => <button key={spot.title} onClick={() => show(spot)}>
               <IconMapPin /><span>{spot.title}</span><IconChevronRight />
