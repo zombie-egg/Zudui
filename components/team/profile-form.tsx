@@ -11,7 +11,7 @@ import { Button } from '@/registry/new-york-v4/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/registry/new-york-v4/ui/field'
 import { Input } from '@/registry/new-york-v4/ui/input'
 
-const SCHOOLS = ['海南大学', '海南师范大学', '三亚学院']
+const SCHOOLS = ['北京邮电大学', '电子科技大学', '北京语言大学', '中国传媒大学', '北京体育大学', '西安交通大学', '天津大学', '中央民族大学', '中国政法大学', '东北林业大学', '中国地质大学']
 const SPORTS = ['羽毛球', '跑步', '篮球', '足球', '游泳', '健身', '冲浪']
 const LANGS = ['中文', '英语', '日语', '韩语', '法语', '德语', '西班牙语']
 const LEVELS = ['入门', '初级', '中级', '高级', '母语水平']
