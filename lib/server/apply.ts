@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { doJoin, doLeave, doLinkAnswer, doLinkRequest, doPublish, doRead, doRemove, doReport, doSend, doToggle, type Out } from '../actions'
+import { doJoin, doLeave, doLinkAnswer, doLinkRequest, doPublish, doRead, doRelocate, doRemove, doReport, doSend, doToggle, type Out } from '../actions'
 import { hasBasicProfile, PROFILE_REQUIREMENTS } from '../onboarding'
 import { CATEGORIES, type Shared } from '../team'
 import { getUser, linkedOf, linkPair, readShared, tx, unlinkPair, writeShared } from './db'
@@ -23,6 +23,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('publish'), invite: NewInviteSchema }),
   z.object({ type: z.literal('join'), id }),
   z.object({ type: z.literal('leave'), id }),
+  z.object({ type: z.literal('relocate'), id, where: z.string().max(40) }),
   z.object({ type: z.literal('toggle'), id, closed: z.boolean().optional() }),
   z.object({ type: z.literal('remove'), id }),
   z.object({ type: z.literal('report'), id }),
@@ -57,6 +58,9 @@ export function apply(me: string, a: Action): Out {
         break
       case 'leave':
         o = doLeave(s, who, a.id)
+        break
+      case 'relocate':
+        o = doRelocate(s, who, a.id, a.where)
         break
       case 'toggle':
         o = doToggle(s, who, a.id, a.closed)

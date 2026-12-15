@@ -49,7 +49,7 @@ const room = (id: RoomId, dx = 0, w?: number): Rect => {
   return { x: r.x + dx, z: r.z, hw: (w ?? r.w) / 2, hd: r.d / 2 }
 }
 /** 室内进门后的落点：靠近镜头一侧的门口 */
-const inside = (id: RoomId, dx = 0) => ({ x: ROOMS[id].x + dx, z: ROOMS[id].z + ROOMS[id].d / 2 - 2 })
+export const inside = (id: RoomId, dx = 0) => ({ x: ROOMS[id].x + dx, z: ROOMS[id].z + ROOMS[id].d / 2 - 2 })
 
 export const PLAZA: Zone = {
   id: 'plaza', short: '广场', place: '中心广场', emoji: '⛲', x: 0, z: 1.5,
@@ -72,7 +72,7 @@ export const ZONES: Zone[] = [
   },
   {
     id: '运动搭子', short: '运动', place: '滨海体育场', emoji: '🏀', x: ROOMS.stadium.x, z: 0,
-    rects: [room('stadium')], spawn: inside('stadium'), tag: { x: -58, y: 6.5, z: -43 },
+    rects: [room('stadium'), room('pool'), room('gym')], spawn: inside('stadium'), tag: { x: -58, y: 6.5, z: -43 },
   },
   {
     id: '娱乐搭子', short: '娱乐', place: '中传电竞房', emoji: '🎮', x: ROOMS.esports.x, z: 0,
@@ -96,7 +96,7 @@ export const ZONES: Zone[] = [
   },
   {
     id: '其他搭子', short: '其他', place: '大学生活动中心', emoji: '🌿', x: ROOMS.activity.x, z: 0,
-    rects: [room('activity')], spawn: inside('activity'), tag: { x: 80, y: 7, z: -22 },
+    rects: [room('activity'), room('hall')], spawn: inside('activity'), tag: { x: 80, y: 7, z: -22 },
   },
 ]
 

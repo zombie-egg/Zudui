@@ -5,6 +5,7 @@ import { IconCalendar, IconCheck, IconMinus, IconPlus } from '@tabler/icons-reac
 import { toast } from 'sonner'
 
 import { BROWSE_CATEGORIES, CATEGORY_UI } from '@/components/team/categories'
+import { MeetingField } from './meeting-field'
 import { useTeam } from '@/lib/store'
 import { ymd, type Category } from '@/lib/team'
 import { Button } from '@/registry/new-york-v4/ui/button'
@@ -13,12 +14,12 @@ import { Input } from '@/registry/new-york-v4/ui/input'
 
 const QUICK_TIMES = ['本周末', '工作日晚上', '时间可商量']
 
-export function InviteForm({ onPublished, compact = false, defaultCategory = '语言搭子' }: { onPublished?: () => void; compact?: boolean; defaultCategory?: Category }) {
+export function InviteForm({ onPublished, defaultWhere = '', compact = false, defaultCategory = '语言搭子' }: { onPublished?: (where: string) => void; defaultWhere?: string; compact?: boolean; defaultCategory?: Category }) {
   const { publish } = useTeam()
   const id = useId()
   const [category, setCategory] = useState<Category>(defaultCategory)
   const [what, setWhat] = useState('')
-  const [where, setWhere] = useState('')
+  const [where, setWhere] = useState(defaultWhere)
   const [destination, setDestination] = useState('')
   const [when, setWhen] = useState('')
   const [requirement, setRequirement] = useState('')
@@ -31,7 +32,7 @@ export function InviteForm({ onPublished, compact = false, defaultCategory = '�
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (pending) return
-    const place = category === '拼车' ? [where.trim(), destination.trim()].filter(Boolean).join(' → ') : where
+    const place = category === '拼车' ? [where.trim() || (destination.trim() ? '待定' : ''), destination.trim()].filter(Boolean).join(' → ') : where
     setPending(true)
     const r = place.length > 40
       ? { ok: false, error: '起点和终点合计最多 37 字，请简化地点名称。' }
@@ -49,7 +50,7 @@ export function InviteForm({ onPublished, compact = false, defaultCategory = '�
     setWhen('')
     setRequirement('')
     setError('')
-    onPublished?.()
+    onPublished?.(place)
   }
 
   const tomorrow = () => {
@@ -86,6 +87,7 @@ export function InviteForm({ onPublished, compact = false, defaultCategory = '�
             <Input id={`${id}-destination`} maxLength={40} value={destination} onChange={(e) => setDestination(e.target.value)} placeholder='例如：陵水站' />
           </Field>}
         </div>
+        <MeetingField value={where} change={setWhere} />
         <Field>
           <FieldLabel htmlFor={`${id}-when`}>什么时候？ <span>选填</span></FieldLabel>
           <div className='invite-form-time'>

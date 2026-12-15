@@ -1,17 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { post } from '@/lib/auth'
 import type { HallPlayer } from '@/lib/figure'
+import { meetingPlace, meetingPlayers, places, type Place } from '@/lib/meeting-places'
 import { useTeam } from '@/lib/store'
 import type { ZoneId } from '@/lib/hall-zones'
 import type { Category } from '@/lib/team'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
 import { AgentSheet, HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
+import { ClassicGuide } from './classic-guide'
 
 const SYNC_MS = 500
 const EMOTES = [
@@ -68,6 +70,7 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
       engine.current?.setInput(x / l, y / l)
     }
     const kd = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog.classic-guide[open]')) return
       if ((e.target as HTMLElement)?.closest?.('input, textarea, [role="dialog"]')) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) return
@@ -92,11 +95,11 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
 
 export function HallGame() {
   const router = useRouter()
-  const { userId, sendMessage } = useTeam()
+  const { userId, sendMessage, invites } = useTeam()
   const teleportRef = useRef<(id: ZoneId) => void>(() => {})
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<HallEngine | null>(null)
-  const [players, setPlayers] = useState<HallPlayer[]>([])
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [nearby, setNearby] = useState<string | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -104,18 +107,54 @@ export function HallGame() {
   const [listZone, setListZone] = useState<ZoneId | null>(null)
   const [meOpen, setMeOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [guide, setGuide] = useState<'explore' | 'choose' | null>(null)
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
   const pendingEmote = useRef<string | undefined>(undefined)
   const greeted = useRef(new Set<string>())
 
-  const apply = useCallback((s: Snapshot) => {
-    if (!s.ok) return
-    setPlayers(s.players)
-    // 表情时间是服务端时钟，换算成本机时钟再交给引擎，手机时间不准也能正常显示别人的表情
-    const skew = s.now ? Date.now() - s.now : 0
-    engine.current?.setPlayers(s.players, s.me, s.emotes.map((e) => ({ ...e, at: e.at + skew, key: e.at })))
+  const [meeting, setMeeting] = useState<Place | null>(null)
+  const players = useMemo(() => {
+    if (!snapshot) return []
+    return meeting ? meetingPlayers(snapshot.players, snapshot.me, meeting, invites) : snapshot.players
+  }, [snapshot, meeting, invites])
+
+  useEffect(() => {
+    if (!snapshot) return
+    const skew = snapshot.now ? Date.now() - snapshot.now : 0
+    engine.current?.setPlayers(players, snapshot.me, snapshot.emotes.map(e => ({ ...e, at: e.at + skew, key: e.at })), !!meeting)
+  }, [players, snapshot, meeting])
+
+  const exitMeeting = useCallback(() => {
+    if (location.hash.startsWith('#meet-')) history.replaceState(history.state, '', location.pathname + location.search)
+    setMeeting(null)
+    setSelected(null)
+    setListZone(null)
   }, [])
+
+  // 每个导览点有自己的页面地址。使用浏览器返回时恢复大厅，不重建 3D 场景。
+  useEffect(() => {
+    if (status !== 'ready') return
+    function navigate() {
+      const next = places.find(p => location.hash === '#meet-' + p.scenes[0][0]) ?? null
+      setMeeting(next)
+      setListZone(null)
+      setSelected(null)
+      if (next?.room) engine.current?.teleportToRoom(next.room)
+      else engine.current?.teleport(next?.zone ?? 'plaza')
+      setTimeout(() => sync.current(), 50)
+    }
+    if (location.hash.startsWith('#meet-')) navigate()
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [status])
+
+  function enterMeeting(place: Place) {
+    const hash = '#meet-' + place.scenes[0][0]
+    if (location.hash !== hash) location.hash = hash
+    else if (place.room) engine.current?.teleportToRoom(place.room)
+    else engine.current?.teleport(place.zone)
+  }
 
   // 创建场景：three.js 只在浏览器里按需加载，不影响其他页面的体积
   useEffect(() => {
@@ -133,10 +172,10 @@ export function HallGame() {
           onZone: (id) => setZone(id),
           onTeleport: (id) => teleportRef.current(id),
           onAgent: () => setAgentOpen(true),
-          onDoor: () => setTimeout(() => sync.current(), 50),
+          onDoor: () => { exitMeeting(); setTimeout(() => sync.current(), 50) },
         })
         engine.current = eng
-        apply(s)
+        setSnapshot(s)
         setStatus('ready')
       } catch (e) {
         if (alive) {
@@ -150,7 +189,7 @@ export function HallGame() {
       eng?.dispose()
       engine.current = null
     }
-  }, [apply])
+  }, [exitMeeting])
 
   // 位置同步：每 0.5 秒上报自己的位置并取回其他人的最新位置
   useEffect(() => {
@@ -164,7 +203,7 @@ export function HallGame() {
       pendingEmote.current = undefined
       const r = await post('/api/hall', { type: 'move', ...pose, emote })
       busy = false
-      if (r.ok) apply(r as unknown as Snapshot)
+      if (r.ok) setSnapshot(r as unknown as Snapshot)
     }
     sync.current = () => void tick()
     const t = setInterval(tick, SYNC_MS)
@@ -173,7 +212,7 @@ export function HallGame() {
       clearInterval(t)
       void post('/api/hall', { type: 'leave' })
     }
-  }, [status, apply])
+  }, [status])
 
   const onTap = useCallback((x: number, y: number) => {
     if (engine.current?.pickAgent(x, y)) {
@@ -190,11 +229,12 @@ export function HallGame() {
 
   // 传送后立刻上报一次位置，别人马上就能看到你出现在新地方
   const teleport = useCallback((id: ZoneId) => {
+    exitMeeting()
     engine.current?.teleport(id)
     setTimeout(() => sync.current(), 50)
-  }, [])
+  }, [exitMeeting])
   useEffect(() => { teleportRef.current = teleport }, [teleport])
-  const publishHere = () => publish.open(zone && zone !== 'plaza' ? (zone as Category) : '其他搭子')
+  const publishHere = () => publish.open(meeting?.zone ?? (zone && zone !== 'plaza' ? zone : '其他搭子'))
 
   function emote(id: string) {
     engine.current?.emote(id)
@@ -220,7 +260,7 @@ export function HallGame() {
   const nearPlayer = players.find((p) => p.id === nearby)
 
   return (
-    <div className='hall-root'>
+    <div className='hall-root' data-meeting={meeting?.title}>
       <div ref={host} className='hall-stage' {...handlers} />
       {status === 'loading' && <div className='hall-loading' role='status'><span className='hall-loading-dot' />正在布置校园…</div>}
       {status === 'error' && <div className='hall-loading' role='alert'>
@@ -228,9 +268,9 @@ export function HallGame() {
         <Button variant='outline' onClick={() => router.replace('/lobby')}>先看组队列表</Button>
       </div>}
 
-      <HallTop zone={zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} />
+      <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={choose => setGuide(choose ? 'choose' : 'explore')} />
 
-      {status === 'ready' && me && !me.figure && (
+      {status === 'ready' && !meeting && me && !me.figure && (
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
       )}
 
@@ -238,25 +278,33 @@ export function HallGame() {
         {EMOTES.map((e) => <button key={e.id} type='button' aria-label={e.label} onClick={() => emote(e.id)}>{e.icon}</button>)}
       </div>
 
-      {nearPlayer && !selected ? (
+      {nearPlayer && !meeting && !selected ? (
         <button type='button' className='hall-interact' onClick={() => { engine.current?.focus(nearPlayer.id); setSelected(nearPlayer.id) }}>
           <span>与 <b>{nearPlayer.name}</b> 互动</span>
         </button>
-      ) : <ZoneBanner zone={zone} onList={() => setListZone(zone)} onPublish={publishHere} />}
+      ) : <ZoneBanner meeting={meeting} zone={meeting?.zone ?? zone} onList={() => setListZone(meeting?.zone ?? zone)} onPublish={publishHere} />}
 
       {stick ? (
         <div className='hall-stick' style={{ left: stick.x, top: stick.y }} aria-hidden='true'>
           <span style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
         </div>
-      ) : status === 'ready' && zone === 'plaza' && (
+      ) : status === 'ready' && !meeting && zone === 'plaza' && (
         <div className='hall-stick-hint' aria-hidden='true'><span /><p>按住屏幕拖动来走动 · 点上方场所直接传送</p></div>
       )}
 
-      <PlayerSheet player={selectedPlayer} zone={zone} onClose={() => setSelected(null)} onGreet={greet} onDressUp={() => setMeOpen(true)} />
-      <ZoneInvitesSheet zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
-      <PublishSheet category={publish.category} onClose={publish.close} />
+      <PlayerSheet meeting={meeting} player={selectedPlayer} zone={meeting?.zone ?? zone} onClose={() => setSelected(null)} onGreet={greet} onDressUp={() => setMeOpen(true)} />
+      <ZoneInvitesSheet meeting={meeting} zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
+      <PublishSheet category={publish.category} defaultWhere={meeting?.title} onClose={publish.close}
+        onPublished={where => {
+          publish.close()
+          const place = meetingPlace(where)
+          if (place) enterMeeting(place)
+          else exitMeeting()
+        }} />
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
       <AgentSheet open={agentOpen} onClose={() => setAgentOpen(false)} />
+      {guide && <ClassicGuide choosePlace={guide === 'choose'} onClose={() => setGuide(null)}
+        onMatch={enterMeeting} />}
     </div>
   )
 }

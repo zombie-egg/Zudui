@@ -64,6 +64,23 @@ export function doPublish(s: Shared, who: Who, n: NewInvite, now = Date.now()): 
   return { result: { ok: true }, next: { ...s, mine: [invite, ...s.mine] } }
 }
 
+export function doRelocate(s: Shared, who: Who, id: string, where: string, now = Date.now()): Out {
+  const invite = s.mine.find(i => i.id === id && i.authorId === who.id)
+  if (!invite || s.banned.includes(who.id)) return no('只能修改自己发布的邀请')
+  const value = where.trim()
+  if (value.length > 40 || hasContactInfo(invite.what, value, invite.when, invite.requirement)) return no('地点最多 40 字，请勿填写联系方式')
+  if (value === invite.where) return { result: { ok: true } }
+  const members = activeJoins(s.joinLog).filter(e => e.inviteId === id)
+  const notices = members.map((e, k) => note(e.userId, value
+    ? '「' + invite.what + '」的碰面地点已改为「' + value + '」'
+    : '「' + invite.what + '」已取消原碰面地点，请与发起人确认', now, k))
+  return { result: { ok: true }, next: {
+    ...s,
+    mine: s.mine.map(i => i === invite ? { ...i, where: value } : i),
+    notices: [...s.notices, ...notices],
+  } }
+}
+
 export function doJoin(s: Shared, who: Who, id: string, now = Date.now()): Out {
   if (!who.profile?.school) return no('请先填写院校信息')
   if (!hasBasicProfile(who.profile)) return no(PROFILE_REQUIREMENTS.basic.message)

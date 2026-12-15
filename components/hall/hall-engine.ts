@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import type { HallPlayer } from '@/lib/figure'
-import { OUTDOOR, ZONES, spawnOf, zoneAt, type ZoneId } from '@/lib/hall-zones'
+import { OUTDOOR, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
 import { buildCharacter, type Character } from './character'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
@@ -203,6 +203,7 @@ export class HallEngine {
   }
 
   private onKey = (e: KeyboardEvent) => {
+    if (document.querySelector('dialog.classic-guide[open]')) return
     if (e.key !== 'e' && e.key !== 'E' && e.key !== 'Enter') return
     if ((e.target as HTMLElement)?.closest?.('input, textarea, button, [role="dialog"]')) return
     if (this.door) {
@@ -275,7 +276,7 @@ export class HallEngine {
   }
 
   /** emotes 的 at 为本机时钟，key 为服务端原始时间戳（用来判断是不是同一个表情） */
-  setPlayers(list: HallPlayer[], me: string, emotes: { id: string; emote: string; at: number; key?: number }[]) {
+  setPlayers(list: HallPlayer[], me: string, emotes: { id: string; emote: string; at: number; key?: number }[], meeting = false) {
     this.me = me
     const seen = new Set<string>()
     for (const p of list) {
@@ -294,7 +295,7 @@ export class HallEngine {
       }
       if (!a) a = this.add(p, key)
       else if (p.id !== me) {
-        const spot = p.online ? { x: p.x, z: p.z } : freeSpot(p.x, p.z, this.world.colliders, this.world.boundsAt(p.x, p.z))
+        const spot = p.online && !meeting ? { x: p.x, z: p.z } : freeSpot(p.x, p.z, this.world.colliders, this.world.boundsAt(p.x, p.z))
         a.target.set(spot.x, 0, spot.z)
         a.player = { ...a.player, ...p }
         this.updateLabel(a)
@@ -390,6 +391,14 @@ export class HallEngine {
     if (!a) return
     const s = spawnOf(id)
     this.place(a, s.x, s.z, Math.PI * 0.25)
+  }
+
+  /** 校园导览可以直达有实景对应的室内布景。 */
+  teleportToRoom(id: RoomId) {
+    const avatar = this.avatars.get(this.me)
+    if (!avatar) return
+    const point = inside(id)
+    this.place(avatar, point.x, point.z, Math.PI * 0.25)
   }
 
   /** 屏幕坐标点选角色，返回角色 id */

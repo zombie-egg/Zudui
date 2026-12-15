@@ -1,0 +1,67 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { IconChevronLeft, IconChevronRight, IconExternalLink, IconMapPin, IconUsers } from '@tabler/icons-react'
+import { places, type Place } from '@/lib/meeting-places'
+import './classic-guide.css'
+
+const aerial = { title: '黎安园区航拍', scenes: [[27335710, '园区鸟瞰'], [27335717, '教学区鸟瞰'], [27335712, '生活区鸟瞰']] as [number, string][] }
+
+export function ClassicGuide({ choosePlace, onClose, onMatch }: {
+  choosePlace: boolean
+  onClose: () => void
+  onMatch: (place: Place) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const placesHeading = useRef<HTMLHeadingElement>(null)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [angle, setAngle] = useState(0)
+  const view = place ?? aerial
+  const url = 'https://www.720yun.com/vr/5dejtgefzu6?s=' + view.scenes[angle][0]
+
+  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    if (choosePlace) placesHeading.current?.focus({ preventScroll: true })
+  }, [choosePlace])
+
+  function show(next: Place | null) {
+    setPlace(next)
+    setAngle(0)
+  }
+
+  return (
+    <dialog className="classic-guide" ref={dialog} aria-labelledby="classic-guide-title" onClose={onClose}>
+      <header>
+        {place ? <button onClick={() => show(null)}><IconChevronLeft />全部地点</button> : <span />}
+        <h2 id="classic-guide-title">云游黎安</h2>
+        <button onClick={() => dialog.current?.close()}><IconUsers />寻找搭子</button>
+      </header>
+      <div className="classic-guide-scroll" key={place?.title ?? "aerial"}>
+        <div className="classic-pano">
+          <iframe key={url} src={url} title={view.title + ' · 360° 实景'}
+            allowFullScreen allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking" />
+        </div>
+        <nav aria-label="实景视角">
+          {view.scenes.map(([id, label], index) => <button key={id}
+            aria-pressed={angle === index} onClick={() => setAngle(index)}>{label}</button>)}
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label="在 720 云打开"><IconExternalLink /></a>
+        </nav>
+        {place ? <section className="classic-spot">
+          <h3>{place.title}</h3>
+          <p>{place.intro}</p>
+        </section> : <section className="classic-spot">
+          <h3 ref={placesHeading} tabIndex={-1}>选择你们要集合的地点</h3>
+          <div className="classic-place-list">
+            {places.map(spot => <button key={spot.title} onClick={() => show(spot)}>
+              <IconMapPin /><span>{spot.title}</span><IconChevronRight />
+            </button>)}
+          </div>
+        </section>}
+      </div>
+      {place && <footer>
+        <p>查看在「{place.title}」碰面的同学和组队邀请</p>
+        <button onClick={() => { onMatch(place); dialog.current?.close() }}><IconUsers />前往匹配搭子</button>
+      </footer>}
+    </dialog>
+  )
+}

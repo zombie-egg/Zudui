@@ -47,6 +47,7 @@ type Ctx = {
   publish: (n: NewInvite) => Promise<Result>
   join: (id: string) => Promise<Result>
   leave: (id: string) => Promise<Result>
+  relocate: (id: string, where: string) => Promise<Result>
   setInviteClosed: (id: string, closed: boolean) => Promise<Result>
   removeInvite: (id: string) => Promise<Result>
   report: (id: string) => Promise<Result>
@@ -195,7 +196,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     [apply],
   )
   const updateInvite = useCallback(async (
-    action: { type: 'join' | 'leave' | 'remove' | 'report'; id: string } | { type: 'toggle'; id: string; closed: boolean } | { type: 'publish'; invite: NewInvite },
+    action: { type: 'join' | 'leave' | 'remove' | 'report'; id: string } | { type: 'relocate'; id: string; where: string } | { type: 'toggle'; id: string; closed: boolean } | { type: 'publish'; invite: NewInvite },
   ): Promise<Result> => {
     if (!ver.current.me) return { ok: false, error: '请先登录' }
     const fromSession = session.current
@@ -268,6 +269,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     publish,
     join: (id) => updateInvite({ type: 'join', id }),
     leave: (id) => updateInvite({ type: 'leave', id }),
+    relocate: (id, where) => updateInvite({ type: 'relocate', id, where }),
     setInviteClosed: (id, closed) => updateInvite({ type: 'toggle', id, closed }),
     removeInvite: (id) => updateInvite({ type: 'remove', id }),
     report: (id) => updateInvite({ type: 'report', id }),
