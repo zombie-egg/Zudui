@@ -10,6 +10,8 @@ import { buildWorld } from './world'
 import type { Door } from './world-kit'
 
 const SPEED = 4.6
+/** 广场中心的石墩（与 world-campus.ts 里 plazaRing 的石墩位置一致） */
+const AGENT_STONE = { x: 0, z: 0.3, near: 3.2 }
 const RADIUS = 0.32
 const VIEW = 19 // 竖屏时可见的世界高度
 const SUN_DIR = new THREE.Vector3(10, 18, 8).normalize() // 指向太阳的方向
@@ -33,6 +35,8 @@ export type EngineEvents = {
   onNearby: (id: string | null) => void
   onZone: (id: ZoneId | null) => void
   onTeleport: (id: ZoneId) => void
+  /** 点击了广场中心的智能体石墩 */
+  onAgent: () => void
   /** 穿过门口（进楼 / 出门）之后 */
   onDoor: () => void
 }
@@ -73,6 +77,8 @@ export class HallEngine {
   private ringT = 1
   private doorTag: CSS2DObject
   private door: Door | null = null
+  private agentTag: CSS2DObject
+  private nearAgent = false
   private indoor = false
 
   constructor(private host: HTMLElement, private events: EngineEvents) {
@@ -113,6 +119,22 @@ export class HallEngine {
     this.doorTag.center.set(0.5, 1)
     this.doorTag.visible = false
     this.scene.add(this.doorTag)
+
+    // 广场中心石墩：走近时提示点击，点击后打开智能体入口
+    const agentBtn = document.createElement('button')
+    agentBtn.type = 'button'
+    agentBtn.className = 'hall-door hall-agent'
+    agentBtn.innerHTML = '<span aria-hidden="true">🤖</span>点我召唤智能体'
+    agentBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
+    agentBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      this.events.onAgent()
+    })
+    this.agentTag = new CSS2DObject(agentBtn)
+    this.agentTag.center.set(0.5, 1)
+    this.agentTag.position.set(AGENT_STONE.x, 1.6, AGENT_STONE.z)
+    this.agentTag.visible = false
+    this.scene.add(this.agentTag)
     window.addEventListener('keydown', this.onKey)
 
     // 传送时脚下的光圈
@@ -395,6 +417,16 @@ export class HallEngine {
     return best
   }
 
+  /** 走到石墩旁时，点屏幕上的石墩也算点击了智能体入口 */
+  pickAgent(clientX: number, clientY: number): boolean {
+    if (!this.nearAgent) return false
+    const r = this.renderer.domElement.getBoundingClientRect()
+    const v = new THREE.Vector3(AGENT_STONE.x, 0.3, AGENT_STONE.z).project(this.camera)
+    const sx = ((v.x + 1) / 2) * r.width + r.left
+    const sy = ((1 - v.y) / 2) * r.height + r.top
+    return Math.hypot(sx - clientX, sy - clientY) < 48
+  }
+
   myPose() {
     const a = this.avatars.get(this.me)
     if (!a) return null
@@ -457,6 +489,11 @@ export class HallEngine {
           this.doorTag.element.innerHTML = `<span aria-hidden="true">🚪</span>${esc(door.label)}`
           this.doorTag.element.setAttribute('aria-label', door.label)
         }
+      }
+      const nearAgent = Math.hypot(mp.x - AGENT_STONE.x, mp.z - AGENT_STONE.z) < AGENT_STONE.near
+      if (nearAgent !== this.nearAgent) {
+        this.nearAgent = nearAgent
+        this.agentTag.visible = nearAgent
       }
       const indoor = mp.x > OUTDOOR.maxX + 10
       if (indoor !== this.indoor) {
@@ -550,6 +587,7 @@ export class HallEngine {
     this.ro.disconnect()
     window.removeEventListener('keydown', this.onKey)
     this.doorTag.element.remove()
+    this.agentTag.element.remove()
     for (const id of [...this.avatars.keys()]) this.remove(id)
     for (const l of this.zoneLabels) l.element.remove()
     this.world.dispose()

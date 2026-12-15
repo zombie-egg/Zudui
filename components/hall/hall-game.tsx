@@ -11,7 +11,7 @@ import type { ZoneId } from '@/lib/hall-zones'
 import type { Category } from '@/lib/team'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
-import { HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
+import { AgentSheet, HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
 
 const SYNC_MS = 500
 const EMOTES = [
@@ -103,6 +103,7 @@ export function HallGame() {
   const [zone, setZone] = useState<ZoneId | null>(null)
   const [listZone, setListZone] = useState<ZoneId | null>(null)
   const [meOpen, setMeOpen] = useState(false)
+  const [agentOpen, setAgentOpen] = useState(false)
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
   const pendingEmote = useRef<string | undefined>(undefined)
@@ -131,6 +132,7 @@ export function HallGame() {
           onNearby: (id) => setNearby(id),
           onZone: (id) => setZone(id),
           onTeleport: (id) => teleportRef.current(id),
+          onAgent: () => setAgentOpen(true),
           onDoor: () => setTimeout(() => sync.current(), 50),
         })
         engine.current = eng
@@ -174,6 +176,10 @@ export function HallGame() {
   }, [status, apply])
 
   const onTap = useCallback((x: number, y: number) => {
+    if (engine.current?.pickAgent(x, y)) {
+      setAgentOpen(true)
+      return
+    }
     const id = engine.current?.pick(x, y)
     if (id) {
       engine.current?.focus(id)
@@ -250,6 +256,7 @@ export function HallGame() {
       <ZoneInvitesSheet zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
       <PublishSheet category={publish.category} onClose={publish.close} />
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
+      <AgentSheet open={agentOpen} onClose={() => setAgentOpen(false)} />
     </div>
   )
 }

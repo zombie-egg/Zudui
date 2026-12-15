@@ -103,6 +103,27 @@ export function ZoneInvitesSheet({ zone, onClose, onPublish }: { zone: ZoneId | 
   )
 }
 
+export const AGENT_URL = 'https://hiagent.yiban.cn/product/llm/chat/dbo4b67s33796vvrporg'
+
+// 广场中心石墩：智能体入口
+export function AgentSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent side='bottom' className='hall-sheet'>
+        <SheetHeader>
+          <SheetTitle>🤖 校园智能体</SheetTitle>
+          <SheetDescription>模型更新中，敬请期待</SheetDescription>
+        </SheetHeader>
+        <div className='hall-sheet-actions'>
+          <Button asChild>
+            <a href={AGENT_URL} target='_blank' rel='noopener noreferrer' onClick={onClose}>打开智能体</a>
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 export function usePublish() {
   const { profile } = useTeam()
   const router = useRouter()
