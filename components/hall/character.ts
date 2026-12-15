@@ -182,6 +182,7 @@ export function buildCharacter(figure: Figure | null): Character {
   face.scale.set(1, 0.95, 0.95)
   for (const s of [-1, 1]) at(head, new THREE.SphereGeometry(0.05, 10, 10), skin, 0.265 * s, -0.03, 0).scale.set(0.6, 1, 0.9)
   addFace(head, f, hairC, at)
+  if (f && f.gender === '男' && f.beard !== 'none') addBeard(head, f.beard, hairC, skin, at)
   if (f) addHair(head, f, hairC, at)
   if (f) addAccessory(head, body, f, accC, at)
 
@@ -292,9 +293,16 @@ function addShoe(hip: THREE.Group, shoe: string, c: string, skin: string, at: At
   }
 }
 
+const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
+
+// 像素画里整张脸只有二三十个像素：五官要大一号、对比更强，眉毛、鼻子、嘴才看得清
 function addFace(head: THREE.Group, f: Figure | null, hairC: string, at: At) {
+  const blushOn = !(f?.gender === '男' && f.beard === 'full')
   const style = f?.eyes ?? 'round'
-  const dark = f ? '#3a2828' : '#6c7079'
+  const dark = f ? '#2a1c1e' : '#6c7079'
+  const skin = f ? colorOf(SKINS, f.skin) : GRAY.skin
+  // 眉毛往深色拉一些，浅色头发（奶金、樱粉）的眉毛也不会糊进皮肤里
+  const browC = mix(hairC, '#2a1c1e', 0.45)
   for (const s of [-1, 1]) {
     // 每只眼睛放在一个以头部中心为轴、朝外微转的小组里，元素按 z 贴在脸的表面上
     // 两眼中心约 ±0.095，眼间距约 1.3 个眼宽（Q 版脸的常见比例），眼睛略低于头部中线
@@ -312,28 +320,30 @@ function addFace(head: THREE.Group, f: Figure | null, hairC: string, at: At) {
     if (!f) {
       put(new THREE.SphereGeometry(0.03, 10, 10), dark, 0, 0, 0, 1, 1.2)
     } else if (style === 'smile') {
-      const arc = at(eye, new THREE.TorusGeometry(0.038, 0.011, 6, 14, Math.PI), dark, 0, -0.01, z + 0.004)
+      const arc = at(eye, new THREE.TorusGeometry(0.04, 0.014, 6, 14, Math.PI), dark, 0, -0.012, z + 0.004)
       arc.userData.noOutline = true
     } else {
-      const big = style === 'sparkle' ? 1.18 : 1
+      const big = (style === 'sparkle' ? 1.18 : 1) * 1.08
       const sy = style === 'sleepy' ? 0.6 : 1
       const oy = style === 'sleepy' ? -0.018 : 0
       put(new THREE.SphereGeometry(0.048, 14, 12), dark, 0, oy, 0, 0.85 * big, 1.25 * big * sy)
-      put(new THREE.SphereGeometry(0.03, 12, 10), style === 'sparkle' ? '#8a5ab8' : '#7a4a36', 0, oy - 0.014 * big, 0.006, 0.85 * big, 0.9 * big * sy)
-      put(new THREE.SphereGeometry(0.016, 8, 8), '#ffffff', 0.014 * s, oy + 0.022 * big * sy, 0.012, 1, 1)
-      put(new THREE.SphereGeometry(0.008, 6, 6), '#ffffff', -0.014 * s, oy - 0.022 * big * sy, 0.012, 1, 1)
+      put(new THREE.SphereGeometry(0.03, 12, 10), style === 'sparkle' ? '#9a62c8' : '#8a5a3e', 0, oy - 0.016 * big, 0.006, 0.85 * big, 0.9 * big * sy)
+      put(new THREE.SphereGeometry(0.019, 8, 8), '#ffffff', 0.015 * s, oy + 0.022 * big * sy, 0.012, 1, 1)
+      put(new THREE.SphereGeometry(0.009, 6, 6), '#ffffff', -0.014 * s, oy - 0.024 * big * sy, 0.012, 1, 1)
       if (style === 'sparkle') put(new THREE.SphereGeometry(0.007, 6, 6), '#ffffff', 0.02 * s, oy - 0.005, 0.012, 1, 1)
-      // 上睫毛
-      const lash = put(new THREE.BoxGeometry(0.1 * big, 0.014, 0.02), dark, 0, oy + 0.058 * big * sy, 0.004, 1, 1)
+      // 上睫毛加粗；女生在外眼角多一笔上翘的睫毛
+      const lash = put(new THREE.BoxGeometry(0.11 * big, 0.018, 0.02), dark, 0, oy + 0.058 * big * sy, 0.004, 1, 1)
       lash.rotation.z = (style === 'cool' ? -0.25 : 0.12) * s
-      if (style === 'cool' || style === 'sleepy') put(new THREE.BoxGeometry(0.1, 0.03, 0.02), f ? colorOf(SKINS, f.skin) : '#ccc', 0, oy + 0.045, 0.014, 1, 1)
+      if (f.gender === '女') put(new THREE.BoxGeometry(0.034, 0.014, 0.02), dark, 0.055 * big * s, oy + 0.05 * big * sy, 0.004, 1, 1).rotation.z = 0.6 * s
+      if (style === 'cool' || style === 'sleepy') put(new THREE.BoxGeometry(0.1, 0.03, 0.02), skin, 0, oy + 0.045, 0.014, 1, 1)
     }
     // 眉毛与腮红
     if (f) {
-      const brow = at(eye, new THREE.CapsuleGeometry(0.008, 0.05, 2, 6), shade(hairC, 0.9), 0, 0.095, z - 0.006)
-      brow.rotation.z = Math.PI / 2 + 0.12 * s
+      const brow = at(eye, new THREE.CapsuleGeometry(0.011, 0.055, 2, 6), browC, 0, 0.098, z - 0.004)
+      brow.rotation.z = Math.PI / 2 + (style === 'cool' ? -0.22 : 0.12) * s
       brow.userData.noOutline = true
-      const blush = at(eye, new THREE.CircleGeometry(0.038, 16), '#f6a0a6', 0.035 * s, -0.07, z - 0.004)
+      if (!blushOn) continue
+      const blush = at(eye, new THREE.CircleGeometry(0.038, 16), '#f6a0a6', 0.035 * s, -0.075, z - 0.004)
       blush.scale.set(1.3, 0.75, 1)
       const m = blush.material as THREE.MeshToonMaterial
       m.transparent = true
@@ -341,10 +351,90 @@ function addFace(head: THREE.Group, f: Figure | null, hairC: string, at: At) {
       blush.userData.noOutline = true
     }
   }
-  const smile = at(head, new THREE.TorusGeometry(0.022, 0.008, 6, 12, Math.PI), f ? '#a24a40' : '#71757c', 0, -0.11, 0.247)
+  if (f) {
+    // 小鼻头：比肤色深一档的一个点
+    const nose = at(head, new THREE.SphereGeometry(0.014, 8, 6), shade(skin, 0.8), 0, -0.068, 0.247)
+    nose.scale.set(1, 0.8, 0.6)
+    nose.userData.noOutline = true
+  }
+  const smile = at(head, new THREE.TorusGeometry(f ? 0.026 : 0.022, f ? 0.01 : 0.008, 6, 12, Math.PI), f ? '#8c3a36' : '#71757c', 0, f ? -0.115 : -0.11, f ? 0.236 : 0.247)
   smile.rotation.z = Math.PI
   smile.rotation.x = -0.35
   smile.userData.noOutline = true
+}
+
+/** 下半张脸上的一块球面贴片（与脸一样压扁），做胡茬和络腮胡；yTop 为各方位的上沿高度 */
+function jawGeo(r: number, thick: number, w: number, yTop: (phi: number) => number, yBot: number, cols = 40, rows = 10) {
+  const pos: number[] = []
+  const idx: number[] = []
+  const th = (y: number) => Math.acos(Math.max(-1, Math.min(1, y / r)))
+  for (const rr of [r, r - thick]) for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const phi = -w + (2 * w * j) / cols
+    const a = th(yTop(phi))
+    const t = a + (th(yBot) - a) * (i / rows)
+    pos.push(Math.sin(phi) * Math.sin(t) * rr, Math.cos(t) * rr, Math.cos(phi) * Math.sin(t) * rr)
+  }
+  const n = (rows + 1) * (cols + 1)
+  const o = (i: number, j: number) => i * (cols + 1) + j
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    idx.push(o(i, j), o(i + 1, j), o(i, j + 1), o(i, j + 1), o(i + 1, j), o(i + 1, j + 1))
+    idx.push(n + o(i, j), n + o(i, j + 1), n + o(i + 1, j), n + o(i, j + 1), n + o(i + 1, j + 1), n + o(i + 1, j))
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+// 胡子：颜色跟随发色；上唇的胡子在鼻子和嘴之间，络腮胡从鬓角一直包到下巴
+function addBeard(head: THREE.Group, beard: Figure['beard'], c: string, skin: string, at: At) {
+  // 上唇的胡子只有一两个像素高，比发色再深一档才看得出来
+  const ink = mix(c, '#2a1c1e', 0.3)
+  const jaw = (color: string, r: number, thick: number, w: number, top: (phi: number) => number) => {
+    const m = at(head, jawGeo(r, thick, w, top, -r), color)
+    m.scale.set(1, 0.95, 0.95)
+    m.userData.noOutline = true
+    return m
+  }
+  const tash = (len: number, r: number, x = 0, rz = 0, ry = 0) => {
+    const m = at(head, new THREE.CapsuleGeometry(r, len, 3, 8), ink, x, -0.094, 0.243 - Math.abs(x) * 0.25)
+    m.rotation.set(0, ry, Math.PI / 2 + rz)
+    m.userData.noOutline = true
+    return m
+  }
+  switch (beard) {
+    case 'stubble':
+      // 胡茬：一层偏发色的肤色，覆盖上唇、下巴和两腮
+      jaw(mix(skin, c, 0.6), 0.273, 0.003, Math.PI * 0.46, (phi) => prof(phi, [[0, -0.08], [0.15, -0.08], [0.3, -0.02], [0.46, 0.02]]))
+      break
+    case 'small':
+      tash(0.05, 0.02)
+      break
+    case 'line':
+      tash(0.13, 0.017)
+      break
+    case 'eight':
+      // 八字胡：左右两撇，外端往下垂
+      for (const s of [-1, 1]) tash(0.07, 0.017, 0.045 * s, -0.5 * s, 0.3 * s)
+      break
+    case 'goatee': {
+      tash(0.05, 0.016)
+      at(head, new THREE.SphereGeometry(0.016, 8, 6), c, 0, -0.158, 0.205).scale.set(1.2, 1, 0.6)
+      jaw(c, 0.284, 0.02, Math.PI * 0.12, () => -0.17)
+      const tip = at(head, new THREE.ConeGeometry(0.045, 0.09, 8), c, 0, -0.26, 0.11)
+      tip.rotation.x = Math.PI - 0.4
+      break
+    }
+    case 'full': {
+      // 络腮胡：鬓角接到两腮和下巴，嘴巴留在胡子上方
+      jaw(c, 0.288, 0.03, Math.PI * 0.47, (phi) => prof(phi, [[0, -0.15], [0.1, -0.13], [0.2, -0.06], [0.32, 0.02], [0.42, 0.06]]))
+      tash(0.11, 0.02)
+      for (const s of [-1, 1]) at(head, new THREE.CapsuleGeometry(0.014, 0.05, 3, 8), c, 0.062 * s, -0.125, 0.222).rotation.y = 0.25 * s
+      at(head, new THREE.SphereGeometry(0.08, 12, 8), c, 0, -0.2, 0.14).scale.set(1.3, 0.75, 0.7)
+      break
+    }
+  }
 }
 
 // ——— 头发：参数化发壳 ———
@@ -531,88 +621,163 @@ function addHair(head: THREE.Group, f: Figure, c: string, at: At) {
     bottom: (phi) => prof(phi, [[0, 0.1], [0.2, 0.085], [0.3, 0.02], [0.42, -0.02], [0.62, -0.09], [1, -0.12]]) + locks(phi, 0.28, 0.045),
   }
 
+  // 中分发缝：沿头顶正中的一条深色细线
+  const part = (r: number, top = 1.03, to = 0.3) => {
+    if (hat) return
+    strand([0.03, 0.15, to].map((k) => V(0, (r + 0.004) * Math.cos(k * Math.PI) * top, (r + 0.004) * Math.sin(k * Math.PI))), 0.009, shade(c, 0.55))
+  }
+
+  // 每款发型都对照「修改处/发型」里的三视图设计稿
   switch (f.hair) {
-    case 'buzz':
-      shell({ r: 0.277, thick: 0.01, top: 1, tuck: 0.6, bottom: (phi) => prof(phi, [[0, 0.17], [0.25, 0.13], [0.42, 0.04], [0.6, -0.05], [1, -0.11]]) }, false)
+    case 'bald':
       break
-    case 'short':
-      shell({ r: 0.29, back: 0.02, tuck: 0.6, flare: -0.2, bottom: (phi) => prof(phi, [[0, 0.1], [0.2, 0.08], [0.3, 0.02], [0.45, -0.03], [0.62, -0.1], [1, -0.16]]) + locks(phi, 0.3, 0.05) })
-      break
-    case 'side':
-      // 侧分：角色右边（-x）刘海压低斜扫，左边露出额头
+    case 'center':
+      // 经典中分：额头正中分开，两侧刘海弧形垂到眼尾，后脑剪到颈部
       shell({
-        r: 0.29, back: 0.02, tuck: 0.6, flare: -0.2,
-        bottom: (phi) => (phi < 0
-          ? prof(phi, [[0, 0.06], [0.14, 0.02], [0.3, -0.02], [0.45, -0.04], [0.62, -0.1], [1, -0.16]])
-          : prof(phi, [[0, 0.06], [0.1, 0.15], [0.28, 0.07], [0.45, -0.03], [0.62, -0.1], [1, -0.16]])) + locks(phi + 0.2, 0.36, 0.045),
+        r: 0.294, back: 0.02, top: 1.05, tuck: 0.58, flare: -0.12, thick: 0.035,
+        bottom: (phi) => prof(phi, [[0, 0.17], [0.05, 0.12], [0.13, 0.03], [0.22, -0.01], [0.32, -0.04], [0.45, -0.06], [0.62, -0.12], [1, -0.18]]) + locks(phi, 0.14, 0.02, 'round'),
       })
+      part(0.294, 1.05, 0.22)
       break
-    case 'fringe':
-      shell({ r: 0.292, back: 0.02, tuck: 0.56, flare: -0.05, bottom: (phi) => prof(phi, [[0, 0.055], [0.22, 0.05], [0.3, -0.02], [0.42, -0.07], [0.6, -0.15], [1, -0.2]]) + locks(phi, 0.16, 0.012, 'round') })
-      break
-    case 'curly':
-      shell({
-        r: 0.305, back: 0.03, top: 1.06, tuck: 0.58, flare: -0.1, thick: 0.04,
-        bottom: (phi) => prof(phi, [[0, 0.1], [0.25, 0.05], [0.4, -0.05], [0.6, -0.12], [1, -0.16]]) + locks(phi, 0.4, 0.05, 'round'),
-        bump: (phi, y, s) => 0.016 * Math.sin(phi * 9) * Math.sin(s * 34) + 0.008,
-      }, false)
-      break
-    case 'wolf':
-      // 狼尾：短刘海、脸侧碎发、后颈留长的尖发梢
-      shell({ r: 0.292, back: 0.025, tuck: 0.55, flare: -0.04, bottom: (phi) => prof(phi, [[0, 0.09], [0.24, 0.06], [0.3, -0.02], [0.36, -0.18], [0.5, -0.19], [0.64, -0.17], [0.82, -0.3], [1, -0.36]]) + locks(phi, 0.24, 0.065) })
-      break
-    case 'bob':
-      shell({ r: 0.298, back: 0.02, tuck: 0.5, flare: 0.03, thick: 0.035, bottom: (phi) => prof(phi, [[0, 0.08], [0.22, 0.07], [0.29, -0.06], [0.36, -0.2], [1, -0.22]]) + locks(phi, 0.2, 0.025) })
-      break
-    case 'hime':
-      // 公主切：齐刘海 + 齐下巴的鬓发 + 背后长直发，转折干脆
-      shell({ r: 0.298, back: 0.015, tuck: 0.5, flare: 0.04, bottom: (phi) => prof(phi, [[0, 0.055], [0.2, 0.05], [0.235, -0.22], [0.36, -0.22], [0.4, -0.6], [1, -0.62]]) + locks(phi, 0.12, 0.008, 'round') })
-      break
-    case 'ponytail':
-      shell({ ...tied })
-      sideLocks(0.18)
-      strand([V(0, 0.12, -0.24), V(0, 0.07, -0.37), V(0, -0.14, -0.42), V(0.01, -0.38, -0.37), V(0.03, -0.55, -0.3)], 0.085)
-      scrunchie(0, 0.11, -0.27, 0.5, 0)
-      break
-    case 'twintail':
-      shell({ ...tied })
-      sideLocks(0.16)
-      for (const s of [-1, 1]) {
-        strand([V(0.24 * s, 0.15, -0.08), V(0.36 * s, 0.1, -0.1), V(0.42 * s, -0.12, -0.1), V(0.38 * s, -0.38, -0.06), V(0.32 * s, -0.53, -0.02)], 0.072)
-        scrunchie(0.26 * s, 0.15, -0.085, 0, (Math.PI / 2) * s)
+    case 'spiky': {
+      // 美式前刺：两侧和后脑推短，头顶一簇簇往上、往前翘的尖发
+      shell({ r: 0.284, thick: 0.015, top: 1.02, tuck: 0.6, flare: -0.2, bottom: (phi) => prof(phi, [[0, 0.14], [0.2, 0.12], [0.3, 0.05], [0.42, 0.0], [0.6, -0.08], [1, -0.15]]) }, false)
+      if (hat) break
+      const rows: [number, number[], THREE.Vector3][] = [
+        [0.28, [-0.7, -0.35, 0, 0.35, 0.7], V(0, 1, 0.5)],
+        [0.16, [-0.9, -0.45, 0, 0.45, 0.9], V(0, 1, 0.35)],
+        [0.05, [0], V(0, 1, 0.2)],
+        [0.3, [2.2, -2.2, Math.PI], V(0, 1.3, 0)],
+      ]
+      for (const [po, phis, lean] of rows) for (const ph of phis) {
+        const th = po * Math.PI
+        const n = V(Math.sin(ph) * Math.sin(th), Math.cos(th), Math.cos(ph) * Math.sin(th))
+        const root = n.clone().multiplyScalar(0.25)
+        const base = root.clone().addScaledVector(n, 0.06)
+        const dir = n.clone().add(lean).normalize()
+        const len = 0.11 + 0.05 * (1 - po * 2)
+        strand([root, base, base.clone().addScaledVector(dir, len * 0.5), base.clone().addScaledVector(dir, len)], 0.055)
       }
-      break
-    case 'bun': {
-      shell({ ...tied })
-      sideLocks(0.16)
-      const bun = at(head, new THREE.SphereGeometry(0.13, 16, 12), c, 0, 0.33, -0.09)
-      bun.scale.set(1, 0.9, 1)
-      at(head, new THREE.SphereGeometry(0.045, 8, 6), light, -0.04, 0.4, -0.02).userData.noOutline = true
-      scrunchie(0, 0.25, -0.07, Math.PI / 2 - 0.4, 0)
       break
     }
-    case 'braid':
-      shell({ ...tied, bottom: (phi) => (phi < 0 ? prof(phi, [[0, 0.07], [0.14, 0.03], [0.3, -0.01], [0.45, -0.03], [0.62, -0.09], [1, -0.12]]) : prof(phi, [[0, 0.07], [0.1, 0.14], [0.3, 0.04], [0.45, -0.02], [0.62, -0.09], [1, -0.12]])) + locks(phi + 0.2, 0.36, 0.04) })
-      // 侧编发：从左耳后垂到胸前，一节节交错
-      for (let i = 0; i < 7; i++) {
-        const t = i / 6
-        const m = at(head, new THREE.SphereGeometry(0.062 - t * 0.014, 10, 8), i % 2 ? c : dark, 0.25 + t * 0.03 + (i % 2 ? 0.012 : -0.012), -0.04 - t * 0.46, 0.06 + t * 0.06)
-        m.scale.set(1, 1.35, 0.85)
-        m.rotation.z = i % 2 ? 0.45 : -0.45
-      }
-      scrunchie(0.28, -0.54, 0.12, Math.PI / 2, 0)
-      strand([V(0.28, -0.55, 0.12), V(0.285, -0.62, 0.125), V(0.28, -0.7, 0.12)], 0.04)
-      break
-    case 'wavy':
+    case 'slick':
+      // 背头：额头全露，发际线处蓬起一道，往后梳顺贴到后颈
       shell({
-        r: 0.3, back: 0.025, tuck: 0.5, flare: 0.1, thick: 0.035,
-        bottom: (phi) => prof(phi, [[0, 0.09], [0.22, 0.07], [0.3, -0.06], [0.36, -0.42], [0.55, -0.48], [1, -0.56]]) + locks(phi, 0.3, 0.045, 'round'),
-        bump: (phi, y) => (y < 0 ? 0.022 * Math.sin(-y * 24 + phi * 2) * Math.min(1, -y * 8) : 0),
+        r: 0.293, back: 0.02, top: 1.1, tuck: 0.6, flare: -0.25, thick: 0.035,
+        bottom: (phi) => prof(phi, [[0, 0.19], [0.15, 0.17], [0.27, 0.08], [0.36, 0.02], [0.48, -0.03], [0.65, -0.1], [0.92, -0.17], [1, -0.2]]),
+        bump: (phi, y, s) => 0.04 * Math.pow(Math.max(0, Math.cos(phi)), 1.5) * Math.sin(Math.PI * Math.max(0, Math.min(1, (s - 0.05) / 0.32))),
+      })
+      break
+    case 'afro': {
+      // 圆爆炸头：整颗头包在一团圆滚滚的小卷里
+      shell({
+        r: 0.33, back: 0.02, top: 1.1, tuck: 0.56, flare: -0.45, thick: 0.05,
+        bottom: (phi) => prof(phi, [[0, 0.1], [0.2, 0.08], [0.32, 0.0], [0.45, -0.06], [0.6, -0.1], [1, -0.16]]) + locks(phi, 0.12, 0.03, 'round'),
+        bump: (phi, y, s) => 0.02 * Math.sin(phi * 11) * Math.sin(s * 28),
+      }, false)
+      if (hat) break
+      for (let k = 0; k < 44; k++) {
+        const yy = 1 - (k / 44) * 1.15
+        const rr = Math.sqrt(Math.max(0, 1 - yy * yy))
+        const a = k * 2.399
+        if (Math.cos(a) > 0.5 && yy < 0.35) continue // 不挡脸
+        at(head, new THREE.SphereGeometry(0.058, 8, 6), k % 3 ? c : dark, Math.sin(a) * rr * 0.335, yy * 0.335 * 1.1, Math.cos(a) * rr * 0.335)
+      }
+      break
+    }
+    case 'dreads': {
+      // 嘻哈脏辫：从头顶散开一圈细辫子，前面垂到眉上，侧面和后面垂到下颌
+      shell({ r: 0.288, thick: 0.02, top: 1.04, tuck: 0.58, flare: -0.2, bottom: (phi) => prof(phi, [[0, 0.12], [0.3, 0.06], [0.45, -0.02], [1, -0.08]]) }, false)
+      const n = 26
+      const sph = (r: number, th: number, phi: number) => V(Math.sin(phi) * Math.sin(th) * r, Math.cos(th) * r, Math.cos(phi) * Math.sin(th) * r)
+      for (let k = 0; k < n; k++) {
+        const phi = -Math.PI + ((k + 0.5) * Math.PI * 2) / n
+        const end = prof(phi, [[0, 0.075], [0.25, 0.0], [0.45, -0.12], [1, -0.18]]) + (k % 2 ? 0.03 : 0)
+        const out = 0.3 + 0.012 * (k % 3)
+        const p0 = sph(0.27, (hat ? 0.42 : 0.12) * Math.PI, phi)
+        const p1 = sph(0.31, (hat ? 0.46 : 0.32) * Math.PI, phi)
+        const mid = (p1.y + end) / 2
+        const p2 = V(Math.sin(phi) * out, mid, Math.cos(phi) * out)
+        const p3 = V(Math.sin(phi) * out * 0.97, end, Math.cos(phi) * out * 0.97)
+        strand([p0, p1, p2, p3], 0.03, k % 2 ? c : dark)
+      }
+      if (!hat) for (let k = 0; k < 6; k++) {
+        const phi = (k / 6) * Math.PI * 2
+        const p0 = sph(0.27, 0.06 * Math.PI, phi)
+        strand([p0, sph(0.33, 0.1 * Math.PI, phi), sph(0.37, 0.14 * Math.PI, phi)], 0.03)
+      }
+      break
+    }
+    case 'high-pony':
+      // 高马尾：碎刘海，头发全部拢到后脑高处，马尾先上扬再垂到背上
+      shell({ ...tied, bottom: (phi) => prof(phi, [[0, 0.09], [0.18, 0.075], [0.28, 0.02], [0.42, -0.02], [0.62, -0.06], [1, -0.06]]) + locks(phi, 0.22, 0.05) })
+      sideLocks(0.26)
+      strand([V(0, 0.25, -0.18), V(0, 0.33, -0.3), V(0, 0.2, -0.43), V(0.01, -0.1, -0.44), V(0.02, -0.4, -0.38), V(0.03, -0.6, -0.3)], 0.09)
+      scrunchie(0, 0.26, -0.2, 0.65, 0)
+      break
+    case 'low-pony':
+      // 低马尾：空气刘海，长鬓发，在后颈扎一束垂下
+      shell({ ...tied, bottom: (phi) => prof(phi, [[0, 0.09], [0.2, 0.07], [0.3, 0.0], [0.42, -0.05], [0.62, -0.13], [1, -0.17]]) + locks(phi, 0.24, 0.045) })
+      sideLocks(0.32)
+      strand([V(0, -0.12, -0.27), V(0, -0.2, -0.3), V(0.01, -0.38, -0.29), V(0.02, -0.6, -0.24)], 0.075)
+      scrunchie(0, -0.13, -0.275, Math.PI / 2 - 0.2, 0)
+      break
+    case 'twintails':
+      // 双马尾：中分，耳朵上方两侧各扎一束，长长垂到腰
+      shell({ ...tied })
+      sideLocks(0.2)
+      part(0.287, 1.03, 0.2)
+      for (const s of [-1, 1]) {
+        strand([V(0.25 * s, 0.14, -0.06), V(0.37 * s, 0.1, -0.08), V(0.43 * s, -0.15, -0.08), V(0.4 * s, -0.45, -0.04), V(0.36 * s, -0.72, 0)], 0.075)
+        scrunchie(0.27 * s, 0.14, -0.065, 0, (Math.PI / 2) * s)
+      }
+      break
+    case 'top-bun': {
+      // 高颅顶丸子头：半扎发，头顶一个圆丸子，其余头发披到肩上
+      shell({
+        r: 0.296, back: 0.02, tuck: 0.5, flare: 0.05, thick: 0.035,
+        bottom: (phi) => prof(phi, [[0, 0.09], [0.2, 0.07], [0.29, -0.04], [0.36, -0.34], [0.55, -0.4], [1, -0.46]]) + locks(phi, 0.22, 0.05),
+      })
+      if (hat) break
+      const bun = at(head, new THREE.SphereGeometry(0.12, 16, 12), c, 0, 0.35, -0.06)
+      bun.scale.set(1, 0.9, 1)
+      at(head, new THREE.SphereGeometry(0.04, 8, 6), light, -0.04, 0.42, 0).userData.noOutline = true
+      scrunchie(0, 0.27, -0.05, Math.PI / 2 - 0.3, 0)
+      break
+    }
+    case 'straight':
+      // 披肩黑长直：中分无刘海，顺直垂到肩下，发尾齐
+      shell({ r: 0.298, back: 0.015, tuck: 0.5, flare: 0.03, thick: 0.035, bottom: (phi) => prof(phi, [[0, 0.17], [0.05, 0.12], [0.18, 0.0], [0.26, -0.4], [1, -0.48]]) + locks(phi, 0.1, 0.01, 'round') })
+      part(0.298, 1.03, 0.24)
+      break
+    case 'layered':
+      // 波浪长发：空气刘海，肩下的发尾一层层外翻成波浪
+      shell({
+        r: 0.302, back: 0.025, tuck: 0.5, flare: 0.12, thick: 0.035,
+        bottom: (phi) => prof(phi, [[0, 0.085], [0.2, 0.07], [0.28, -0.04], [0.35, -0.38], [0.55, -0.44], [1, -0.5]]) + locks(phi, 0.26, 0.05, 'round'),
+        bump: (phi, y) => (y < -0.05 ? 0.024 * Math.sin(-y * 26 + phi * 3) * Math.min(1, (-y - 0.05) * 8) : 0),
+      })
+      break
+    case 'short-bob':
+      // 减龄短发：碎刘海，齐下巴的短发，发梢略微内扣
+      shell({ r: 0.3, back: 0.02, top: 1.05, tuck: 0.5, flare: 0.02, thick: 0.035, bottom: (phi) => prof(phi, [[0, 0.07], [0.2, 0.06], [0.28, -0.04], [0.34, -0.19], [0.6, -0.2], [1, -0.2]]) + locks(phi, 0.18, 0.04) })
+      break
+    case 'fluffy':
+      // 蓬松短发：头顶蓬起，发尾到锁骨，乱乱地往外翘
+      shell({
+        r: 0.31, back: 0.03, top: 1.07, tuck: 0.5, flare: 0.22, thick: 0.04,
+        bottom: (phi) => prof(phi, [[0, 0.08], [0.2, 0.065], [0.28, -0.04], [0.35, -0.24], [0.6, -0.28], [1, -0.3]]) + locks(phi, 0.2, 0.06),
+        bump: (phi, y, s) => 0.012 * Math.sin(phi * 10 + s * 14) + (y < -0.1 ? 0.02 * Math.sin(-y * 30 + phi * 4) : 0),
       })
       break
     default:
-      // long：长直发，前面尖刘海，脸侧长鬓发
-      shell({ r: 0.296, back: 0.02, tuck: 0.5, flare: 0.06, bottom: (phi) => prof(phi, [[0, 0.09], [0.22, 0.07], [0.3, -0.05], [0.36, -0.45], [0.55, -0.5], [1, -0.62]]) + locks(phi, 0.24, 0.05) })
+      // 微分碎盖：碎刘海垂到眉上，头顶蓬松，脸侧两缕尖鬓角
+      shell({
+        r: 0.296, back: 0.025, top: 1.07, tuck: 0.58, flare: -0.15, thick: 0.035,
+        bottom: (phi) => prof(phi, [[0, 0.06], [0.14, 0.07], [0.24, 0.03], [0.32, -0.05], [0.46, -0.07], [0.62, -0.12], [1, -0.17]]) + locks(phi, 0.16, 0.06),
+        bump: (phi, y, s) => 0.008 * Math.sin(phi * 13 + s * 20),
+      })
+      for (const s of [-1, 1]) strand([V(0.25 * s, 0.06, 0.12), V(0.265 * s, -0.04, 0.125), V(0.255 * s, -0.13, 0.11)], 0.025, c, 0.5)
   }
 }
 

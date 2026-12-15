@@ -61,7 +61,8 @@ function Unread({ count }: { count: number }) {
   return count > 0 ? <span className='campus-unread' aria-label={`未读 ${count} 条`}>{count > 99 ? '99+' : count}</span> : null
 }
 
-export function Shell({ title, children, flush }: { title: string; children: ReactNode; flush?: boolean }) {
+// tone='warm'：沿用大厅的奶油暖色（不带像素边框），目前用于一键匹配和数据看板
+export function Shell({ title, children, flush, tone }: { title: string; children: ReactNode; flush?: boolean; tone?: 'warm' }) {
   const pathname = usePathname()
   const router = useRouter()
   const { ready, signedIn, userName, profile, openPanel, unread, unreadMessages } = useTeam()
@@ -76,13 +77,12 @@ export function Shell({ title, children, flush }: { title: string; children: Rea
   return (
     <>
       <a className='campus-skip' href='#main-content'>跳到主要内容</a>
-      <header className='campus-header'>
+      <header className='campus-header' data-tone={tone}>
         <div className='campus-header-inner'>
           <Brand />
           <nav className='campus-desktop-nav' aria-label='主导航'>
             <Link href='/' aria-current={lobby ? 'page' : undefined}><IconCompass aria-hidden='true' />组队大厅</Link>
             <Link href='/match' aria-current={match ? 'page' : undefined}><IconSparkles aria-hidden='true' />一键匹配</Link>
-            <Link href='/dashboard' aria-current={pathname === '/dashboard' ? 'page' : undefined}><IconChartBar aria-hidden='true' />数据看板</Link>
           </nav>
           <div className='campus-header-actions'>
             {ready && signedIn && <>
@@ -126,11 +126,11 @@ export function Shell({ title, children, flush }: { title: string; children: Rea
           </div>
         </div>
       </header>
-      <main id='main-content' tabIndex={-1} className='campus-main' data-lobby={lobby || undefined}>
+      <main id='main-content' tabIndex={-1} className='campus-main' data-lobby={lobby || undefined} data-tone={tone}>
         {!lobby && <h1 className={flush ? 'sr-only' : 'campus-page-title'}>{title}</h1>}
         {children}
       </main>
-      <nav className='campus-bottom-nav' aria-label='底部导航'>
+      <nav className='campus-bottom-nav' aria-label='底部导航' data-tone={tone}>
         <Link href='/' aria-current={lobby ? 'page' : undefined}><IconCompass aria-hidden='true' />大厅</Link>
         <Link href='/match' aria-current={match ? 'page' : undefined}><IconSparkles aria-hidden='true' />匹配</Link>
         {signedIn
@@ -138,7 +138,7 @@ export function Shell({ title, children, flush }: { title: string; children: Rea
           : <Link href='/login'><IconMessageCircle aria-hidden='true' />私信</Link>}
         <Link href={profilePath} aria-current={account ? 'page' : undefined}><IconUserCircle aria-hidden='true' />我的</Link>
       </nav>
-      {signedIn && pathname !== '/publish' && <div className='campus-mobile-publish'><PublishButton mobile /></div>}
+      {signedIn && pathname !== '/publish' && <div className='campus-mobile-publish' data-tone={tone}><PublishButton mobile /></div>}
       <ProfileSheet open={utility === 'profile'} onOpenChange={(open) => !open && setUtility(null)} />
       <SettingsSheet open={utility === 'settings'} onOpenChange={(open) => !open && setUtility(null)} />
       <SearchSheet open={utility === 'search'} onOpenChange={(open) => !open && setUtility(null)} />

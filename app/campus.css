@@ -342,3 +342,64 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .profile-form :is(.profile-underline, .profile-select, .profile-chips button):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .profile-form-actions { display: flex; gap: 8px; }
 .profile-form-actions [type='submit'] { flex: 1; }
+
+/* ——— 暖色调：一键匹配、数据看板沿用大厅的奶油底、可可棕文字和杏橘色按钮，不带像素边框 ——— */
+:root { --zd-chart-a: oklch(0.45 0.06 165); --zd-chart-b: oklch(0.65 0.05 165); }
+html:not(.dark) [data-tone='warm'] {
+  --background: #fbf4e8;
+  --foreground: #3b2c24;
+  --card: #fffbf4;
+  --card-foreground: #3b2c24;
+  --popover: #fffbf4;
+  --popover-foreground: #3b2c24;
+  --primary: #b45a2c;
+  --primary-foreground: #fffaf2;
+  --secondary: #f8ead6;
+  --secondary-foreground: #5b3a2e;
+  --muted: #f5ebdd;
+  --muted-foreground: #87695a;
+  --accent: #fbe8d2;
+  --accent-foreground: #5b3a2e;
+  --border: #f0e1ca;
+  --input: #e6d1b2;
+  --ring: #e0894f;
+  --campus-surface: #fffbf4;
+  --campus-ink: #3b2c24;
+  --campus-mint: #fbecd6;
+  --campus-line: #f0e1ca;
+  --campus-lime: #f7e0a8;
+  --campus-shadow: 0 2px 3px #5b3a2e08, 0 14px 30px -22px #5b3a2e4d;
+  --tone-mint: #fce7d1; --ink-mint: #a2552a;
+  --zd-chart-a: #e0894f;
+  --zd-chart-b: #8d6e57;
+  color: var(--foreground);
+}
+html:not(.dark) body:has(main[data-tone='warm']) {
+  background: radial-gradient(1200px 520px at 50% -120px, #fff6e4 0%, transparent 70%), #fbf4e8;
+}
+html:not(.dark) [data-tone='warm'] [data-slot='card'] { border-color: var(--border); box-shadow: var(--campus-shadow); }
+html:not(.dark) [data-tone='warm'] .campus-page-title { color: #3b2c24; }
+/* 主按钮：和大厅「发起」按钮一样的杏橘色 + 深棕字 + 底部压边 */
+html:not(.dark) [data-tone='warm'] [data-slot='button'][data-variant='default'] {
+  background: #f2a065; color: #3d2412; box-shadow: inset 0 -3px 0 #d98447;
+}
+html:not(.dark) [data-tone='warm'] [data-slot='button'][data-variant='default']:hover:not(:disabled) { background: #f5ad78; }
+html:not(.dark) [data-tone='warm'] [data-slot='button'][data-variant='default']:disabled { background: #f3c9a6; color: #6b4a35; box-shadow: none; opacity: 1; }
+html:not(.dark) [data-tone='warm'] [data-slot='button'][data-variant='outline'] { background: #fffbf4; border-color: #ead7ba; color: #5b3a2e; }
+html:not(.dark) [data-tone='warm'] [data-slot='button'][data-variant='outline']:hover { background: #fbecd6; }
+html:not(.dark) [data-tone='warm'] .campus-unread { background: #dc5a64; }
+/* 顶栏：奶油色底、浅沙色分隔线，当前页用浅杏色 */
+html:not(.dark) .campus-header[data-tone='warm'] {
+  background: color-mix(in srgb, #fffaf2 90%, transparent); border-bottom-color: #f1e2c9; box-shadow: 0 8px 20px -18px #5b3a2e66;
+}
+html:not(.dark) .campus-header[data-tone='warm'] .campus-brand { color: #3d2a22; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-brand-sub { color: #9a7a62; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-brand-icon { background: #f2a065; color: #3d2412; box-shadow: inset 0 -3px 0 #d98447; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-desktop-nav a { color: #7a5a46; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-desktop-nav a[aria-current] { background: #fbe1c5; color: #6e3c1c; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-desktop-nav a:hover:not([aria-current]) { background: #f8ecda; color: #5b3a2e; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-icon-button { color: #7a5a46; }
+html:not(.dark) .campus-header[data-tone='warm'] .campus-account:hover,
+html:not(.dark) .campus-header[data-tone='warm'] .campus-icon-button:hover { background: #f8ecda; }
+html:not(.dark) .campus-header[data-tone='warm'] [data-slot='avatar-fallback'] { background: #f6e3c6; color: #5b3a2e; }
+html:not(.dark) .campus-bottom-nav[data-tone='warm'] { background: #fffaf2; border-top-color: #f1e2c9; }

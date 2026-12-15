@@ -7,52 +7,82 @@ import {
 } from './world-kit'
 import { carpetTex, checkerTex, courtTex, darkGridTex, screenTex, monitorTex, whiteboardTex, woodTex, worldMapTex, brickTex } from './world-textures'
 
-// 带墙的室内房间：地台 + 左、后两面矮墙（朝镜头的两面敞开，像剖开的模型屋）
+// 室内房间：地台 + 后、左两面高墙，前、右两面是矮墙（镜头从右前上方看，能看清整个房间），前墙正中留出门口
 export const WALL_H = 2.8
+const LOW = 0.55
 
-type Shell = { floor: THREE.Material; wall?: string | THREE.Material; trim?: string; windows?: 'back' | 'left' | 'both'; sign?: { title: string; sub: string; bg: string; fg: string } }
+export type Sign = { title: string; sub: string; bg: string; fg: string }
+type Shell = {
+  floor: THREE.Material
+  wall?: string | THREE.Material
+  trim?: string
+  windows?: 'back' | 'left' | 'both'
+  sign?: Sign
+  /** 房间尺寸，默认 16×16 */
+  w?: number
+  d?: number
+  /** 后墙高度 */
+  h?: number
+}
 
 export function roomShell(ctx: Ctx, o: Shell) {
-  box(ctx, 16, 0.08, 16, '#e9dcc4', 0, 0.04, 0)
-  flat(ctx, 15.9, 15.9, o.floor, 0, 0.085, 0)
-  if (!o.wall) return
-  const walls = new THREE.Group()
-  walls.userData.dynamic = true
-  ctx.parent.add(walls)
+  const W = o.w ?? 16
+  const D = o.d ?? 16
+  const H = o.h ?? WALL_H
+  box(ctx, W + 0.6, 0.3, D + 0.6, '#5b4a44', 0, -0.11, 0)
+  box(ctx, W, 0.08, D, '#e9dcc4', 0, 0.04, 0)
+  flat(ctx, W - 0.1, D - 0.1, o.floor, 0, 0.085, 0)
+  const wall = o.wall ?? '#f2e9d8'
   const trim = o.trim ?? '#fbfaf6'
-  const H = WALL_H
-  box(ctx, 16, H, 0.3, o.wall, 0, H / 2, -7.85, walls)
-  box(ctx, 0.3, H, 16, o.wall, -7.85, H / 2, 0, walls)
-  box(ctx, 16.1, 0.14, 0.44, trim, 0, H + 0.07, -7.85, walls)
-  box(ctx, 0.44, 0.14, 16.1, trim, -7.85, H + 0.07, 0, walls)
-  box(ctx, 15.7, 0.24, 0.06, shade(trim, 0.85), 0.15, 0.12, -7.68, walls)
-  box(ctx, 0.06, 0.24, 15.7, shade(trim, 0.85), -7.68, 0.12, 0.15, walls)
+  const bz = -D / 2 + 0.15
+  const lx = -W / 2 + 0.15
+  box(ctx, W, H, 0.3, wall, 0, H / 2, bz)
+  box(ctx, 0.3, H, D, wall, lx, H / 2, 0)
+  box(ctx, W + 0.1, 0.14, 0.44, trim, 0, H + 0.07, bz)
+  box(ctx, 0.44, 0.14, D + 0.1, trim, lx, H + 0.07, 0)
+  box(ctx, W - 0.3, 0.24, 0.06, shade(trim, 0.85), 0.15, 0.12, bz + 0.17)
+  box(ctx, 0.06, 0.24, D - 0.3, shade(trim, 0.85), lx + 0.17, 0.12, 0.15)
+  // 前墙、右墙只砌到膝盖高，前墙中间是门口
+  const fz = D / 2 - 0.15
+  const rx = W / 2 - 0.15
+  box(ctx, 0.3, LOW, D, wall, rx, LOW / 2, 0)
+  box(ctx, 0.4, 0.08, D + 0.1, trim, rx, LOW + 0.04, 0)
+  const gap = 1.4
+  const seg = (a: number, b: number) => {
+    box(ctx, b - a, LOW, 0.3, wall, (a + b) / 2, LOW / 2, fz)
+    box(ctx, b - a, 0.08, 0.4, trim, (a + b) / 2, LOW + 0.04, fz)
+    block(ctx, (a + b) / 2, fz, b - a, 0.3)
+  }
+  seg(-W / 2, -gap)
+  seg(gap, W / 2)
+  for (const s of [-1, 1]) box(ctx, 0.3, 2.3, 0.4, trim, gap * s, 1.15, fz)
+  box(ctx, gap * 2 + 0.3, 0.3, 0.4, trim, 0, 2.3, fz)
+  flat(ctx, gap * 2, 1.1, '#e0a45c', 0, 0.09, fz - 0.6)
   const glass = glow(ctx, '#cfe9f7')
   const win = (x: number, z: number, side: 'back' | 'left') => {
-    const g = grp(ctx, x, z, side === 'back' ? 0 : Math.PI / 2, walls)
+    const g = grp(ctx, x, z, side === 'back' ? 0 : Math.PI / 2)
     box(ctx, 1.9, 1.5, 0.08, trim, 0, 1.55, 0, g)
     box(ctx, 1.66, 1.26, 0.06, glass, 0, 1.55, 0.03, g)
     box(ctx, 0.06, 1.26, 0.08, trim, 0, 1.55, 0.04, g)
     box(ctx, 1.66, 0.06, 0.08, trim, 0, 1.55, 0.04, g)
     box(ctx, 2.1, 0.1, 0.22, trim, 0, 0.77, 0.08, g)
   }
-  if (o.windows === 'back' || o.windows === 'both') for (const x of [-4.5, 4.5]) win(x, -7.68, 'back')
-  if (o.windows === 'left' || o.windows === 'both') for (const z of [-3, 3.5]) win(-7.68, z, 'left')
+  if (o.windows === 'back' || o.windows === 'both') for (const x of [-W * 0.28, W * 0.28]) win(x, bz + 0.17, 'back')
+  if (o.windows === 'left' || o.windows === 'both') for (const z of [-D * 0.19, D * 0.22]) win(lx + 0.17, z, 'left')
   if (o.sign) {
     const t = textTex([{ text: o.sign.title, size: 92, color: o.sign.fg, y: 98 }, { text: o.sign.sub, size: 46, color: o.sign.fg + 'cc', y: 182, weight: 700 }], 640, 240, o.sign.bg, 40)
-    board(ctx, t, 3.2, 1.2, 0, H + 0.55, -7.72, 0, trim, walls)
+    board(ctx, t, 3.2, 1.2, 0, H + 0.55, bz + 0.13, 0, trim)
   }
-  block(ctx, 0, -7.85, 16, 0.3)
-  block(ctx, -7.85, 0, 0.3, 16)
-  ctx.fades.push({ walls, cx: ctx.ox, cz: ctx.oz, mats: [], o: 1 })
-  return walls
+  block(ctx, 0, bz, W, 0.3)
+  block(ctx, lx, 0, 0.3, D)
+  block(ctx, rx, 0, 0.3, D)
 }
 
 // ——— 约饭：星光餐厅 ———
-export function restaurant(ctx: Ctx) {
+export function restaurant(ctx: Ctx, sign?: Sign) {
   roomShell(ctx, {
     floor: texMat(ctx, checkerTex('#f6e7cf', '#e8a07a', 10)), wall: '#f8ecd6', trim: '#c98a5a', windows: 'left',
-    sign: { title: '星光餐厅', sub: '约饭 · 一起吃顿好的', bg: '#c9573f', fg: '#fff6e8' },
+    sign: sign ?? { title: '星光餐厅', sub: '约饭 · 一起吃顿好的', bg: '#c9573f', fg: '#fff6e8' },
   })
   // 开放式厨房吧台
   rbox(ctx, 7, 1, 1.1, 0.1, '#b77a4d', -2.5, 0.5, -6.4)
@@ -99,6 +129,11 @@ export function library(ctx: Ctx) {
     floor: texMat(ctx, woodTex(4, 4)), wall: texMat(ctx, brickTex(8, 1.4)), trim: '#f4ecdc', windows: 'left',
     sign: { title: '静谧图书馆', sub: '自习 · 安静陪伴', bg: '#33634e', fg: '#f4ecdc' },
   })
+  libraryContent(ctx)
+}
+
+/** 自习区的书架、长桌与阅读角（不含墙），16×16 */
+export function libraryContent(ctx: Ctx) {
   for (const x of [-5.6, -2.6, 2.6, 5.6]) bookshelf(ctx, x, -7.3, 2.8)
   for (const z of [-1.2, 5.2]) bookshelf(ctx, -7.3, z, 2.6, Math.PI / 2)
   // 两张长桌
@@ -135,6 +170,11 @@ export function examRoom(ctx: Ctx) {
     floor: texMat(ctx, woodTex(4, 4, ['#efdcbc', '#e8d2ae', '#f2e2c6', '#e5cda6'])), wall: '#dcefe3', trim: '#4ba9a2', windows: 'left',
     sign: { title: '考研冲刺室', sub: '考研 · 一起上岸', bg: '#dc5a64', fg: '#fff6e8' },
   })
+  examContent(ctx)
+}
+
+/** 考研区：白板、倒计时标语和堆满试卷的书桌（不含墙），16×16 */
+export function examContent(ctx: Ctx) {
   board(ctx, whiteboardTex(), 5.2, 2, 1.5, 1.45, -7.66, 0, '#9aa3ad')
   // 挂钟
   cyl(ctx, 0.45, 0.45, 0.08, '#fbfaf6', -4.6, 1.9, -7.62, 24).rotation.x = Math.PI / 2
@@ -161,10 +201,10 @@ export function examRoom(ctx: Ctx) {
 }
 
 // ——— 语言：模拟联合国会场 ———
-export function unRoom(ctx: Ctx) {
+export function unRoom(ctx: Ctx, sign?: Sign) {
   roomShell(ctx, {
     floor: texMat(ctx, carpetTex('#3f5f9e', '#f5d66c')), wall: '#f2e9d8', trim: '#b38b5d', windows: 'left',
-    sign: { title: '模拟联合国', sub: '语言 · 世界在这里对话', bg: '#2d5aa8', fg: '#fbfaf6' },
+    sign: sign ?? { title: '模拟联合国', sub: '语言 · 世界在这里对话', bg: '#2d5aa8', fg: '#fbfaf6' },
   })
   board(ctx, worldMapTex(), 6, 2.45, 0, 1.5, -7.66, 0, '#b38b5d')
   // 主席台
@@ -206,10 +246,10 @@ export function unRoom(ctx: Ctx) {
 }
 
 // ——— 运动：体育馆（篮球架 + 足球门） ———
-export function gym(ctx: Ctx) {
+export function gym(ctx: Ctx, sign?: Sign) {
   roomShell(ctx, {
     floor: texMat(ctx, courtTex()), wall: '#e1edf6', trim: '#5179bd', windows: 'left',
-    sign: { title: '体育馆', sub: '运动 · 出汗才快乐', bg: '#f4a56b', fg: '#fffaf0' },
+    sign: sign ?? { title: '体育馆', sub: '运动 · 出汗才快乐', bg: '#f4a56b', fg: '#fffaf0' },
   })
   // 篮球架：落地底座 + 立柱 + 篮板 + 篮筐
   const hoop = grp(ctx, 0, -6.9)
@@ -258,10 +298,10 @@ export function gym(ctx: Ctx) {
 }
 
 // ——— 娱乐：电竞房 ———
-export function esports(ctx: Ctx) {
+export function esports(ctx: Ctx, sign?: Sign) {
   roomShell(ctx, {
     floor: texMat(ctx, darkGridTex()), wall: '#463a69', trim: '#ff7bc8',
-    sign: { title: '电竞房', sub: '娱乐 · 五排开黑', bg: '#1c1730', fg: '#7af3ff' },
+    sign: sign ?? { title: '电竞房', sub: '娱乐 · 五排开黑', bg: '#1c1730', fg: '#7af3ff' },
   })
   board(ctx, screenTex(), 6, 2.4, 0, 1.55, -7.66, 0, '#1c1730', undefined, true)
   // 霓虹灯条

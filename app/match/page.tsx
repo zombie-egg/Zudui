@@ -27,30 +27,30 @@ const T_FLIP = 550
 const SHUFFLE_SOUND = '/magic-sparkle-12.mp3'
 const DIMS = Object.keys(WEIGHTS) as Dim[]
 const DIM_COLOR: Record<Dim, string> = {
-  activity: 'bg-orange-500',
-  language: 'bg-amber-400',
-  requirement: 'bg-rose-400',
-  people: 'bg-violet-400',
-  background: 'bg-sky-400',
-  fresh: 'bg-neutral-300',
+  activity: 'bg-[#e8894a]',
+  language: 'bg-[#e6b84c]',
+  requirement: 'bg-[#d97a6c]',
+  people: 'bg-[#9a87c2]',
+  background: 'bg-[#6e9fb4]',
+  fresh: 'bg-[#cdb99c]',
 }
 
 function CardBack({ glow }: { glow?: boolean }) {
   return (
     <div
-      className='absolute inset-0 overflow-hidden rounded-xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-emerald-100 to-teal-200 shadow-sm [backface-visibility:hidden] dark:border-emerald-800 dark:from-emerald-950 dark:via-emerald-900 dark:to-teal-900'
+      className='absolute inset-0 overflow-hidden rounded-xl border-2 border-[#f3dcb6] bg-gradient-to-br from-[#f6b884] via-[#ec955c] to-[#d9774a] shadow-[0_6px_14px_-8px_#5b3a2e99] [backface-visibility:hidden] dark:border-emerald-800 dark:from-emerald-950 dark:via-emerald-900 dark:to-teal-900'
       style={glow ? { animation: 'zd-glow 1.2s ease-in-out infinite' } : undefined}
     >
       <svg viewBox='0 0 100 150' className='size-full' aria-hidden>
-        <rect x='6' y='6' width='88' height='138' rx='7' fill='none' stroke='#059669' strokeOpacity='0.45' strokeWidth='1.2' />
-        <rect x='11' y='11' width='78' height='128' rx='5' fill='none' stroke='#059669' strokeOpacity='0.25' strokeWidth='0.8' strokeDasharray='2 2' />
-        <g transform='translate(50 75)' fill='none' stroke='#047857' strokeOpacity='0.55'>
+        <rect x='6' y='6' width='88' height='138' rx='7' fill='none' stroke='#fffaf0' strokeOpacity='0.7' strokeWidth='1.2' />
+        <rect x='11' y='11' width='78' height='128' rx='5' fill='none' stroke='#fffaf0' strokeOpacity='0.45' strokeWidth='0.8' strokeDasharray='2 2' />
+        <g transform='translate(50 75)' fill='none' stroke='#fff6e6' strokeOpacity='0.85'>
           <circle r='22' strokeWidth='1' />
           <circle r='15' strokeWidth='0.6' strokeOpacity='0.6' />
           {Array.from({ length: 8 }, (_, i) => (
             <line key={i} x1='0' y1='-22' x2='0' y2='-30' strokeWidth='1' transform={`rotate(${i * 45})`} />
           ))}
-          <path d='M-6 -8 A10 10 0 1 0 6 -8 A8 8 0 1 1 -6 -8 Z' fill='#10b981' fillOpacity='0.55' stroke='none' />
+          <path d='M-6 -8 A10 10 0 1 0 6 -8 A8 8 0 1 1 -6 -8 Z' fill='#fff1c4' fillOpacity='0.95' stroke='none' />
         </g>
         {[
           [22, 26],
@@ -58,7 +58,7 @@ function CardBack({ glow }: { glow?: boolean }) {
           [22, 124],
           [78, 124],
         ].map(([x, y]) => (
-          <path key={`${x}-${y}`} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill='#34d399' fillOpacity='0.7' />
+          <path key={`${x}-${y}`} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill='#fff1c4' fillOpacity='0.9' />
         ))}
       </svg>
     </div>
@@ -70,16 +70,16 @@ function CardFront({ r, rank }: { r: MatchResult; rank: number }) {
   return (
     <div
       className={`absolute inset-0 flex flex-col gap-1 overflow-hidden rounded-xl border-2 bg-gradient-to-b p-2 text-left [backface-visibility:hidden] [transform:rotateY(180deg)] sm:p-2.5 ${
-        best ? 'border-emerald-300 from-white to-emerald-100 dark:border-emerald-700 dark:from-emerald-950 dark:to-teal-950' : 'border-emerald-200 from-white to-emerald-50 dark:border-emerald-900 dark:from-neutral-900 dark:to-emerald-950/50'
+        best ? 'border-[#f0a46a] from-[#fffaf2] to-[#fde6c8] dark:border-emerald-700 dark:from-emerald-950 dark:to-teal-950' : 'border-[#ecd6b2] from-[#fffaf2] to-[#f8ead3] dark:border-emerald-900 dark:from-neutral-900 dark:to-emerald-950/50'
       }`}
       style={best ? { animation: 'zd-glow 1.6s ease-in-out infinite' } : undefined}
     >
       <div className='flex items-center justify-between'>
-        <span className='text-[10px] font-medium text-emerald-700 dark:text-emerald-300'>{best ? '★ 最佳匹配' : `匹配度第 ${rank + 1}`}</span>
+        <span className='text-[10px] font-medium text-[#b8622c] dark:text-emerald-300'>{best ? '★ 最佳匹配' : `匹配度第 ${rank + 1}`}</span>
         <span className='text-[10px] text-muted-foreground'>{r.invite.category.replace('搭子', '')}</span>
       </div>
       <div className='text-center'>
-        <div className='text-2xl leading-none font-bold text-emerald-600 tabular-nums sm:text-3xl dark:text-emerald-400'>{r.score}</div>
+        <div className='text-2xl leading-none font-bold text-[#b45a2c] tabular-nums sm:text-3xl dark:text-emerald-400'>{r.score}</div>
         <div className='text-[9px] text-muted-foreground'>匹配度</div>
       </div>
       <p className='line-clamp-4 text-[10px] leading-snug font-medium sm:line-clamp-3 sm:text-xs'>{r.invite.what}</p>
@@ -202,7 +202,7 @@ function Match() {
 
           {/* 牌桌 */}
           <div
-            className='relative h-[min(80vw,320px)] w-full overflow-hidden rounded-2xl border bg-secondary [perspective:1200px]'
+            className='relative h-[min(80vw,320px)] w-full overflow-hidden rounded-2xl border bg-[radial-gradient(120%_90%_at_50%_15%,#fffaf0_0%,#f8e8cc_65%,#f1dbb5_100%)] [perspective:1200px] dark:bg-secondary dark:bg-none'
             style={{ '--cw': 'min(30vw, 140px)' } as CSSProperties}
           >
             {/* 虚化的试验区标志水印 */}
@@ -262,7 +262,7 @@ function Match() {
                       return (
                         <span
                           key={k}
-                          className='absolute top-1/2 left-1/2 size-1.5 rounded-full bg-emerald-400'
+                          className='absolute top-1/2 left-1/2 size-1.5 rounded-full bg-[#f2b84b]'
                           style={{ ['--sx' as string]: `${Math.cos(a) * 110}px`, ['--sy' as string]: `${Math.sin(a) * 130}px`, animation: `zd-sparkle 900ms ease-out ${k * 25}ms both` }}
                         />
                       )
@@ -358,7 +358,7 @@ function Match() {
 
 export default function Page() {
   return (
-    <Shell title='一键匹配'>
+    <Shell title='一键匹配' tone='warm'>
       <Gate>
         <Match />
       </Gate>

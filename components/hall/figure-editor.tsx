@@ -8,8 +8,8 @@ import { toast } from 'sonner'
 
 import { post } from '@/lib/auth'
 import {
-  ACCESSORIES, BAGS, CLOTH_COLORS, EYES, GENDERS, HAIRS, HAIR_COLORS, PANTS, SHOES, SKINS, SKIRTS, TOPS,
-  defaultFigure, isSkirt, type Figure,
+  ACCESSORIES, BAGS, BEARDS, CLOTH_COLORS, EYES, GENDERS, HAIR_COLORS, PANTS, SHOES, SKINS, SKIRTS, TOPS,
+  defaultFigure, fitHair, hairsFor, isSkirt, type Figure,
 } from '@/lib/figure'
 import { useTeam } from '@/lib/store'
 import { Button } from '@/registry/new-york-v4/ui/button'
@@ -67,15 +67,19 @@ export function FigureEditor({ compact = false }: { compact?: boolean }) {
   const set = <K extends keyof Figure>(k: K, v: Figure[K]) => setDraft({ ...f, [k]: v })
 
   function setGender(g: Figure['gender']) {
-    // 换成男生时，裙子自动换回裤子
-    setDraft({ ...f, gender: g, bottom: g === '男' && isSkirt(f.bottom) ? 'jeans' : f.bottom })
+    // 换成男生时裙子换回裤子；发型换成对应性别里最接近的一款，女生不留胡子
+    setDraft({
+      ...f, gender: g, bottom: g === '男' && isSkirt(f.bottom) ? 'jeans' : f.bottom,
+      hair: fitHair(g, f.hair) as Figure['hair'], beard: g === '女' ? 'none' : f.beard,
+    })
   }
 
   function shuffle() {
     const bottoms = f.gender === '女' ? [...PANTS, ...SKIRTS] : PANTS
     setDraft({
       ...f,
-      eyes: pick(EYES).id, hair: pick(HAIRS).id, hairColor: pick(HAIR_COLORS).id, top: pick(TOPS).id, topColor: pick(CLOTH_COLORS).id,
+      eyes: pick(EYES).id, hair: pick(hairsFor(f.gender)).id,
+      beard: f.gender === '女' || Math.random() < 0.6 ? 'none' : pick(BEARDS).id, hairColor: pick(HAIR_COLORS).id, top: pick(TOPS).id, topColor: pick(CLOTH_COLORS).id,
       bottom: pick(bottoms).id, bottomColor: pick(CLOTH_COLORS).id, shoes: pick(SHOES).id, shoesColor: pick(CLOTH_COLORS).id,
       accessory: Math.random() < 0.5 ? 'none' : pick(ACCESSORIES).id, bag: Math.random() < 0.5 ? 'none' : pick(BAGS).id, accColor: pick(CLOTH_COLORS).id,
     })
@@ -94,7 +98,7 @@ export function FigureEditor({ compact = false }: { compact?: boolean }) {
   }
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'gender', label: '性别' }, { id: 'face', label: '脸 · 肤色' }, { id: 'hair', label: '发型' },
+    { id: 'gender', label: '性别' }, { id: 'face', label: '脸 · 肤色' }, { id: 'hair', label: f.gender === '男' ? '发型 · 胡子' : '发型' },
     { id: 'top', label: '上衣' }, { id: 'bottom', label: f.gender === '女' ? '裤子/裙子' : '裤子' }, { id: 'shoes', label: '鞋子' },
     { id: 'acc', label: '配饰' },
   ]
@@ -125,9 +129,14 @@ export function FigureEditor({ compact = false }: { compact?: boolean }) {
           </>}
           {tab === 'hair' && <>
             <h3>发型</h3>
-            <Options label='发型' items={HAIRS} value={f.hair} onChange={(v) => set('hair', v)} />
+            <Options label='发型' items={hairsFor(f.gender)} value={f.hair} onChange={(v) => set('hair', v)} />
             <h3>发色</h3>
             <Swatches label='发色' items={HAIR_COLORS} value={f.hairColor} onChange={(v) => set('hairColor', v as Figure['hairColor'])} />
+            {f.gender === '男' && <>
+              <h3>胡子</h3>
+              <Options label='胡子' items={BEARDS} value={f.beard} onChange={(v) => set('beard', v)} />
+              <p className='figure-hint'>胡子颜色跟随发色。</p>
+            </>}
           </>}
           {tab === 'top' && <>
             <h3>款式</h3>

@@ -207,7 +207,8 @@
 .figure-shuffle svg { width: 16px; height: 16px; }
 .figure-stage-note { position: absolute; left: 12px; right: 12px; bottom: 12px; text-align: center; font-size: 12px; color: #6b5440; }
 .figure-panel { display: grid; gap: 14px; padding: clamp(14px, 4vw, 22px); border-radius: 22px; border: 1px solid var(--border); background: var(--campus-surface); box-shadow: var(--campus-shadow); }
-.figure-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+/* 标签换行显示：横向滚动时「配饰」藏在屏幕外，手机上很难发现 */
+.figure-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; }
 .figure-tabs button {
   flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--muted); color: var(--muted-foreground);
   font-size: 13.5px; font-weight: 700;
@@ -293,3 +294,39 @@
 .figure-stage { background: #f7e2bd; background-image: linear-gradient(#f9e9cc 50%, #f3d9ae 50%); background-size: 100% 16px; }
 .figure-card-preview { border-radius: 0; background: #f7e2bd; box-shadow: 0 0 0 3px #5b3a2e; }
 .figure-shuffle { background: #fff4dd; margin: 3px; }
+
+/* 校园地图：建筑名牌（不能点）与门口的进出按钮 */
+.hall-bldg-tag {
+  pointer-events: none; white-space: nowrap; padding: 2px 7px; font-size: 11px; font-weight: 800; line-height: 1.35;
+  color: #fff8e6; background: #3b2a2ecc; box-shadow: 0 -2px 0 0 #3b2a2e, 0 2px 0 0 #3b2a2e, -2px 0 0 0 #3b2a2e, 2px 0 0 0 #3b2a2e;
+}
+.hall-door {
+  pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  padding: 5px 11px; font-size: 13px; font-weight: 850; color: #3d2412; background: #f7d56a; border: 0; margin-bottom: 6px;
+  box-shadow: 0 -3px 0 0 #5b3a2e, 0 3px 0 0 #5b3a2e, -3px 0 0 0 #5b3a2e, 3px 0 0 0 #5b3a2e, inset 0 -3px 0 0 #0000001f;
+  animation: hall-door-bob 1.2s steps(2) infinite;
+}
+.hall-door:hover { background: #ffe58a; }
+@keyframes hall-door-bob { 50% { translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) { .hall-door { animation: none; } }
+
+/* 进入大厅前的像素封面 */
+.hall-cover { position: fixed; inset: 0; z-index: 60; cursor: pointer; background: #f6dcb8; overflow: hidden; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+.hall-cover-stage { position: absolute; inset: 0; }
+.hall-cover-canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hall-cover-title {
+  position: absolute; left: 0; right: 0; margin: 0 auto; top: max(8vh, 36px); width: fit-content; max-width: calc(100% - 32px);
+  display: grid; gap: 4px; text-align: center; padding: 10px 18px 12px; background: var(--px-cream); color: #3d2a22;
+  box-shadow: 0 -4px 0 0 var(--px-ink), 0 4px 0 0 var(--px-ink), -4px 0 0 0 var(--px-ink), 4px 0 0 0 var(--px-ink), inset 0 -4px 0 0 #0000001f, 0 10px 0 0 #0000002e;
+}
+.hall-cover-title b { font-size: clamp(22px, 6vw, 40px); font-weight: 900; letter-spacing: .08em; color: var(--px-green-d); text-shadow: 2px 2px 0 #f7e2bd; }
+.hall-cover-hint {
+  position: absolute; left: 50%; bottom: max(9vh, 40px); transform: translateX(-50%); white-space: nowrap;
+  padding: 8px 16px 10px; background: var(--px-orange); color: #3d2412; font-size: 15px; font-weight: 850;
+  box-shadow: 0 -3px 0 0 var(--px-ink), 0 3px 0 0 var(--px-ink), -3px 0 0 0 var(--px-ink), 3px 0 0 0 var(--px-ink), inset 0 -3px 0 0 #c96f33;
+  animation: hall-cover-blink 1.1s steps(2, jump-none) infinite;
+}
+.hall-cover[data-leaving] { animation: hall-cover-out .45s steps(6) forwards; pointer-events: none; }
+@keyframes hall-cover-blink { 50% { opacity: .35; } }
+@keyframes hall-cover-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hall-cover-hint { animation: none; } .hall-cover[data-leaving] { animation-duration: .01s; } }

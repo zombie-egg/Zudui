@@ -1,62 +1,56 @@
 import * as THREE from 'three'
 
-import { PLAZA, WORLD, ZONES, type ZoneId } from '@/lib/hall-zones'
+import { OUTDOOR, ROOMS, roomAt, type RoomId } from '@/lib/hall-zones'
 import { mergeMeshes, staticMeshes, type Bounds, type Collider } from './kit'
-import { flat, texMat, type Ctx } from './world-kit'
-import { esports, examRoom, gym, library, restaurant, unRoom } from './world-rooms-a'
-import { mall, openField, parking, plaza, surroundings, travel } from './world-rooms-b'
-import { grassTex, pathTex, petalTex } from './world-textures'
+import { campus } from './world-campus'
+import { activityRoom, auditorium, canteen, cucEsports, languageLab, libraryHall, poolHall, sportsHall, stadiumBowl } from './world-interiors'
+import type { Ctx, Door, Label } from './world-kit'
+import { petalTex } from './world-textures'
 
 export type World = {
   group: THREE.Group
   colliders: Collider[]
-  bounds: Bounds
+  doors: Door[]
+  labels: Label[]
+  /** 某点所在区域的可行走范围（室外或某个房间） */
+  boundsAt: (x: number, z: number) => Bounds
   update: (t: number, dt: number, px: number, pz: number) => void
   dispose: () => void
 }
 
-const BUILDERS: Record<Exclude<ZoneId, 'plaza'>, (ctx: Ctx) => void> = {
-  拼车: parking,
-  约饭: restaurant,
-  学习搭子: library,
-  运动搭子: gym,
-  娱乐搭子: esports,
-  拼单: mall,
-  语言搭子: unRoom,
-  考研搭子: examRoom,
-  旅行搭子: travel,
-  其他搭子: openField,
+const ROOM_BUILDERS: Record<RoomId, (ctx: Ctx) => void> = {
+  library: libraryHall,
+  stadium: stadiumBowl,
+  esports: cucEsports,
+  canteen,
+  language: languageLab,
+  activity: activityRoom,
+  pool: poolHall,
+  gym: sportsHall,
+  hall: auditorium,
 }
 
-// 整个组队大厅：中央广场 + 十个场所 + 外围的校园建筑
+// 整个组队大厅：Q 版校园（室外）+ 各栋楼的室内
 export function buildWorld(): World {
   const root = new THREE.Group()
-  const ctx: Ctx = { root, parent: root, ox: 0, oz: 0, colliders: [], geos: [], mats: [], textures: [], tickers: [], fades: [], glows: new Map() }
+  const ctx: Ctx = { root, parent: root, ox: 0, oz: 0, colliders: [], geos: [], mats: [], textures: [], tickers: [], fades: [], glows: new Map(), doors: [], labels: [] }
 
-  // 草地与道路
-  flat(ctx, 140, 110, texMat(ctx, grassTex(35, 27)), 0, 0, 0).receiveShadow = true
-  const path = (w: number, d: number, x: number, z: number) => flat(ctx, w, d, texMat(ctx, pathTex(w / 4, d / 4)), x, 0.02, z)
-  path(84, 4, 0, -10)
-  path(84, 4, 0, 10)
-  for (const x of [-20, 20]) path(4, 64, x, 0)
-  path(4, 22, 0, -21)
-  path(4, 22, 0, 21)
-
-  const place = (x: number, z: number, build: (c: Ctx) => void) => {
+  // 室内房间先搭，校园的行道树会避开所有门口
+  for (const [id, r] of Object.entries(ROOMS) as [RoomId, (typeof ROOMS)[RoomId]][]) {
     const g = new THREE.Group()
-    g.position.set(x, 0, z)
+    g.position.set(r.x, 0, r.z)
     root.add(g)
     ctx.parent = g
-    ctx.ox = x
-    ctx.oz = z
-    build(ctx)
+    ctx.ox = r.x
+    ctx.oz = r.z
+    ROOM_BUILDERS[id](ctx)
   }
-  place(PLAZA.x, PLAZA.z, plaza)
-  for (const zone of ZONES) place(zone.x, zone.z, BUILDERS[zone.id as Exclude<ZoneId, 'plaza'>])
-  place(0, 0, surroundings)
   ctx.parent = root
+  ctx.ox = 0
+  ctx.oz = 0
+  campus(ctx)
 
-  // 可以变透明的墙：每个房间单独一套材质，角色走到墙后时淡出
+  // 会遮挡角色的建筑：每栋单独一套材质，角色走到楼后面时淡出
   for (const f of ctx.fades) {
     const clones = new Map<string, THREE.Material>()
     const meshes: THREE.Mesh[] = []
@@ -79,14 +73,13 @@ export function buildWorld(): World {
     for (const c of [...f.walls.children]) if (!(c as THREE.Mesh).isMesh) c.removeFromParent()
   }
 
-  // 其余静态物体合并成少量网格
+  // 其余静态物体合并成少量网格；轮廓由像素后期按深度统一描出
   const meshes = staticMeshes(root)
   const ground = meshes.filter((m) => m.userData.noOutline && m.geometry.type === 'PlaneGeometry' && m.parent === root)
-  // 轮廓改由像素后期按深度统一描出，这里不再生成描边壳
   ctx.geos.push(...mergeMeshes(root, meshes.filter((m) => !ground.includes(m)), null))
   for (const g of [...root.children]) if (g.type === 'Group' && !g.userData.dynamic && !hasDynamic(g)) g.removeFromParent()
 
-  // 飘落的樱花花瓣：始终围绕玩家附近
+  // 飘落的花瓣：只在室外、围绕玩家附近
   const petalCount = 90
   const petalPos = new Float32Array(petalCount * 3)
   const seeds: number[] = []
@@ -107,19 +100,29 @@ export function buildWorld(): World {
   ctx.mats.push(petalMat)
   ctx.textures.push(petalTexture)
 
-  const bounds: Bounds = { minX: -WORLD.width / 2 + 1, maxX: WORLD.width / 2 - 1, minZ: -WORLD.depth / 2 + 1, maxZ: WORLD.depth / 2 - 1 }
+  const outdoor: Bounds = { minX: OUTDOOR.minX, maxX: OUTDOOR.maxX, minZ: OUTDOOR.minZ, maxZ: OUTDOOR.maxZ }
+  const roomBounds = new Map<RoomId, Bounds>()
+  for (const [id, r] of Object.entries(ROOMS) as [RoomId, (typeof ROOMS)[RoomId]][]) {
+    roomBounds.set(id, { minX: r.x - r.w / 2 + 0.4, maxX: r.x + r.w / 2 - 0.4, minZ: r.z - r.d / 2 + 0.4, maxZ: r.z + r.d / 2 - 0.4 })
+  }
 
   return {
     group: root,
     colliders: ctx.colliders,
-    bounds,
+    doors: ctx.doors,
+    labels: ctx.labels,
+    boundsAt(x, z) {
+      const id = roomAt(x, z)
+      return id ? roomBounds.get(id)! : outdoor
+    },
     update(t, dt, px, pz) {
       for (const tick of ctx.tickers) tick(t, dt)
+      // 从角色胸口沿视线方向（镜头在右前上方）往回看，穿过哪栋楼就把哪栋楼淡出
       for (const f of ctx.fades) {
-        const lx = px - f.cx
-        const lz = pz - f.cz
-        const behind = (lz < -7.6 && lz > -13 && lx > -13 && lx < 8.4) || (lx < -7.6 && lx > -13 && lz > -13 && lz < 8.4)
-        const target = behind ? 0.18 : 1
+        const b = f.box
+        const lo = Math.max(0, b.minX - 0.4 - px, b.minZ - 0.4 - pz)
+        const hi = Math.min(b.maxX + 0.4 - px, b.maxZ + 0.4 - pz, ((b.h - 0.9) * 20) / 19)
+        const target = lo <= hi ? 0.2 : 1
         if (Math.abs(f.o - target) < 0.005) continue
         f.o += (target - f.o) * Math.min(1, dt * 6)
         for (const m of f.mats) {
@@ -127,7 +130,8 @@ export function buildWorld(): World {
           m.depthWrite = f.o > 0.95
         }
       }
-      // 花瓣缓缓飘落，飘出范围后回到玩家上方
+      petals.visible = px < OUTDOOR.maxX + 10
+      if (!petals.visible) return
       for (let i = 0; i < petalCount; i++) {
         const k = i * 3
         const s = seeds[i]

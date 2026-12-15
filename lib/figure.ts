@@ -21,21 +21,55 @@ export const EYES = [
   { id: 'sleepy', label: '慵懒眼' },
 ] as const
 
-export const HAIRS = [
-  { id: 'buzz', label: '寸头' },
-  { id: 'short', label: '清爽短发' },
-  { id: 'side', label: '侧分' },
-  { id: 'fringe', label: '齐刘海' },
-  { id: 'curly', label: '羊毛卷' },
-  { id: 'wolf', label: '狼尾' },
-  { id: 'bob', label: '波波头' },
-  { id: 'hime', label: '公主切' },
-  { id: 'ponytail', label: '马尾' },
-  { id: 'twintail', label: '双马尾' },
-  { id: 'bun', label: '丸子头' },
-  { id: 'braid', label: '侧编发' },
-  { id: 'long', label: '长直发' },
-  { id: 'wavy', label: '大波浪' },
+// 发型按性别分组，参考「修改处/发型」里的设计稿
+export const HAIRS_M = [
+  { id: 'bald', label: '光头' },
+  { id: 'crop', label: '微分碎盖' },
+  { id: 'center', label: '经典中分' },
+  { id: 'spiky', label: '美式前刺' },
+  { id: 'slick', label: '背头' },
+  { id: 'afro', label: '圆爆炸头' },
+  { id: 'dreads', label: '嘻哈脏辫' },
+] as const
+
+export const HAIRS_F = [
+  { id: 'high-pony', label: '高马尾' },
+  { id: 'low-pony', label: '低马尾' },
+  { id: 'twintails', label: '双马尾' },
+  { id: 'top-bun', label: '高颅顶丸子头' },
+  { id: 'straight', label: '披肩黑长直' },
+  { id: 'layered', label: '波浪长发' },
+  { id: 'short-bob', label: '减龄短发' },
+  { id: 'fluffy', label: '蓬松短发' },
+] as const
+
+export const HAIRS = [...HAIRS_M, ...HAIRS_F] as const
+
+export const hairsFor = (gender: string): readonly (typeof HAIRS)[number][] => (gender === '女' ? HAIRS_F : HAIRS_M)
+
+// 旧版发型 id → 最接近的新发型，已保存的形象读出来时自动换成新发型
+const LEGACY_HAIR: Record<string, (typeof HAIRS)[number]['id']> = {
+  buzz: 'crop', short: 'crop', side: 'center', fringe: 'crop', curly: 'afro', wolf: 'crop', curls: 'afro', halfup: 'center',
+  bob: 'short-bob', hime: 'straight', ponytail: 'high-pony', twintail: 'twintails', bun: 'top-bun',
+  braid: 'low-pony', long: 'straight', wavy: 'layered',
+}
+
+// 发型与性别不符时（旧数据或切换了性别）换成对应性别里最接近的发型
+const TO_F: Record<string, (typeof HAIRS_F)[number]['id']> = { bald: 'short-bob', crop: 'short-bob', center: 'straight', spiky: 'short-bob', slick: 'low-pony', afro: 'fluffy', dreads: 'layered' }
+const TO_M: Record<string, (typeof HAIRS_M)[number]['id']> = { 'high-pony': 'center', 'low-pony': 'center', twintails: 'center', 'top-bun': 'center', straight: 'center', layered: 'center', 'short-bob': 'crop', fluffy: 'crop' }
+export function fitHair(gender: string, hair: string) {
+  return gender === '女' ? (TO_F[hair] ?? hair) : (TO_M[hair] ?? hair)
+}
+
+// 胡子：只有男生可选
+export const BEARDS = [
+  { id: 'none', label: '不留' },
+  { id: 'stubble', label: '胡茬' },
+  { id: 'small', label: '小胡子' },
+  { id: 'line', label: '一字胡' },
+  { id: 'eight', label: '八字胡' },
+  { id: 'goatee', label: '山羊胡' },
+  { id: 'full', label: '络腮胡' },
 ] as const
 
 export const HAIR_COLORS = [
@@ -133,7 +167,8 @@ export const FigureSchema = z.object({
   gender: z.enum(GENDERS),
   skin: z.enum(ids(SKINS)),
   eyes: z.enum(ids(EYES)).default('round'),
-  hair: z.enum(ids(HAIRS)),
+  hair: z.string().transform((h) => LEGACY_HAIR[h] ?? h).pipe(z.enum(ids(HAIRS))),
+  beard: z.enum(ids(BEARDS)).default('none'),
   hairColor: z.enum(ids(HAIR_COLORS)),
   top: z.enum(ids(TOPS)),
   topColor: cloth,
@@ -145,6 +180,7 @@ export const FigureSchema = z.object({
   bag: z.enum(ids(BAGS)).default('none'),
   accColor: cloth.default('apricot'),
 }).refine((f) => f.gender === '女' || !isSkirt(f.bottom), { message: '裙子只对女生开放' })
+  .transform((f) => ({ ...f, hair: fitHair(f.gender, f.hair) as (typeof HAIRS)[number]['id'], beard: f.gender === '女' ? ('none' as const) : f.beard }))
 
 export type Figure = z.output<typeof FigureSchema>
 
@@ -154,8 +190,8 @@ export function isSkirt(bottom: string) {
 
 export function defaultFigure(gender: string | undefined): Figure {
   return gender === '女'
-    ? { gender: '女', skin: 'light', eyes: 'sparkle', hair: 'ponytail', hairColor: 'brown', top: 'sailor', topColor: 'white', bottom: 'pleated', bottomColor: 'navy', shoes: 'loafers', shoesColor: 'black', accessory: 'bow', bag: 'none', accColor: 'cherry' }
-    : { gender: '男', skin: 'light', eyes: 'round', hair: 'short', hairColor: 'black', top: 'hoodie', topColor: 'sky', bottom: 'jeans', bottomColor: 'navy', shoes: 'sneakers', shoesColor: 'white', accessory: 'none', bag: 'backpack', accColor: 'apricot' }
+    ? { gender: '女', skin: 'light', eyes: 'sparkle', hair: 'high-pony', beard: 'none', hairColor: 'brown', top: 'sailor', topColor: 'white', bottom: 'pleated', bottomColor: 'navy', shoes: 'loafers', shoesColor: 'black', accessory: 'bow', bag: 'none', accColor: 'cherry' }
+    : { gender: '男', skin: 'light', eyes: 'round', hair: 'crop', beard: 'none', hairColor: 'black', top: 'hoodie', topColor: 'sky', bottom: 'jeans', bottomColor: 'navy', shoes: 'sneakers', shoesColor: 'white', accessory: 'none', bag: 'backpack', accColor: 'apricot' }
 }
 
 export const colorOf = (list: readonly { id: string; color: string }[], id: string) => list.find((x) => x.id === id)?.color ?? '#999'

@@ -44,7 +44,7 @@ function Dashboard() {
 
 export function Overview() {
   return (
-    <Shell title='数据看板' flush>
+    <Shell title='数据看板' flush tone='warm'>
       <Gate>
         <Dashboard />
       </Gate>

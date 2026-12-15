@@ -382,3 +382,218 @@ export function petalTex() {
     c.fillRect(1, 1, 1, 1)
   })
 }
+
+// ——— 校园地图用的像素贴图 ———
+// 立面贴图按「1 个世界单位宽 × 1 层楼高」画一格，配合 worldUV 的盒子使用，任意尺寸的楼都不会被拉伸
+
+export type FacadeKind = 'band' | 'punch' | 'brick' | 'grey' | 'glass' | 'louvre' | 'dorm' | 'cream' | 'gold' | 'dark' | 'stand'
+
+const FACADES: Record<FacadeKind, (c: CanvasRenderingContext2D) => void> = {
+  // 白色楼板 + 蓝色玻璃带（试验区最常见的现代教学楼）
+  band: (c) => {
+    c.fillStyle = '#f6f3ec'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#6d9fd0'; c.fillRect(0, 5, 16, 9)
+    c.fillStyle = '#8fbbe3'; c.fillRect(0, 5, 16, 2)
+    c.fillStyle = '#c9e2f5'; c.fillRect(3, 8, 1, 1); c.fillRect(4, 7, 1, 1); c.fillRect(11, 10, 1, 1)
+    c.fillStyle = '#e9eef3'; c.fillRect(0, 5, 1, 9); c.fillRect(8, 5, 1, 9)
+    c.fillStyle = '#d4cfc4'; c.fillRect(0, 4, 16, 1); c.fillRect(0, 14, 16, 1)
+  },
+  // 奶油色墙面 + 一扇窗
+  punch: (c) => {
+    c.fillStyle = '#f4ead6'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#e2d3b6'; c.fillRect(0, 15, 16, 1)
+    c.fillStyle = '#fbfaf6'; c.fillRect(3, 3, 10, 9)
+    c.fillStyle = '#74a8d4'; c.fillRect(4, 4, 8, 7)
+    c.fillStyle = '#b8daf2'; c.fillRect(5, 5, 2, 1); c.fillRect(5, 6, 1, 1)
+    c.fillStyle = '#fbfaf6'; c.fillRect(8, 4, 1, 7)
+    c.fillStyle = '#d0c2a6'; c.fillRect(3, 12, 10, 1)
+  },
+  // 红砖 + 白框窗（北京体育大学）
+  brick: (c) => {
+    c.fillStyle = '#c8573f'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#b44a35'
+    for (let y = 1; y < 16; y += 3) c.fillRect(0, y, 16, 1)
+    for (let y = 0; y < 16; y += 3) c.fillRect(((y / 3) % 2) * 4 + 2, y, 1, 2)
+    c.fillStyle = '#f6efe4'; c.fillRect(4, 3, 8, 9)
+    c.fillStyle = '#5f8fc0'; c.fillRect(5, 4, 6, 7)
+    c.fillStyle = '#a9cdea'; c.fillRect(6, 5, 1, 2)
+    c.fillStyle = '#f6efe4'; c.fillRect(5, 7, 6, 1)
+  },
+  // 灰紫色竖向窗（中央民族大学）
+  grey: (c) => {
+    c.fillStyle = '#c9c3cc'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#b4adb9'; c.fillRect(0, 0, 16, 2)
+    c.fillStyle = '#4f5f7d'; c.fillRect(2, 4, 3, 10); c.fillRect(10, 4, 3, 10)
+    c.fillStyle = '#8aa2c4'; c.fillRect(2, 4, 3, 2); c.fillRect(10, 4, 3, 2)
+    c.fillStyle = '#e6e1e8'; c.fillRect(6, 3, 2, 12)
+  },
+  // 整片玻璃幕墙
+  glass: (c) => {
+    c.fillStyle = '#5d8fc2'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#79abd9'; c.fillRect(0, 0, 16, 7)
+    c.fillStyle = '#d7ecf9'; c.fillRect(2, 2, 1, 1); c.fillRect(3, 3, 1, 1); c.fillRect(4, 4, 1, 1); c.fillRect(12, 9, 1, 1)
+    c.fillStyle = '#e8eef4'; c.fillRect(0, 0, 1, 16); c.fillRect(0, 15, 16, 1); c.fillRect(8, 0, 1, 16)
+  },
+  // 白色横向遮阳百叶（图书馆、中心广场的帆形外壳）
+  louvre: (c) => {
+    c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#7c96b0'; for (let y = 3; y < 15; y += 4) c.fillRect(0, y, 16, 2)
+    c.fillStyle = '#9fb7cc'; for (let y = 3; y < 15; y += 4) c.fillRect(0, y, 16, 1)
+    c.fillStyle = '#e4e2dc'; c.fillRect(0, 15, 16, 1)
+  },
+  // 宿舍：白墙、窗户和小阳台栏杆
+  dorm: (c) => {
+    c.fillStyle = '#f7f5f0'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#6f9fcc'; c.fillRect(3, 3, 10, 7)
+    c.fillStyle = '#b9d9f1'; c.fillRect(4, 4, 2, 1)
+    c.fillStyle = '#dfdbd2'; c.fillRect(2, 10, 12, 1)
+    c.fillStyle = '#9aa6b2'; c.fillRect(2, 11, 12, 1)
+    for (let x = 2; x < 14; x += 2) c.fillRect(x, 11, 1, 3)
+    c.fillStyle = '#dfdbd2'; c.fillRect(2, 14, 12, 1)
+  },
+  // 暖黄墙 + 青绿窗（食堂、生活区）
+  cream: (c) => {
+    c.fillStyle = '#f6dfae'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#e6c88e'; c.fillRect(0, 0, 16, 2)
+    c.fillStyle = '#fbf5e6'; c.fillRect(2, 4, 12, 9)
+    c.fillStyle = '#4ba9a2'; c.fillRect(3, 5, 10, 7)
+    c.fillStyle = '#9bd8d1'; c.fillRect(4, 6, 2, 1)
+    c.fillStyle = '#fbf5e6'; c.fillRect(8, 5, 1, 7)
+  },
+  // 金橙色的底座（中国传媒大学裙楼）
+  gold: (c) => {
+    c.fillStyle = '#e7a23e'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#d28a2c'; for (let x = 0; x < 16; x += 4) c.fillRect(x, 0, 1, 16)
+    c.fillStyle = '#f2bd62'; c.fillRect(0, 0, 16, 1)
+  },
+  // 深色玻璃（未来媒体中心）
+  dark: (c) => {
+    c.fillStyle = '#3c4a66'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#56688c'; c.fillRect(0, 0, 16, 6)
+    c.fillStyle = '#9fb5da'; c.fillRect(3, 2, 1, 1); c.fillRect(4, 3, 1, 1)
+    c.fillStyle = '#7b8db0'; c.fillRect(0, 0, 1, 16); c.fillRect(0, 15, 16, 1)
+  },
+  // 看台座椅：一排排蓝色座位
+  stand: (c) => {
+    c.fillStyle = '#d9dde2'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#3f7fc8'; for (let x = 1; x < 16; x += 4) c.fillRect(x, 3, 3, 6)
+    c.fillStyle = '#6ea4e0'; for (let x = 1; x < 16; x += 4) c.fillRect(x, 3, 3, 1)
+    c.fillStyle = '#b9bec5'; c.fillRect(0, 12, 16, 1)
+  },
+}
+
+export function facadeTex(kind: FacadeKind) {
+  return repeat(pix(16, 16, FACADES[kind]), 1, 1)
+}
+
+/** 柏油路：沿 u 方向延伸，v 方向是路面宽度（两侧白边、中间黄色虚线） */
+export function roadTex(len: number) {
+  const r = rnd(13)
+  return repeat(pix(32, 32, (c) => {
+    c.fillStyle = '#868a93'; c.fillRect(0, 0, 32, 32)
+    dots(c, r, 40, 1, ['#7a7e87', '#91959d', '#7f838c'], 32, 32)
+    c.fillStyle = '#e9e6dc'; c.fillRect(0, 2, 32, 1); c.fillRect(0, 29, 32, 1)
+    c.fillStyle = '#f3c74e'; c.fillRect(0, 15, 18, 2)
+  }), Math.max(1, Math.round(len / 4)), 1)
+}
+
+/** 人行道砖 */
+export function sidewalkTex(rx: number, ry: number) {
+  return repeat(pix(16, 16, (c) => {
+    c.fillStyle = '#e8dcc6'; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = '#d6c7ab'; c.fillRect(0, 7, 16, 1); c.fillRect(0, 15, 16, 1); c.fillRect(7, 0, 1, 7); c.fillRect(15, 8, 1, 7)
+    c.fillStyle = '#f3ead8'; c.fillRect(1, 0, 5, 1); c.fillRect(9, 8, 5, 1)
+  }), rx, ry)
+}
+
+/** 斑马线 */
+export function zebraTex() {
+  return pix(32, 32, (c) => {
+    c.fillStyle = '#868a93'; c.fillRect(0, 0, 32, 32)
+    c.fillStyle = '#f2efe6'; for (let x = 1; x < 32; x += 5) c.fillRect(x, 0, 3, 32)
+  })
+}
+
+/** 大海：一格一格的浪花，靠平移贴图让海面动起来 */
+export function seaTex(rx: number, ry: number) {
+  const r = rnd(21)
+  return repeat(pix(32, 32, (c) => {
+    c.fillStyle = '#6cc3d8'; c.fillRect(0, 0, 32, 32)
+    c.fillStyle = '#5ab4cc'; for (let i = 0; i < 6; i++) c.fillRect(Math.floor(r() * 28), Math.floor(r() * 30), 6, 2)
+    c.fillStyle = '#bfeaf2'
+    for (let i = 0; i < 5; i++) {
+      const x = Math.floor(r() * 28)
+      const y = Math.floor(r() * 30)
+      c.fillRect(x, y, 3, 1)
+      c.fillRect(x + 3, y + 1, 2, 1)
+    }
+  }), rx, ry)
+}
+
+export function sandTex(rx: number, ry: number) {
+  const r = rnd(17)
+  return repeat(pix(32, 32, (c) => {
+    c.fillStyle = '#f2dfae'; c.fillRect(0, 0, 32, 32)
+    dots(c, r, 40, 1, ['#e6cf98', '#f8ecc6', '#dcc189'], 32, 32)
+  }), rx, ry)
+}
+
+/** 田径场：红色跑道 + 草坪（画布上方是 -z） */
+export function trackTex() {
+  return canvasTexture(512, 320, (c) => {
+    c.fillStyle = '#7fbf5e'; c.fillRect(0, 0, 512, 320)
+    const lane = (inset: number, color: string) => {
+      c.fillStyle = color
+      c.beginPath()
+      c.roundRect(inset, inset, 512 - inset * 2, 320 - inset * 2, (320 - inset * 2) / 2)
+      c.fill()
+    }
+    lane(4, '#d9654c')
+    c.strokeStyle = '#f6e6dc'
+    c.lineWidth = 2
+    for (let i = 1; i < 6; i++) {
+      c.beginPath()
+      const k = 4 + i * 8
+      c.roundRect(k, k, 512 - k * 2, 320 - k * 2, (320 - k * 2) / 2)
+      c.stroke()
+    }
+    lane(52, '#86c766')
+    c.fillStyle = '#79b95a'
+    for (let x = 140; x < 380; x += 40) c.fillRect(x, 52, 20, 216)
+    c.strokeStyle = '#fbfaf6'
+    c.lineWidth = 3
+    c.strokeRect(150, 90, 212, 140)
+    c.beginPath(); c.moveTo(256, 90); c.lineTo(256, 230); c.stroke()
+    c.beginPath(); c.arc(256, 160, 26, 0, Math.PI * 2); c.stroke()
+  })
+}
+
+/** 泳池：深浅蓝的泳道 */
+export function poolTex(lanes: number) {
+  return pix(64, 8 * lanes, (c) => {
+    for (let i = 0; i < lanes; i++) {
+      c.fillStyle = i % 2 ? '#4fb3e0' : '#5cc0ea'
+      c.fillRect(0, i * 8, 64, 8)
+      c.fillStyle = '#2c6fa8'; c.fillRect(4, i * 8 + 4, 56, 1)
+      c.fillStyle = '#a9e3f6'; c.fillRect((i * 13) % 50, i * 8 + 2, 3, 1)
+    }
+  })
+}
+
+/** 舞台幕布、红色座椅等用的条纹 */
+export function seatTex(seat: string, back: string) {
+  return repeat(pix(16, 16, (c) => {
+    c.fillStyle = back; c.fillRect(0, 0, 16, 16)
+    c.fillStyle = seat; for (let x = 1; x < 16; x += 4) c.fillRect(x, 4, 3, 8)
+    c.fillStyle = shadeHex(seat, 1.2); for (let x = 1; x < 16; x += 4) c.fillRect(x, 4, 3, 1)
+  }), 1, 1)
+}
+
+/** 山坡：带深浅斑点的草绿 */
+export function hillTex() {
+  const r = rnd(29)
+  return repeat(pix(32, 32, (c) => {
+    c.fillStyle = '#5f9e58'; c.fillRect(0, 0, 32, 32)
+    dots(c, r, 50, 2, ['#4f8d4b', '#6cad62', '#57964f'], 32, 32)
+  }), 6, 6)
+}

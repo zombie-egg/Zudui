@@ -4,7 +4,14 @@ import { canvasTexture, FONT, shade, toon, toonGradient, type Collider } from '.
 
 // 搭建场景用的小积木：所有坐标都是相对当前区域中心的局部坐标
 
-export type Fade = { walls: THREE.Group; cx: number; cz: number; mats: THREE.Material[]; o: number }
+/** 会遮挡角色的物体：角色走到它后面时整组变半透明。box 是世界坐标下的包围盒（h 为高度） */
+export type Fade = { walls: THREE.Group; mats: THREE.Material[]; o: number; box: { minX: number; maxX: number; minZ: number; maxZ: number; h: number } }
+
+/** 门：走近时出现「进入 / 离开」按钮，点一下传送到 to */
+export type Door = { x: number; z: number; label: string; to: { x: number; z: number }; dir: number }
+
+/** 不能点的建筑名牌 */
+export type Label = { text: string; x: number; y: number; z: number }
 
 export type Ctx = {
   root: THREE.Group
@@ -18,6 +25,8 @@ export type Ctx = {
   tickers: ((t: number, dt: number) => void)[]
   fades: Fade[]
   glows: Map<string, THREE.MeshBasicMaterial>
+  doors: Door[]
+  labels: Label[]
 }
 
 export function put(ctx: Ctx, geo: THREE.BufferGeometry, mat: string | THREE.Material, x: number, y: number, z: number, p: THREE.Object3D = ctx.parent) {

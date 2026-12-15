@@ -9,8 +9,6 @@ import { allow } from '@/lib/server/rate'
 import { currentUser } from '@/lib/server/session'
 
 const EMOTES = ['wave', 'heart', 'laugh', 'star'] as const
-const halfW = WORLD.width / 2
-const halfD = WORLD.depth / 2
 
 const MoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), x: z.number().finite(), z: z.number().finite(), dir: z.number().finite(), emote: z.enum(EMOTES).optional() }),
@@ -44,8 +42,8 @@ export async function POST(req: Request) {
     leaveHall(m.me.email)
     return Response.json({ ok: true })
   }
-  const x = Math.max(-halfW, Math.min(halfW, a.x))
-  const zz = Math.max(-halfD, Math.min(halfD, a.z))
+  const x = Math.max(WORLD.minX, Math.min(WORLD.maxX, a.x))
+  const zz = Math.max(WORLD.minZ, Math.min(WORLD.maxZ, a.z))
   savePresence(m.me.email, x, zz, a.dir, a.emote)
   return Response.json({ ok: true, ...hallSnapshot(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
 }

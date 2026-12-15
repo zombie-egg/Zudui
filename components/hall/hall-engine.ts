@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import type { HallPlayer } from '@/lib/figure'
-import { ZONES, spawnOf, zoneAt, type ZoneId } from '@/lib/hall-zones'
+import { OUTDOOR, ZONES, spawnOf, zoneAt, type ZoneId } from '@/lib/hall-zones'
 import { buildCharacter, type Character } from './character'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
 import { buildWorld } from './world'
+import type { Door } from './world-kit'
 
 const SPEED = 4.6
 const RADIUS = 0.32
@@ -32,6 +33,8 @@ export type EngineEvents = {
   onNearby: (id: string | null) => void
   onZone: (id: ZoneId | null) => void
   onTeleport: (id: ZoneId) => void
+  /** 穿过门口（进楼 / 出门）之后 */
+  onDoor: () => void
 }
 
 const EMOJI: Record<string, string> = { wave: '👋', heart: '💗', laugh: '😄', star: '✨' }
@@ -68,6 +71,9 @@ export class HallEngine {
   private labelCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
   private pixel = new PixelPass({ edge: 0.35, levels: 24, ink: '#3b2a2e' })
   private ringT = 1
+  private doorTag: CSS2DObject
+  private door: Door | null = null
+  private indoor = false
 
   constructor(private host: HTMLElement, private events: EngineEvents) {
     this.lowPower = (navigator.hardwareConcurrency ?? 8) <= 4
@@ -92,6 +98,22 @@ export class HallEngine {
     this.scene.add(this.world.group)
     this.lights()
     this.zoneTags()
+    this.buildingTags()
+
+    // 门口的「进入 / 出门」按钮：走到门边才出现
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'hall-door'
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation())
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      this.useDoor()
+    })
+    this.doorTag = new CSS2DObject(btn)
+    this.doorTag.center.set(0.5, 1)
+    this.doorTag.visible = false
+    this.scene.add(this.doorTag)
+    window.addEventListener('keydown', this.onKey)
 
     // 传送时脚下的光圈
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 16), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false }))
@@ -139,10 +161,50 @@ export class HallEngine {
         this.events.onTeleport(z.id)
       })
       const label = new CSS2DObject(el)
-      label.position.set(z.x - 1.5, 4.6, z.z - 6.2)
+      label.position.set(z.tag.x, z.tag.y, z.tag.z)
       this.scene.add(label)
       this.zoneLabels.push(label)
     }
+  }
+
+  // 其他建筑的名牌（不能点）
+  private buildingTags() {
+    for (const l of this.world.labels) {
+      const el = document.createElement('div')
+      el.className = 'hall-bldg-tag'
+      el.textContent = l.text
+      const o = new CSS2DObject(el)
+      o.position.set(l.x, l.y, l.z)
+      this.scene.add(o)
+      this.zoneLabels.push(o)
+    }
+  }
+
+  private onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'e' && e.key !== 'E' && e.key !== 'Enter') return
+    if ((e.target as HTMLElement)?.closest?.('input, textarea, button, [role="dialog"]')) return
+    if (this.door) {
+      e.preventDefault()
+      this.useDoor()
+    }
+  }
+
+  /** 穿过当前门口：进楼或回到校园 */
+  private useDoor() {
+    const d = this.door
+    const a = this.avatars.get(this.me)
+    if (!d || !a) return
+    this.place(a, d.to.x, d.to.z, d.dir)
+    this.events.onDoor()
+  }
+
+  private place(a: Avatar, x: number, z: number, dir: number) {
+    const spot = freeSpot(x, z, this.world.colliders, this.world.boundsAt(x, z))
+    a.char.root.position.set(spot.x, 0, spot.z)
+    a.char.root.rotation.y = dir
+    this.camTarget.set(spot.x, 0, spot.z)
+    this.ring.position.set(spot.x, 0.1, spot.z)
+    this.ringT = 0
   }
 
   // 阳光跟着角色走，但按阴影贴图的像素整格移动，否则影子边缘会一直蠕动
@@ -210,7 +272,7 @@ export class HallEngine {
       }
       if (!a) a = this.add(p, key)
       else if (p.id !== me) {
-        const spot = p.online ? { x: p.x, z: p.z } : freeSpot(p.x, p.z, this.world.colliders, this.world.bounds)
+        const spot = p.online ? { x: p.x, z: p.z } : freeSpot(p.x, p.z, this.world.colliders, this.world.boundsAt(p.x, p.z))
         a.target.set(spot.x, 0, spot.z)
         a.player = { ...a.player, ...p }
         this.updateLabel(a)
@@ -237,7 +299,7 @@ export class HallEngine {
     // 离线同学的位置是服务端按账号算出来的，可能落在家具上，这里推到最近的空地
     // 自己每次进入大厅都从中央广场出发
     const start = p.id === this.me ? spawnOf('plaza') : p
-    const spot = freeSpot(start.x, start.z, this.world.colliders, this.world.bounds)
+    const spot = freeSpot(start.x, start.z, this.world.colliders, this.world.boundsAt(start.x, start.z))
     char.root.position.set(spot.x, 0, spot.z)
     char.root.rotation.y = p.dir
     char.root.traverse((o) => (o.userData.id = p.id))
@@ -305,12 +367,7 @@ export class HallEngine {
     const a = this.avatars.get(this.me)
     if (!a) return
     const s = spawnOf(id)
-    const spot = freeSpot(s.x, s.z, this.world.colliders, this.world.bounds)
-    a.char.root.position.set(spot.x, 0, spot.z)
-    a.char.root.rotation.y = Math.PI * 0.25
-    this.camTarget.set(spot.x, 0, spot.z)
-    this.ring.position.set(spot.x, 0.1, spot.z)
-    this.ringT = 0
+    this.place(a, s.x, s.z, Math.PI * 0.25)
   }
 
   /** 屏幕坐标点选角色，返回角色 id */
@@ -373,7 +430,7 @@ export class HallEngine {
         const len = Math.hypot(wx, wz) || 1
         const p = me.char.root.position
         const next = { x: p.x + (wx / len) * SPEED * mag * dt, z: p.z + (wz / len) * SPEED * mag * dt }
-        resolveCollisions(next, RADIUS, this.world.colliders, this.world.bounds)
+        resolveCollisions(next, RADIUS, this.world.colliders, this.world.boundsAt(p.x, p.z))
         p.x = next.x
         p.z = next.z
         const want = Math.atan2(wx, wz)
@@ -381,7 +438,32 @@ export class HallEngine {
         me.speed = THREE.MathUtils.lerp(me.speed, mag, Math.min(1, dt * 10))
       } else me.speed = THREE.MathUtils.lerp(me.speed, 0, Math.min(1, dt * 8))
       this.camTarget.lerp(me.char.root.position, Math.min(1, dt * 4))
-      const z = zoneAt(me.char.root.position.x, me.char.root.position.z)?.id ?? null
+      const mp = me.char.root.position
+      // 最近的门口
+      let door: Door | null = null
+      let best = 2.1
+      for (const d of this.world.doors) {
+        const dd = Math.hypot(d.x - mp.x, d.z - mp.z)
+        if (dd < best) {
+          best = dd
+          door = d
+        }
+      }
+      if (door !== this.door) {
+        this.door = door
+        this.doorTag.visible = !!door
+        if (door) {
+          this.doorTag.position.set(door.x, 2.4, door.z)
+          this.doorTag.element.innerHTML = `<span aria-hidden="true">🚪</span>${esc(door.label)}`
+          this.doorTag.element.setAttribute('aria-label', door.label)
+        }
+      }
+      const indoor = mp.x > OUTDOOR.maxX + 10
+      if (indoor !== this.indoor) {
+        this.indoor = indoor
+        ;(this.scene.background as THREE.Color).set(indoor ? '#4a3a3c' : '#f6dcb8')
+      }
+      const z = zoneAt(mp.x, mp.z)?.id ?? null
       if (z !== this.zone) {
         this.zone = z
         this.events.onZone(z)
@@ -466,6 +548,8 @@ export class HallEngine {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
+    window.removeEventListener('keydown', this.onKey)
+    this.doorTag.element.remove()
     for (const id of [...this.avatars.keys()]) this.remove(id)
     for (const l of this.zoneLabels) l.element.remove()
     this.world.dispose()

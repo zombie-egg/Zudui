@@ -131,6 +131,7 @@ export function HallGame() {
           onNearby: (id) => setNearby(id),
           onZone: (id) => setZone(id),
           onTeleport: (id) => teleportRef.current(id),
+          onDoor: () => setTimeout(() => sync.current(), 50),
         })
         engine.current = eng
         apply(s)

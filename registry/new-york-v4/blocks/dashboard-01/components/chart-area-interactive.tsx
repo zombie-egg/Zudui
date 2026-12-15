@@ -39,11 +39,11 @@ const chartConfig = {
   },
   desktop: {
     label: "邀请数",
-    color: "oklch(0.45 0.06 165)",
+    color: "var(--zd-chart-a)",
   },
   mobile: {
     label: "匹配数",
-    color: "oklch(0.65 0.05 165)",
+    color: "var(--zd-chart-b)",
   },
 } satisfies ChartConfig
 
