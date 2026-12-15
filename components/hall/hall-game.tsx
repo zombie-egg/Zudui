@@ -7,8 +7,8 @@ import { toast } from 'sonner'
 import { post } from '@/lib/auth'
 import type { HallPlayer } from '@/lib/figure'
 import { useTeam } from '@/lib/store'
-import type { ZoneId } from '@/lib/hall-zones'
-import type { Category } from '@/lib/team'
+import { ALL_PLACES, PLAZA, type Zone, type ZoneId } from '@/lib/hall-zones'
+import { CampusMap, CampusOverview } from './campus-map'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
 import { HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
@@ -27,7 +27,7 @@ type Snapshot = { ok: boolean; me: string; players: HallPlayer[]; emotes: { id: 
 function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: number, y: number) => void) {
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const state = useRef<{ id: number; x: number; y: number; moved: boolean; at: number } | null>(null)
-  const R = 56
+  const R = 43
 
   const down = useCallback((e: React.PointerEvent) => {
     if (state.current) return
@@ -40,13 +40,14 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
     let dx = e.clientX - s.x
     let dy = e.clientY - s.y
     const len = Math.hypot(dx, dy)
-    if (!s.moved && len < 10) return
+    if (!s.moved && len < 4) return
     s.moved = true
     if (len > R) {
       dx = (dx / len) * R
       dy = (dy / len) * R
     }
-    setStick({ x: s.x, y: s.y, dx, dy })
+    const rect = e.currentTarget.getBoundingClientRect()
+    setStick({ x: s.x - rect.left, y: s.y - rect.top, dx, dy })
     engine.current?.setInput(dx / R, dy / R)
   }, [engine])
   const up = useCallback((e: React.PointerEvent) => {
@@ -55,7 +56,7 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
     state.current = null
     setStick(null)
     engine.current?.setInput(0, 0)
-    if (!s.moved && performance.now() - s.at < 400) onTap(e.clientX, e.clientY)
+    if (e.type==='pointerup' && !s.moved && performance.now() - s.at < 400) onTap(e.clientX, e.clientY)
   }, [engine, onTap])
 
   // 电脑上也可以用方向键或 WASD
@@ -68,7 +69,9 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
       engine.current?.setInput(x / l, y / l)
     }
     const kd = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input, textarea, [role="dialog"]')) return
+      if (document.querySelector('.hall-root[inert]')) return
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, dialog, [role="dialog"]') || e.metaKey || e.ctrlKey || e.altKey) return
+      if(e.repeat)return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) return
       e.preventDefault()
@@ -79,9 +82,17 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (keys.delete(k)) apply()
     }
+    const reset = () => {
+      keys.clear()
+      state.current=null
+      setStick(null)
+      apply()
+    }
+    window.addEventListener('blur', reset)
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
     return () => {
+      window.removeEventListener('blur', reset)
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)
     }
@@ -91,6 +102,19 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
 }
 
 export function HallGame() {
+  const [place, setPlace] = useState<Zone>(ALL_PLACES[1])
+  const [screen, setScreen] = useState<'home' | 'overview' | 'pixel'>('home')
+  function show(next: typeof screen, site: Zone) {
+    setPlace(site)
+    setScreen(next)
+  }
+  if (screen === 'overview') return <CampusOverview site={place} onHome={() => setScreen('home')} onEnter={z => show('pixel', z)} />
+  if (screen === 'pixel') return <Walk start={place} onHome={z => show('home', z)} />
+  return <CampusMap initial={place} onEnter={z => show('overview', z)} />
+}
+
+function Walk({ start, onHome }: { start: Zone; onHome: (z: Zone) => void }) {
+  const [overview, setOverview] = useState(false)
   const router = useRouter()
   const { userId, sendMessage } = useTeam()
   const teleportRef = useRef<(id: ZoneId) => void>(() => {})
@@ -134,6 +158,7 @@ export function HallGame() {
         })
         engine.current = eng
         apply(s)
+        eng.teleport(start.id)
         setStatus('ready')
       } catch (e) {
         if (alive) {
@@ -147,7 +172,7 @@ export function HallGame() {
       eng?.dispose()
       engine.current = null
     }
-  }, [apply])
+  }, [apply, start.id])
 
   // 位置同步：每 0.5 秒上报自己的位置并取回其他人的最新位置
   useEffect(() => {
@@ -164,6 +189,7 @@ export function HallGame() {
       if (r.ok) apply(r as unknown as Snapshot)
     }
     sync.current = () => void tick()
+    void tick()
     const t = setInterval(tick, SYNC_MS)
     // 离开页面时告诉服务端下线；关闭标签页的情况由服务端 12 秒无心跳自动判定离线
     return () => {
@@ -184,10 +210,11 @@ export function HallGame() {
   // 传送后立刻上报一次位置，别人马上就能看到你出现在新地方
   const teleport = useCallback((id: ZoneId) => {
     engine.current?.teleport(id)
-    setTimeout(() => sync.current(), 50)
+    sync.current()
   }, [])
   useEffect(() => { teleportRef.current = teleport }, [teleport])
-  const publishHere = () => publish.open(zone && zone !== 'plaza' ? (zone as Category) : '其他搭子')
+  const current = ALL_PLACES.find(p => p.id === zone) ?? start
+  const publishHere = () => publish.open(zone ? current : PLAZA)
 
   function emote(id: string) {
     engine.current?.emote(id)
@@ -213,7 +240,8 @@ export function HallGame() {
   const nearPlayer = players.find((p) => p.id === nearby)
 
   return (
-    <div className='hall-root'>
+    <>
+    <div className='hall-root' inert={overview}>
       <div ref={host} className='hall-stage' {...handlers} />
       {status === 'loading' && <div className='hall-loading' role='status'><span className='hall-loading-dot' />正在布置校园…</div>}
       {status === 'error' && <div className='hall-loading' role='alert'>
@@ -221,7 +249,7 @@ export function HallGame() {
         <Button variant='outline' onClick={() => router.replace('/lobby')}>先看组队列表</Button>
       </div>}
 
-      <HallTop zone={zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} />
+      <HallTop onMap={() => status === 'ready' ? setOverview(true) : onHome(start)} zone={zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} />
 
       {status === 'ready' && me && !me.figure && (
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
@@ -231,24 +259,26 @@ export function HallGame() {
         {EMOTES.map((e) => <button key={e.id} type='button' aria-label={e.label} onClick={() => emote(e.id)}>{e.icon}</button>)}
       </div>
 
-      {nearPlayer && !selected ? (
+      {nearPlayer && !selected && (
         <button type='button' className='hall-interact' onClick={() => { engine.current?.focus(nearPlayer.id); setSelected(nearPlayer.id) }}>
           <span>与 <b>{nearPlayer.name}</b> 互动</span>
         </button>
-      ) : <ZoneBanner zone={zone} onList={() => setListZone(zone)} onPublish={publishHere} />}
+      )}
+      <ZoneBanner zone={zone} onList={() => setListZone(zone)} onPublish={publishHere} />
 
       {stick ? (
         <div className='hall-stick' style={{ left: stick.x, top: stick.y }} aria-hidden='true'>
           <span style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
         </div>
-      ) : status === 'ready' && zone === 'plaza' && (
-        <div className='hall-stick-hint' aria-hidden='true'><span /><p>按住屏幕拖动来走动 · 点上方场所直接传送</p></div>
-      )}
+      ) : null}
 
       <PlayerSheet player={selectedPlayer} zone={zone} onClose={() => setSelected(null)} onGreet={greet} onDressUp={() => setMeOpen(true)} />
-      <ZoneInvitesSheet zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
-      <PublishSheet category={publish.category} onClose={publish.close} />
+      <ZoneInvitesSheet zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z) publish.open(ALL_PLACES.find(p => p.id === z) ?? PLAZA) }} />
+      <PublishSheet site={publish.site} onClose={publish.close} />
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
     </div>
+    {overview && <CampusOverview site={current} onHome={() => onHome(current)}
+      onEnter={z => { teleport(z.id); setOverview(false) }} />}
+    </>
   )
 }

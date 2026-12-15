@@ -13,12 +13,12 @@ import { Input } from '@/registry/new-york-v4/ui/input'
 
 const QUICK_TIMES = ['本周末', '工作日晚上', '时间可商量']
 
-export function InviteForm({ onPublished, compact = false, defaultCategory = '语言搭子' }: { onPublished?: () => void; compact?: boolean; defaultCategory?: Category }) {
+export function InviteForm({ onPublished, compact = false, defaultPlace = '', defaultCategory = '语言搭子' }: { onPublished?: () => void; compact?: boolean; defaultPlace?: string; defaultCategory?: Category }) {
   const { publish } = useTeam()
   const id = useId()
   const [category, setCategory] = useState<Category>(defaultCategory)
   const [what, setWhat] = useState('')
-  const [where, setWhere] = useState('')
+  const [where, setWhere] = useState(defaultPlace)
   const [destination, setDestination] = useState('')
   const [when, setWhen] = useState('')
   const [requirement, setRequirement] = useState('')

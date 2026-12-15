@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import type { HallPlayer } from '@/lib/figure'
-import { ZONES, spawnOf, zoneAt, type ZoneId } from '@/lib/hall-zones'
+import { ALL_PLACES, spawnOf, zoneAt, type ZoneId } from '@/lib/hall-zones'
 import { buildCharacter, type Character } from './character'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
@@ -127,7 +127,7 @@ export class HallEngine {
 
   // 每个场所头顶的名牌，点一下就能传送过去
   private zoneTags() {
-    for (const z of ZONES) {
+    for (const z of ALL_PLACES) {
       const el = document.createElement('button')
       el.type = 'button'
       el.className = 'hall-zone-tag'
@@ -358,6 +358,7 @@ export class HallEngine {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     this.clock.update()
+    if (this.host.closest('[inert]')) return
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.getElapsed()
 
@@ -386,7 +387,7 @@ export class HallEngine {
         this.zone = z
         this.events.onZone(z)
         for (const l of this.zoneLabels) l.element.classList.remove('here')
-        const i = ZONES.findIndex((x) => x.id === z)
+        const i = ALL_PLACES.findIndex((x) => x.id === z)
         if (i >= 0) this.zoneLabels[i].element.classList.add('here')
       }
     }
@@ -436,8 +437,8 @@ export class HallEngine {
 
     // 等距相机：从右前上方看向角色；阳光与阴影范围跟着角色走
     const c = this.camTarget
-    this.camera.position.set(c.x + 20, c.y + 19, c.z + 20)
-    this.camera.lookAt(c.x, c.y + 0.6, c.z)
+    this.camera.position.set(c.x + 19.1, c.y + 19, c.z + 17.5)
+    this.camera.lookAt(c.x - 0.9, c.y + 0.6, c.z - 2.5)
     this.camera.updateMatrixWorld()
     this.labelCam.copy(this.camera)
     // 相机对齐到像素网格，移动时画面整格平移，不会闪烁
@@ -466,6 +467,8 @@ export class HallEngine {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
+    this.clock.dispose()
+    this.sun.shadow.dispose()
     for (const id of [...this.avatars.keys()]) this.remove(id)
     for (const l of this.zoneLabels) l.element.remove()
     this.world.dispose()

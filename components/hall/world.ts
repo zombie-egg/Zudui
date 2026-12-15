@@ -4,7 +4,8 @@ import { PLAZA, WORLD, ZONES, type ZoneId } from '@/lib/hall-zones'
 import { mergeMeshes, staticMeshes, type Bounds, type Collider } from './kit'
 import { flat, texMat, type Ctx } from './world-kit'
 import { esports, examRoom, gym, library, restaurant, unRoom } from './world-rooms-a'
-import { mall, openField, parking, plaza, surroundings, travel } from './world-rooms-b'
+import { mall, parking, plaza, surroundings, travel } from './world-rooms-b'
+import { lab, maker, pool, stage, studio, track, training } from './world-lian'
 import { grassTex, pathTex, petalTex } from './world-textures'
 
 export type World = {
@@ -16,29 +17,20 @@ export type World = {
 }
 
 const BUILDERS: Record<Exclude<ZoneId, 'plaza'>, (ctx: Ctx) => void> = {
-  拼车: parking,
-  约饭: restaurant,
-  学习搭子: library,
-  运动搭子: gym,
-  娱乐搭子: esports,
-  拼单: mall,
-  语言搭子: unRoom,
-  考研搭子: examRoom,
-  旅行搭子: travel,
-  其他搭子: openField,
+  ride: parking, food: restaurant, library, gym, bupt: esports, shop: mall, muc: unRoom,
+  class: examRoom, bay: travel, lab, uestc: maker, pool, stage, media: studio, track, bsu: training,
 }
 
-// 整个组队大厅：中央广场 + 十个场所 + 外围的校园建筑
 export function buildWorld(): World {
   const root = new THREE.Group()
   const ctx: Ctx = { root, parent: root, ox: 0, oz: 0, colliders: [], geos: [], mats: [], textures: [], tickers: [], fades: [], glows: new Map() }
 
   // 草地与道路
-  flat(ctx, 140, 110, texMat(ctx, grassTex(35, 27)), 0, 0, 0).receiveShadow = true
+  flat(ctx, 200, 140, texMat(ctx, grassTex(50, 35)), 0, 0, 0).receiveShadow = true
   const path = (w: number, d: number, x: number, z: number) => flat(ctx, w, d, texMat(ctx, pathTex(w / 4, d / 4)), x, 0.02, z)
-  path(84, 4, 0, -10)
-  path(84, 4, 0, 10)
-  for (const x of [-20, 20]) path(4, 64, x, 0)
+  path(WORLD.width + 4, 4, 0, -10)
+  path(WORLD.width + 4, 4, 0, 10)
+  for (const x of [-40, -20, 20, 40]) path(4, 64, x, 0)
   path(4, 22, 0, -21)
   path(4, 22, 0, 21)
 
@@ -52,7 +44,7 @@ export function buildWorld(): World {
     build(ctx)
   }
   place(PLAZA.x, PLAZA.z, plaza)
-  for (const zone of ZONES) place(zone.x, zone.z, BUILDERS[zone.id as Exclude<ZoneId, 'plaza'>])
+  for (const zone of ZONES) place(zone.x, zone.z, BUILDERS[zone.id])
   place(0, 0, surroundings)
   ctx.parent = root
 

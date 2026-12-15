@@ -48,11 +48,11 @@ export function roomShell(ctx: Ctx, o: Shell) {
   return walls
 }
 
-// ——— 约饭：星光餐厅 ———
+// ——— 约饭：一号食堂 ———
 export function restaurant(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, checkerTex('#f6e7cf', '#e8a07a', 10)), wall: '#f8ecd6', trim: '#c98a5a', windows: 'left',
-    sign: { title: '星光餐厅', sub: '约饭 · 一起吃顿好的', bg: '#c9573f', fg: '#fff6e8' },
+    sign: { title: '一号食堂', sub: '约饭 · 一起吃顿好的', bg: '#c9573f', fg: '#fff6e8' },
   })
   // 开放式厨房吧台
   rbox(ctx, 7, 1, 1.1, 0.1, '#b77a4d', -2.5, 0.5, -6.4)
@@ -93,11 +93,11 @@ export function restaurant(ctx: Ctx) {
   round(ctx, 6.6, 6.4, 0.4)
 }
 
-// ——— 自习：静谧图书馆 ———
+// ——— 自习：图书馆 ———
 export function library(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, woodTex(4, 4)), wall: texMat(ctx, brickTex(8, 1.4)), trim: '#f4ecdc', windows: 'left',
-    sign: { title: '静谧图书馆', sub: '自习 · 安静陪伴', bg: '#33634e', fg: '#f4ecdc' },
+    sign: { title: '图书馆', sub: '自习 · 安静陪伴', bg: '#33634e', fg: '#f4ecdc' },
   })
   for (const x of [-5.6, -2.6, 2.6, 5.6]) bookshelf(ctx, x, -7.3, 2.8)
   for (const z of [-1.2, 5.2]) bookshelf(ctx, -7.3, z, 2.6, Math.PI / 2)
@@ -133,14 +133,14 @@ export function library(ctx: Ctx) {
 export function examRoom(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, woodTex(4, 4, ['#efdcbc', '#e8d2ae', '#f2e2c6', '#e5cda6'])), wall: '#dcefe3', trim: '#4ba9a2', windows: 'left',
-    sign: { title: '考研冲刺室', sub: '考研 · 一起上岸', bg: '#dc5a64', fg: '#fff6e8' },
+    sign: { title: '公共教学楼', sub: '学习 · 组队刷题', bg: '#dc5a64', fg: '#fff6e8' },
   })
   board(ctx, whiteboardTex(), 5.2, 2, 1.5, 1.45, -7.66, 0, '#9aa3ad')
   // 挂钟
   cyl(ctx, 0.45, 0.45, 0.08, '#fbfaf6', -4.6, 1.9, -7.62, 24).rotation.x = Math.PI / 2
   box(ctx, 0.04, 0.32, 0.03, '#2c2b31', -4.6, 1.98, -7.56)
   box(ctx, 0.24, 0.04, 0.03, '#2c2b31', -4.5, 1.9, -7.56)
-  board(ctx, textTex([{ text: '一战成硕 · 金榜题名', size: 64, color: '#ffe680', y: 66 }], 1024, 132, '#c9373f', 10), 5, 0.65, -7.66, 2.1, 0.5, Math.PI / 2, '#c9373f')
+  board(ctx, textTex([{ text: '公共教学楼 · 研习室', size: 64, color: '#ffe680', y: 66 }], 1024, 132, '#c9373f', 10), 5, 0.65, -7.66, 2.1, 0.5, Math.PI / 2, '#c9373f')
   for (const x of [-3.4, 0.2, 3.8]) for (const z of [-3.6, -0.2, 3.2]) {
     const g = desk(ctx, x, z, 0, 1.5, 0.75)
     papers(ctx, -0.35, 0.79, 0, 0.3 + Math.abs(((x * 3 + z) | 0) % 5) * 0.05, g)
@@ -160,11 +160,11 @@ export function examRoom(ctx: Ctx) {
   plant(ctx, 7, -7, 1)
 }
 
-// ——— 语言：模拟联合国会场 ———
+// ——— 语言：中央民族大学会场 ———
 export function unRoom(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, carpetTex('#3f5f9e', '#f5d66c')), wall: '#f2e9d8', trim: '#b38b5d', windows: 'left',
-    sign: { title: '模拟联合国', sub: '语言 · 世界在这里对话', bg: '#2d5aa8', fg: '#fbfaf6' },
+    sign: { title: '中央民族大学', sub: '语言 · 世界在这里对话', bg: '#2d5aa8', fg: '#fbfaf6' },
   })
   board(ctx, worldMapTex(), 6, 2.45, 0, 1.5, -7.66, 0, '#b38b5d')
   // 主席台
@@ -209,7 +209,7 @@ export function unRoom(ctx: Ctx) {
 export function gym(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, courtTex()), wall: '#e1edf6', trim: '#5179bd', windows: 'left',
-    sign: { title: '体育馆', sub: '运动 · 出汗才快乐', bg: '#f4a56b', fg: '#fffaf0' },
+    sign: { title: '综合体育中心', sub: '运动 · 出汗才快乐', bg: '#f4a56b', fg: '#fffaf0' },
   })
   // 篮球架：落地底座 + 立柱 + 篮板 + 篮筐
   const hoop = grp(ctx, 0, -6.9)
@@ -257,11 +257,11 @@ export function gym(ctx: Ctx) {
   for (const [x, z] of [[-5.8, 0.6], [-5.8, 5.4], [-3.4, 3]] as const) cyl(ctx, 0.02, 0.16, 0.35, '#f4733f', x, 0.25, z, 10)
 }
 
-// ——— 娱乐：电竞房 ———
+// ——— 娱乐：北京邮电大学 ———
 export function esports(ctx: Ctx) {
   roomShell(ctx, {
     floor: texMat(ctx, darkGridTex()), wall: '#463a69', trim: '#ff7bc8',
-    sign: { title: '电竞房', sub: '娱乐 · 五排开黑', bg: '#1c1730', fg: '#7af3ff' },
+    sign: { title: '北京邮电大学', sub: '娱乐 · 五排开黑', bg: '#1c1730', fg: '#7af3ff' },
   })
   board(ctx, screenTex(), 6, 2.4, 0, 1.55, -7.66, 0, '#1c1730', undefined, true)
   // 霓虹灯条

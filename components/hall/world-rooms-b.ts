@@ -7,7 +7,7 @@ import {
 } from './world-kit'
 import { asphaltTex, brickTex, checkerTex, departuresTex, plazaTex, stripeTex } from './world-textures'
 
-// ——— 拼车：校门停车场，几辆计程车 ———
+// ——— 拼车：学生生活 1 区，几辆计程车 ———
 function taxi(ctx: Ctx, x: number, z: number, rot: number, body = '#f6c945') {
   const g = grp(ctx, x, z, rot)
   rbox(ctx, 1.7, 0.6, 3.3, 0.2, body, 0, 0.58, 0, g)
@@ -37,14 +37,14 @@ export function parking(ctx: Ctx) {
   taxi(ctx, -2.35, -5.4, 0)
   taxi(ctx, 0.6, -5.4, 0, '#f5d66c')
   taxi(ctx, 4.2, 1.6, Math.PI / 2)
-  // 拼车集合点候车亭
+  // 一区拼车点候车亭
   const s = grp(ctx, -4.6, 4.6)
   for (const x of [-1.5, 1.5]) box(ctx, 0.1, 2.3, 0.1, '#4c4f58', x, 1.15, -0.5, s)
   box(ctx, 3.4, 0.12, 1.4, '#4ba9a2', 0, 2.36, 0, s)
   box(ctx, 3.2, 1.4, 0.05, glow(ctx, '#d9f1fb'), 0, 1.2, -0.55, s)
   box(ctx, 2.6, 0.08, 0.45, '#c98a5a', 0, 0.48, -0.25, s)
   for (const x of [-1.1, 1.1]) box(ctx, 0.08, 0.45, 0.4, '#4c4f58', x, 0.24, -0.25, s)
-  board(ctx, textTex([{ text: '拼车集合点', size: 64, color: '#fbfaf6', y: 72 }, { text: '机场 · 高铁站 · 市区', size: 36, color: '#d9f1fb', y: 150, weight: 700 }], 512, 200, '#2d5aa8', 20), 1.9, 0.75, 0, 2.85, 0.1, 0, '#4c4f58', s)
+  board(ctx, textTex([{ text: '一区拼车点', size: 64, color: '#fbfaf6', y: 72 }, { text: '机场 · 高铁站 · 市区', size: 36, color: '#d9f1fb', y: 150, weight: 700 }], 512, 200, '#2d5aa8', 20), 1.9, 0.75, 0, 2.85, 0.1, 0, '#4c4f58', s)
   block(ctx, -4.6, 4.4, 3.4, 0.6)
   // P 字立牌与路锥
   cyl(ctx, 0.05, 0.05, 2.4, '#4c4f58', 6.6, 1.2, -6.8, 8)
@@ -125,7 +125,7 @@ export function mall(ctx: Ctx) {
   })
   rbox(ctx, 0.5, 0.25, 0.5, 0.05, '#4c4f58', -6.4, 0.12, -1.6)
   round(ctx, -6.4, -1.6, 0.4)
-  board(ctx, textTex([{ text: '满 3 人成团', size: 70, color: '#dc5a64', y: 70 }, { text: '一起拼更划算', size: 40, color: '#8a5a3c', y: 150, weight: 700 }], 420, 200, '#fff6e8', 22), 1.6, 0.75, 1.5, 1.3, 1.6, 0.25, '#dc5a64')
+  board(ctx, textTex([{ text: '二区拼单市集', size: 70, color: '#dc5a64', y: 70 }, { text: '一起拼更划算', size: 40, color: '#8a5a3c', y: 150, weight: 700 }], 420, 200, '#fff6e8', 22), 1.6, 0.75, 1.5, 1.3, 1.6, 0.25, '#dc5a64')
   cyl(ctx, 0.04, 0.04, 1, '#8a5a3c', 1.5, 0.5, 1.55, 6)
   round(ctx, 1.5, 1.55, 0.2)
   bench(ctx, -1, 6.4, Math.PI)
@@ -195,7 +195,7 @@ export function travel(ctx: Ctx) {
   const sock = cyl(ctx, 0.18, 0.08, 0.9, '#f4733f', 7.6, 2.8, 7, 10)
   sock.rotation.z = Math.PI / 2
   round(ctx, 7.2, 7, 0.15)
-  board(ctx, textTex([{ text: '旅行车站', size: 80, color: '#fbfaf6', y: 75 }, { text: '一起出发去远方', size: 40, color: '#d9f1fb', y: 160, weight: 700 }], 512, 210, '#3f74c9', 24), 2.4, 1, -6.4, 1.6, -3.8, 0.6, '#fbfaf6')
+  board(ctx, textTex([{ text: '生活区出发站', size: 80, color: '#fbfaf6', y: 75 }, { text: '一起出发去远方', size: 40, color: '#d9f1fb', y: 160, weight: 700 }], 512, 210, '#3f74c9', 24), 2.4, 1, -6.4, 1.6, -3.8, 0.6, '#fbfaf6')
   cyl(ctx, 0.05, 0.05, 1.2, '#4c4f58', -6.4, 0.6, -3.85, 6)
   round(ctx, -6.4, -3.85, 0.25)
 }
@@ -255,7 +255,7 @@ export function plaza(ctx: Ctx) {
     box(ctx, 0.7, 0.2, 0.7, '#fbfaf6', 4 * s, 3.65, -7.2)
     round(ctx, 4 * s, -7.2, 0.4)
   }
-  board(ctx, textTex([{ text: '黎安校际 · 组队大厅', size: 96, color: '#fff6e8', y: 104 }, { text: "LI'AN INTER-SCHOOL TEAM-UP HALL", size: 38, color: '#ffe0b8', y: 190, weight: 700 }], 1024, 240, '#2f5f4a', 36, '#f5d66c'), 7.6, 1.8, 0, 4.4, -7.1, 0, '#c8694f')
+  board(ctx, textTex([{ text: '黎安广场 · 组队大厅', size: 96, color: '#fff6e8', y: 104 }, { text: "LI'AN INTER-SCHOOL TEAM-UP HALL", size: 38, color: '#ffe0b8', y: 190, weight: 700 }], 1024, 240, '#2f5f4a', 36, '#f5d66c'), 7.6, 1.8, 0, 4.4, -7.1, 0, '#c8694f')
   for (const [x, z, r] of [[-5.5, 2.5, Math.PI * 0.8], [5.5, 2.5, -Math.PI * 0.8], [-5.8, -4.6, Math.PI * 0.25], [5.8, -4.6, -Math.PI * 0.25]] as const) bench(ctx, x, z, r)
   for (const x of [-15, -9, 9, 15]) for (const z of [-6.2, 6.2]) lampPost(ctx, x, z)
   for (const [x, z] of [[-12, -4.5], [12, -4.5], [-12, 4.5], [12, 4.5]] as const) {
@@ -309,23 +309,42 @@ function clockTower(ctx: Ctx, x: number, z: number) {
 }
 
 export function surroundings(ctx: Ctx) {
-  brickBuilding(ctx, -30, -37, 13, 7, 6)
-  brickBuilding(ctx, -12, -36.5, 10, 5.2, 5, 0, '#2f5f4a')
-  clockTower(ctx, 0, -35.5)
-  brickBuilding(ctx, 13, -37, 14, 8.6, 6)
-  brickBuilding(ctx, 32, -36.5, 10, 5.2, 5, 0, '#2f5f4a')
-  brickBuilding(ctx, -47, -18, 12, 7, 6, Math.PI / 2)
-  brickBuilding(ctx, -46.5, 2, 10, 5.2, 5, Math.PI / 2, '#2f5f4a')
-  brickBuilding(ctx, -47, 21, 12, 7, 6, Math.PI / 2)
-  // 后方与左侧的树林
-  for (let i = 0; i < 18; i++) {
-    const x = -42 + i * 4.9
-    tree(ctx, x, -31.8 - (i % 2) * 1.4, i % 3 === 0 ? 'sakura' : i % 3 === 1 ? 'pine' : 'round', 1 + (i % 4) * 0.12, false)
+  // 北面是黎安湾，西侧用弧形书塔和椰林取代原来的红砖围墙。
+  flat(ctx, 196, 38, glow(ctx, '#51c6df'), 0, .04, -53)
+  flat(ctx, 196, 4, '#ffe8b8', 0, .03, -32)
+  for (let i = 0; i < 100; i++) flat(ctx, 1 + i % 4, .13, glow(ctx, '#c1faff'), (i * 43) % 151 - 75, .055, -34.6 - i % 16)
+  for (let i = 0; i < 7; i++) {
+    const x = i * 18 - 54
+    const z = -39 - i % 3 * 3
+    box(ctx, 3.3, .38, 1, '#ffffff', x, .18, z)
+    cyl(ctx, .045, .045, 3, '#d3a671', x, 1.65, z)
+    cyl(ctx, 0, 1.15, 2.7, glow(ctx, '#ffffee'), x + .3, 1.84, z, 3).scale.z = .12
   }
-  for (let i = 0; i < 13; i++) tree(ctx, -41.8 - (i % 2) * 1.4, -27 + i * 4.6, i % 3 === 2 ? 'sakura' : i % 2 ? 'round' : 'pine', 1 + (i % 3) * 0.12, false)
+  for (let i = 0; i < 24; i++) {
+    const x = -58 + 5 * i
+    cyl(ctx, .11, .22, 3.8, '#b78f66', x, 1.9, -31.6, 7)
+    for (let j = 0; j < 7; j++) {
+      const a = j * 2 * Math.PI / 7
+      const leaf = put(ctx, new THREE.SphereGeometry(1, 6, 4), j % 2 ? '#43a766' : '#8ecb4c', x + Math.cos(a), 3.68, -31.6 + Math.sin(a))
+      leaf.scale.set(1.28, .14, .39)
+      leaf.rotation.order = 'YXZ'
+      leaf.rotation.y = -a
+      leaf.rotation.z = -.33
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    for (const side of [0, 1]) {
+      const ring = cyl(ctx, 3.4 - side * .1, 3.4 - side * .1, side ? 1 : .26, side ? '#42779d' : '#fff5dc', -65, .2 + i * 1.2 + side * .57, -20, 18)
+      ring.scale.z = .71
+      ring.rotation.y = i * .1
+    }
+  }
+  clockTower(ctx, -66, -4)
+  brickBuilding(ctx, -67, 15, 12, 7, 6, Math.PI / 2)
+  for (let i = 0; i < 13; i++) tree(ctx, -61.8 - (i % 2) * 1.4, -27 + i * 4.6, i % 3 === 2 ? 'sakura' : i % 2 ? 'round' : 'pine', 1 + (i % 3) * 0.12, false)
   // 靠镜头的两侧只放矮灌木，不挡住人物
-  for (let i = 0; i < 26; i++) bush(ctx, -40 + i * 3.2, 31.2 + (i % 2) * 0.4, 0.9 + (i % 3) * 0.15, i % 4 === 0 ? '#f3a9bd' : '#79c27b')
-  for (let i = 0; i < 19; i++) bush(ctx, 41.2 + (i % 2) * 0.4, -29 + i * 3.2, 0.9 + (i % 3) * 0.15, i % 5 === 0 ? '#f5d66c' : '#79c27b')
+  for (let i = 0; i < 38; i++) bush(ctx, -60 + i * 3.2, 31.2 + (i % 2) * 0.4, 0.9 + (i % 3) * 0.15, i % 4 === 0 ? '#f3a9bd' : '#79c27b')
+  for (let i = 0; i < 19; i++) bush(ctx, 61.2 + (i % 2) * 0.4, -29 + i * 3.2, 0.9 + (i % 3) * 0.15, i % 5 === 0 ? '#f5d66c' : '#79c27b')
   // 道路两旁的小花丛
   for (const x of [-20, 0, 20]) for (const z of [-10, 10]) flowers(ctx, x + 2.4, z + 2.4, 8, 0.5)
 }

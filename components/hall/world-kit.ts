@@ -180,8 +180,10 @@ const BOOKS = ['#e58f6c', '#5b84c4', '#f2d56b', '#7fb69a', '#b5a1e0', '#f4efe4',
 
 export function bookshelf(ctx: Ctx, x: number, z: number, w: number, rot = 0, h = 2.3) {
   const g = grp(ctx, x, z, rot)
-  box(ctx, w, h, 0.55, '#a8704a', 0, h / 2, 0, g)
-  box(ctx, w - 0.12, h - 0.12, 0.46, '#6f452b', 0, h / 2, 0.06, g)
+  // 薄背板和开放式层架，避免书脊被封在柜体内部。
+  box(ctx, w, h, .07, '#6f452b', 0, h / 2, -.23, g)
+  for (const side of [-1, 1]) box(ctx, .06, h, .55, '#a8704a', side * (w / 2 - .03), h / 2, 0, g)
+  box(ctx, w, .06, .55, '#bd8054', 0, h, 0, g)
   const rows = Math.floor(h / 0.56)
   for (let r = 0; r < rows; r++) {
     const y = 0.12 + r * 0.56
