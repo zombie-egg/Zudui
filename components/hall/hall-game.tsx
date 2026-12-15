@@ -107,7 +107,7 @@ export function HallGame() {
   const [listZone, setListZone] = useState<ZoneId | null>(null)
   const [meOpen, setMeOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
-  const [guide, setGuide] = useState<'explore' | 'choose' | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
   const pendingEmote = useRef<string | undefined>(undefined)
@@ -268,7 +268,7 @@ export function HallGame() {
         <Button variant='outline' onClick={() => router.replace('/lobby')}>先看组队列表</Button>
       </div>}
 
-      <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={choose => setGuide(choose ? 'choose' : 'explore')} />
+      <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={() => setGuideOpen(true)} />
 
       {status === 'ready' && !meeting && me && !me.figure && (
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
@@ -303,7 +303,7 @@ export function HallGame() {
         }} />
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
       <AgentSheet open={agentOpen} onClose={() => setAgentOpen(false)} />
-      {guide && <ClassicGuide choosePlace={guide === 'choose'} onClose={() => setGuide(null)}
+      {guideOpen && <ClassicGuide onClose={() => setGuideOpen(false)}
         onMatch={enterMeeting} />}
     </div>
   )
