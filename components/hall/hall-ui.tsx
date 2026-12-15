@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  IconBell, IconChartBar, IconCompass, IconFolder, IconHandFinger, IconList, IconLogout, IconMessageCircle, IconPlus,
+  IconBell, IconChartBar, IconCompass, IconFolder, IconHandFinger, IconList, IconMap, IconMapPin, IconLogout, IconMessageCircle, IconPlus,
   IconShirt, IconSparkles, IconUserCircle, IconUsers,
 } from '@tabler/icons-react'
 
@@ -24,13 +24,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { FigureEditor } from './figure-editor'
 
 // 顶部：组队大厅 / 一键匹配 / 发起组队 + 个人头像，下面一行是场所传送栏
-export function HallTop({ zone, online, total, onPublish, onMe, onTeleport }: {
+export function HallTop({ zone, online, total, onPublish, onMe, onTeleport, onGuide, guideReady }: {
   zone: ZoneId | null
   online: number
   total: number
   onPublish: () => void
   onMe: () => void
   onTeleport: (id: ZoneId) => void
+  onGuide: (choosePlace: boolean) => void
+  guideReady: boolean
 }) {
   const { profile, userName, unread, unreadMessages } = useTeam()
   const badge = unread + unreadMessages
@@ -49,6 +51,10 @@ export function HallTop({ zone, online, total, onPublish, onMe, onTeleport }: {
           </Avatar>
           {badge > 0 && <span className='hall-me-dot' aria-hidden='true'>{badge > 99 ? '99+' : badge}</span>}
         </button>
+      </div>
+      <div className='hall-guide-links' role='group' aria-label='校园导览'>
+        <button disabled={!guideReady} onClick={() => onGuide(false)}><IconMap aria-hidden='true' />云游黎安</button>
+        <button disabled={!guideReady} onClick={() => onGuide(true)}><IconMapPin aria-hidden='true' />选择你们要集合的地点</button>
       </div>
       <div className='hall-places' role='group' aria-label='传送到场所'>
         {ALL_PLACES.map((p) => (

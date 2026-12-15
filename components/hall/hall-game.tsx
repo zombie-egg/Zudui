@@ -11,6 +11,7 @@ import type { ZoneId } from '@/lib/hall-zones'
 import type { Category } from '@/lib/team'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
+import { ClassicGuide } from './classic-guide'
 import { HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
 
 const SYNC_MS = 500
@@ -68,6 +69,7 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
       engine.current?.setInput(x / l, y / l)
     }
     const kd = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog.classic-guide[open]')) return
       if ((e.target as HTMLElement)?.closest?.('input, textarea, [role="dialog"]')) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) return
@@ -103,6 +105,7 @@ export function HallGame() {
   const [zone, setZone] = useState<ZoneId | null>(null)
   const [listZone, setListZone] = useState<ZoneId | null>(null)
   const [meOpen, setMeOpen] = useState(false)
+  const [guide, setGuide] = useState<'explore' | 'choose' | null>(null)
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
   const pendingEmote = useRef<string | undefined>(undefined)
@@ -221,7 +224,7 @@ export function HallGame() {
         <Button variant='outline' onClick={() => router.replace('/lobby')}>先看组队列表</Button>
       </div>}
 
-      <HallTop zone={zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} />
+      <HallTop zone={zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={choose => setGuide(choose ? 'choose' : 'explore')} />
 
       {status === 'ready' && me && !me.figure && (
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
@@ -249,6 +252,7 @@ export function HallGame() {
       <ZoneInvitesSheet zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
       <PublishSheet category={publish.category} onClose={publish.close} />
       <MeSheet open={meOpen} onClose={() => setMeOpen(false)} />
+      {guide && <ClassicGuide choosePlace={guide === 'choose'} onClose={() => setGuide(null)} onMatch={teleport} />}
     </div>
   )
 }
