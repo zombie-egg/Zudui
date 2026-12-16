@@ -28,6 +28,8 @@
 .hall-stage { position: absolute; inset: 0; touch-action: none; }
 .hall-canvas { position: absolute; inset: 0; display: block; }
 .hall-labels { position: absolute; inset: 0; pointer-events: none; }
+/* 名牌由 three.js 设置很大的 z-index，限制在大厅画面里，不盖住表情库、对弈卡片和擂台 */
+.hall-stage { isolation: isolate; }
 .hall-tag-wrap { display: grid; justify-items: center; gap: 4px; pointer-events: none; }
 .hall-tag {
   display: grid; justify-items: center; padding: 3px 9px 4px; border-radius: 10px; background: #fffaf2e8; color: #20382e;
@@ -147,12 +149,79 @@
 .hall-me-links i { margin-left: auto; font-style: normal; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #dc5a64; color: #fff; font-size: 11px; display: grid; place-items: center; }
 .figure-editor[data-compact] { grid-template-columns: minmax(0, 1fr) !important; }
 .figure-editor[data-compact] .figure-stage { position: relative; top: auto; min-height: 300px; }
-.hall-emotes { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 18px); display: grid; gap: 8px; }
-.hall-emotes button {
+.hall-emotes { position: absolute; z-index: 20; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 18px); display: grid; justify-items: end; gap: 8px; }
+.emoji-quick { display: grid; gap: 8px; }
+.emoji-quick button {
   width: 46px; height: 46px; border-radius: 16px; background: #fffaf2ee; font-size: 22px; box-shadow: 0 6px 16px -10px #5b3a22aa;
   transition: transform 120ms;
 }
-.hall-emotes button:active { transform: scale(.88); }
+.emoji-quick button:active, .emoji-grid button:active { transform: scale(.88); }
+.emoji-quick .emoji-more { display: grid; place-items: center; color: #2f5f4a; }
+.emoji-quick .emoji-more[aria-expanded='true'] { background: #2f5f4a; color: #fff; }
+.emoji-panel {
+  position: absolute; right: 56px; bottom: 0; width: min(316px, calc(100vw - 84px)); max-height: min(360px, 56vh); display: grid;
+  grid-template-rows: auto minmax(0, 1fr); border-radius: 18px; background: #fffaf2f5; box-shadow: 0 14px 34px -16px #5b3a22cc;
+  overflow: hidden; animation: hall-fade 160ms ease-out;
+}
+.emoji-tabs { display: flex; gap: 4px; padding: 8px 8px 6px; border-bottom: 1px solid #ecdcc6; overflow-x: auto; scrollbar-width: none; }
+.emoji-tabs button { flex: none; min-height: 32px; padding: 0 10px; border-radius: 99px; font-size: 13px; color: #5b4636; white-space: nowrap; }
+.emoji-tabs button[aria-selected='true'] { background: #2f5f4a; color: #fff; font-weight: 700; }
+.emoji-tabs .emoji-close { margin-left: auto; display: grid; place-items: center; width: 32px; padding: 0; }
+.emoji-tabs .emoji-close svg { width: 18px; height: 18px; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.emoji-grid button { height: 42px; border-radius: 10px; font-size: 24px; line-height: 1; transition: transform 120ms; }
+.emoji-grid button:hover { background: #f3e5d0; }
+
+/* 五子棋：邀请卡片 */
+.game-invite {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 112px); transform: translateX(-50%); z-index: 30;
+  width: min(420px, calc(100vw - 32px)); display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px;
+  background: #fffaf2f7; box-shadow: 0 14px 34px -16px #5b3a22cc; animation: hall-fade 200ms ease-out;
+}
+.game-invite b { display: block; font-size: 14px; color: #20382e; }
+.game-invite p { font-size: 12px; color: #7a6656; margin-top: 2px; }
+.game-invite-icon { flex: none; font-size: 18px; letter-spacing: -4px; }
+.game-invite > .min-w-0 { flex: 1; }
+.game-invite-actions { display: flex; gap: 6px; flex: none; }
+
+/* 五子棋：擂台全屏界面，对手在上，自己在下 */
+.arena {
+  position: absolute; inset: 0; z-index: 40; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; justify-items: center;
+  gap: 6px; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: radial-gradient(120% 80% at 50% 50%, #f7e6c8 0%, #e9cfa6 55%, #caa577 100%); animation: hall-fade 220ms ease-out;
+}
+.arena-head { position: relative; width: min(560px, 100%); display: grid; justify-items: center; text-align: center; }
+.arena-head b { font-size: 17px; color: #3b2a1e; letter-spacing: .04em; }
+.arena-head span { font-size: 11.5px; color: #7a5d43; }
+.arena-close { position: absolute; right: 0; top: 0; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: #fffaf2cc; color: #3b2a1e; }
+.arena-seat { width: min(560px, 100%); display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 16px; background: #fffaf2aa; border: 2px solid transparent; transition: border-color 200ms, background 200ms; }
+.arena-seat[data-top='true'] { flex-direction: row-reverse; text-align: right; }
+.arena-seat[data-turn='true'] { border-color: #2f5f4a; background: #fffaf2; }
+.arena-figure { flex: none; width: 64px; height: 72px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; }
+.arena-figure-3d { width: 100%; height: 100%; }
+.arena-figure-3d canvas { width: 100% !important; height: 100% !important; }
+.arena-seat-info { display: grid; gap: 2px; min-width: 0; }
+.arena-seat-info b { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #20382e; }
+.arena-seat[data-top='true'] .arena-seat-info b { flex-direction: row-reverse; }
+.arena-seat-info span { font-size: 12px; color: #7a5d43; }
+.arena-seat[data-turn='true'] .arena-seat-info span { color: #2f5f4a; font-weight: 700; }
+.arena-stone { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.arena-stone-b { background: radial-gradient(circle at 35% 30%, #666 0, #111 70%); }
+.arena-stone-w { background: radial-gradient(circle at 35% 30%, #fff 0, #ddd 80%); box-shadow: inset 0 0 0 1px #b9a88f; }
+.arena-board-wrap { width: 100%; min-height: 0; display: grid; place-items: center; }
+.arena-board { width: min(560px, 100%, 100%); max-height: 100%; aspect-ratio: 1; touch-action: manipulation; filter: drop-shadow(0 12px 18px #6b4a2a66); }
+.arena-wood { fill: #e3b874; }
+.arena-line line { stroke: #6b4a2a; stroke-width: .045; }
+.arena-dot { fill: #6b4a2a; }
+.arena-cell-open { cursor: pointer; }
+.arena-piece-b { fill: #1d1d1f; }
+.arena-piece-w { fill: #fbf8f2; stroke: #a08a6c; stroke-width: .04; }
+.arena-piece-win { stroke: #e2533b; stroke-width: .12; }
+.arena-ghost { opacity: .5; }
+.arena-last { fill: #e2533b; }
+.arena-foot { width: min(560px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.arena-foot p { font-size: 14px; font-weight: 700; color: #3b2a1e; }
+.arena-foot p[data-result='true'] { font-size: 16px; color: #2f5f4a; }
 .hall-interact {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 30px); transform: translateX(-50%); min-height: 44px;
   padding: 0 18px; border-radius: 999px; background: #f2a66b; color: #3d2412; font-size: 14px; font-weight: 700;

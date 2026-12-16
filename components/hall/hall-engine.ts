@@ -3,6 +3,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 
 import type { HallPlayer } from '@/lib/figure'
 import { OUTDOOR, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
+import { emojiOf } from '@/lib/emoji'
 import { buildCharacter, type Character } from './character'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
@@ -41,7 +42,6 @@ export type EngineEvents = {
   onDoor: () => void
 }
 
-const EMOJI: Record<string, string> = { wave: '👋', heart: '💗', laugh: '😄', star: '✨' }
 
 function figureKey(p: HallPlayer) {
   return p.figure ? JSON.stringify(p.figure) : 'gray'
@@ -57,6 +57,7 @@ export class HallEngine {
   private clock = new THREE.Timer()
   private avatars = new Map<string, Avatar>()
   private raf = 0
+  private paused = false
   private me = ''
   private input = new THREE.Vector2()
   private ro: ResizeObserver
@@ -368,7 +369,7 @@ export class HallEngine {
   }
 
   private showBubble(a: Avatar, emote: string) {
-    a.bubble.textContent = EMOJI[emote] ?? '👋'
+    a.bubble.textContent = emojiOf(emote)
     a.bubble.classList.remove('show')
     void a.bubble.offsetWidth
     a.bubble.classList.add('show')
@@ -378,6 +379,13 @@ export class HallEngine {
   emote(emote: string) {
     const a = this.avatars.get(this.me)
     if (a) this.showBubble(a, emote)
+  }
+
+  /** 全屏界面（比如五子棋擂台）盖住大厅时暂停渲染，省电也让手机不卡 */
+  setPaused(v: boolean) {
+    this.paused = v
+    this.labels.domElement.style.visibility = v ? 'hidden' : ''
+    if (v) this.input.set(0, 0)
   }
 
   /** 摇杆输入，x 右、y 下，长度 0–1 */
@@ -456,6 +464,7 @@ export class HallEngine {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     this.clock.update()
+    if (this.paused) return
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.getElapsed()
 

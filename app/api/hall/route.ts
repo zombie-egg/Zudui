@@ -1,17 +1,18 @@
 import { z } from 'zod'
 
+import { isEmote } from '@/lib/emoji'
 import { WORLD } from '@/lib/hall-zones'
 import { hasBasicProfile } from '@/lib/onboarding'
 import { getProfile, readShared } from '@/lib/server/db'
+import { currentGame } from '@/lib/server/gomoku'
 import { hallSnapshot, leaveHall, savePresence } from '@/lib/server/hall'
 import { fail, readJson } from '@/lib/server/http'
 import { allow } from '@/lib/server/rate'
 import { currentUser } from '@/lib/server/session'
 
-const EMOTES = ['wave', 'heart', 'laugh', 'star'] as const
 
 const MoveSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('move'), x: z.number().finite(), z: z.number().finite(), dir: z.number().finite(), emote: z.enum(EMOTES).optional() }),
+  z.object({ type: z.literal('move'), x: z.number().finite(), z: z.number().finite(), dir: z.number().finite(), emote: z.string().max(16).refine(isEmote).optional() }),
   z.object({ type: z.literal('leave') }),
 ])
 
@@ -27,7 +28,7 @@ async function member() {
 export async function GET() {
   const m = await member()
   if ('error' in m) return m.error
-  return Response.json({ ok: true, ...hallSnapshot(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ ok: true, ...hallSnapshot(m.me.email), game: currentGame(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 // 上报自己的位置（约每 0.5 秒一次）并取回最新快照，或离开大厅；坐标被限制在大厅范围内
@@ -45,5 +46,5 @@ export async function POST(req: Request) {
   const x = Math.max(WORLD.minX, Math.min(WORLD.maxX, a.x))
   const zz = Math.max(WORLD.minZ, Math.min(WORLD.maxZ, a.z))
   savePresence(m.me.email, x, zz, a.dir, a.emote)
-  return Response.json({ ok: true, ...hallSnapshot(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ ok: true, ...hallSnapshot(m.me.email), game: currentGame(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
 }

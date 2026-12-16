@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   IconBell, IconChartBar, IconCompass, IconFolder, IconHandFinger, IconList, IconMap, IconLogout, IconMessageCircle, IconPlus,
-  IconShirt, IconSparkles, IconUserCircle, IconUsers,
+  IconShirt, IconSparkles, IconSwords, IconUserCircle, IconUsers,
 } from '@tabler/icons-react'
 
 import { InviteCard } from '@/components/team/invite-card'
@@ -201,7 +201,7 @@ export function MeSheet({ open, onClose }: { open: boolean; onClose: () => void 
   )
 }
 
-export function PlayerSheet({ meeting, player, zone, onClose, onGreet, onDressUp }: { meeting: Place | null; player: HallPlayer | null; zone: ZoneId | null; onClose: () => void; onGreet: (p: HallPlayer) => void; onDressUp: () => void }) {
+export function PlayerSheet({ meeting, player, zone, onClose, onGreet, onChallenge, onDressUp }: { meeting: Place | null; player: HallPlayer | null; zone: ZoneId | null; onClose: () => void; onGreet: (p: HallPlayer) => void; onChallenge: (p: HallPlayer) => void; onDressUp: () => void }) {
   const { openPanel, userId, invites } = useTeam()
   const p = player
   // 在某个场所里点人：先看 ta 在这个板块发的组队；在广场等公共区域则列出 ta 的全部组队
@@ -256,6 +256,7 @@ export function PlayerSheet({ meeting, player, zone, onClose, onGreet, onDressUp
               <Button onClick={() => { onClose(); onDressUp() }}><IconShirt />装扮我的形象</Button>
             ) : <>
               <Button variant='outline' onClick={() => onGreet(p)}><IconHandFinger />打招呼</Button>
+              <Button variant='outline' disabled={!p.online} onClick={() => onChallenge(p)}><IconSwords />{p.online ? '五子棋 PK' : 'ta 不在线'}</Button>
               <Button onClick={() => { onClose(); openPanel('messages', p.id) }}><IconMessageCircle />私信交友</Button>
             </>}
           </div>

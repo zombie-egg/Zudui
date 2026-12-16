@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { post } from '@/lib/auth'
 import type { HallPlayer } from '@/lib/figure'
+import type { GameView } from '@/lib/gomoku'
 import { meetingPlace, meetingPlayers, places, type Place } from '@/lib/meeting-places'
 import { useTeam } from '@/lib/store'
 import type { ZoneId } from '@/lib/hall-zones'
@@ -14,16 +15,12 @@ import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
 import { AgentSheet, HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
 import { ClassicGuide } from './classic-guide'
+import { EmojiPicker } from './emoji-picker'
+import { GameInviteCard, GomokuArena } from './gomoku-arena'
 
 const SYNC_MS = 500
-const EMOTES = [
-  { id: 'wave', label: '挥手', icon: '👋' },
-  { id: 'heart', label: '比心', icon: '💗' },
-  { id: 'laugh', label: '大笑', icon: '😄' },
-  { id: 'star', label: '闪亮', icon: '✨' },
-] as const
 
-type Snapshot = { ok: boolean; me: string; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string }
+type Snapshot = { ok: boolean; me: string; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null }
 
 // 单指摇杆：手指按下处就是摇杆中心，拖动方向即移动方向；轻点不拖动则视为点选角色
 function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: number, y: number) => void) {
@@ -95,7 +92,7 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
 
 export function HallGame() {
   const router = useRouter()
-  const { userId, sendMessage, invites } = useTeam()
+  const { userId, sendMessage, invites, nameOf: teamName } = useTeam()
   const teleportRef = useRef<(id: ZoneId) => void>(() => {})
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<HallEngine | null>(null)
@@ -112,12 +109,50 @@ export function HallGame() {
   const sync = useRef<() => void>(() => {})
   const pendingEmote = useRef<string | undefined>(undefined)
   const greeted = useRef(new Set<string>())
+  const [game, setGame] = useState<GameView | null>(null)
+  const closedGames = useRef(new Set<string>())
 
   const [meeting, setMeeting] = useState<Place | null>(null)
   const players = useMemo(() => {
     if (!snapshot) return []
     return meeting ? meetingPlayers(snapshot.players, snapshot.me, meeting, invites) : snapshot.players
   }, [snapshot, meeting, invites])
+
+  // 对局状态：大厅每次同步都会带上；本地落子的结果可能比正在路上的同步更新，所以取步数更多的那份
+  useEffect(() => {
+    if (!snapshot) return
+    const s = snapshot.game ?? null
+    setGame((prev) => {
+      if (!s) return prev && prev.status === 'done' ? prev : null
+      if (!prev || prev.id !== s.id) return s
+      return s.moves > prev.moves || (s.moves === prev.moves && s.updated >= prev.updated) ? s : prev
+    })
+  }, [snapshot])
+  const shownEnd = useRef(new Set<string>())
+  useEffect(() => {
+    if (!game || shownEnd.current.has(game.id)) return
+    const msg = { declined: '对方拒绝了这次对弈', cancelled: '对弈邀请已取消', expired: '对弈邀请已过期' }[game.status as string]
+    if (msg) {
+      shownEnd.current.add(game.id)
+      if (game.status !== 'cancelled' || game.b === userId) toast.info(msg)
+      setGame(null)
+    }
+  }, [game, userId])
+  const arenaOpen = !!game && (game.status === 'playing' || game.status === 'done') && !closedGames.current.has(game.id)
+  useEffect(() => { engine.current?.setPaused(arenaOpen) }, [arenaOpen])
+  const nameOf = useCallback((id: string) => snapshot?.players.find((p) => p.id === id)?.name ?? teamName(id), [snapshot, teamName])
+
+  async function gameAct(body: Record<string, unknown>) {
+    const r = await post('/api/game', body)
+    if (r.ok && r.game) setGame(r.game as GameView)
+    else if (!r.ok) toast.error(r.error ?? '操作失败')
+  }
+
+  function challenge(p: HallPlayer) {
+    if (!p.online) return toast.info(`${p.name} 现在不在大厅，等 ta 上线再来 PK`)
+    setSelected(null)
+    void gameAct({ type: 'invite', to: p.id })
+  }
 
   useEffect(() => {
     if (!snapshot) return
@@ -274,9 +309,11 @@ export function HallGame() {
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
       )}
 
-      <div className='hall-emotes' role='group' aria-label='表情动作'>
-        {EMOTES.map((e) => <button key={e.id} type='button' aria-label={e.label} onClick={() => emote(e.id)}>{e.icon}</button>)}
-      </div>
+      {!arenaOpen && <EmojiPicker onPick={emote} />}
+
+      {game?.status === 'pending' && <GameInviteCard game={game} me={userId} nameOf={nameOf} onAct={gameAct} />}
+      {arenaOpen && game && <GomokuArena game={game} me={userId} players={players} nameOf={nameOf} onAct={gameAct}
+        onClose={() => { closedGames.current.add(game.id); setGame(null) }} />}
 
       {nearPlayer && !meeting && !selected ? (
         <button type='button' className='hall-interact' onClick={() => { engine.current?.focus(nearPlayer.id); setSelected(nearPlayer.id) }}>
@@ -292,7 +329,7 @@ export function HallGame() {
         <div className='hall-stick-hint' aria-hidden='true'><span /><p>按住屏幕拖动来走动 · 点上方场所直接传送</p></div>
       )}
 
-      <PlayerSheet meeting={meeting} player={selectedPlayer} zone={meeting?.zone ?? zone} onClose={() => setSelected(null)} onGreet={greet} onDressUp={() => setMeOpen(true)} />
+      <PlayerSheet meeting={meeting} player={selectedPlayer} zone={meeting?.zone ?? zone} onClose={() => setSelected(null)} onGreet={greet} onChallenge={challenge} onDressUp={() => setMeOpen(true)} />
       <ZoneInvitesSheet meeting={meeting} zone={listZone} onClose={() => setListZone(null)} onPublish={() => { const z = listZone; setListZone(null); if (z && z !== 'plaza') publish.open(z as Category) }} />
       <PublishSheet category={publish.category} defaultWhere={meeting?.title} onClose={publish.close}
         onPublished={where => {

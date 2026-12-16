@@ -39,6 +39,11 @@ export function savePresence(email: string, x: number, z: number, dir: number, e
     .run(email, x, z, dir, emote ?? null, emote ? now : null, now)
 }
 
+export function presenceAt(email: string): number {
+  const r = db().prepare('SELECT at FROM presence WHERE email = ?').get(email) as { at: number } | undefined
+  return r?.at ?? 0
+}
+
 export function leaveHall(email: string) {
   db().prepare('UPDATE presence SET at = 0 WHERE email = ?').run(email)
 }
