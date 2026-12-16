@@ -2,9 +2,8 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { DEMO_ACCOUNTS } from '../demo'
 import { EMPTY_SHARED, type Profile, type Shared } from '../team'
-import { hashPassword } from './password'
+import { purgeDemo } from './purge-demo'
 
 // 服务端唯一的数据入口：SQLite 单文件，目录由 DATA_DIR 决定（生产环境是 /var/lib/zudui）
 let db: DatabaseSync | null = null
@@ -24,22 +23,13 @@ export function getDb(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset INTEGER NOT NULL);
   `)
-  db = d
   seed(d)
+  purgeDemo(d, dir)
+  db = d
   return d
 }
 
-// 演示账号：配置了 DEMO_PASSWORD 就用它（本地开发），否则用随机密码，只能通过「关联账号」切换进去
 function seed(d: DatabaseSync) {
-  const pw = process.env.DEMO_PASSWORD
-  const insertUser = d.prepare('INSERT OR IGNORE INTO users (email, name, hash, created_at) VALUES (?, ?, ?, ?)')
-  const insertProfile = d.prepare('INSERT OR IGNORE INTO profiles (email, data) VALUES (?, ?)')
-  const setHash = d.prepare('UPDATE users SET hash = ? WHERE email = ?')
-  for (const a of DEMO_ACCOUNTS) {
-    insertUser.run(a.id, a.name, hashPassword(pw || crypto.randomUUID()), Date.now())
-    insertProfile.run(a.id, JSON.stringify(a.profile))
-    if (pw) setHash.run(hashPassword(pw), a.id)
-  }
   d.prepare("INSERT OR IGNORE INTO kv (key, value) VALUES ('shared', ?)").run(JSON.stringify(EMPTY_SHARED))
   d.prepare("INSERT OR IGNORE INTO kv (key, value) VALUES ('version', '1')").run()
 }
@@ -127,19 +117,4 @@ export function unlinkPair(a: string, b: string) {
   const d = getDb()
   d.prepare('DELETE FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)').run(a, b, b, a)
   bump(d)
-}
-
-// 站长邮箱（环境变量 OWNER_EMAILS，逗号分隔）首次注册或登录时自动关联全部演示账号，只做一次
-export function seedOwnerLinks(email: string) {
-  const owners = (process.env.OWNER_EMAILS ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean)
-  if (!owners.includes(email)) return
-  const key = `owner-linked:${email}`
-  tx((d) => {
-    if (d.prepare('SELECT 1 FROM kv WHERE key = ?').get(key)) return
-    for (const a of DEMO_ACCOUNTS) linkPair(email, a.id, d)
-    d.prepare('INSERT INTO kv (key, value) VALUES (?, ?)').run(key, '1')
-  })
 }

@@ -81,4 +81,3 @@ echo
 echo "初始化完成。还需要创建 /etc/zudui.env（root:zudui，权限 640），内容示例："
 echo "  DEEPSEEK_API_KEY=...  DEEPSEEK_MODEL=deepseek-flash"
 echo "  SMTP_HOST=smtp.qq.com  SMTP_PORT=465  SMTP_USER=...  SMTP_PASS=..."
-echo "  OWNER_EMAILS=站长邮箱（自动关联全部演示账号）"

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { checkCode } from '@/lib/server/codes'
-import { createUser, getUser, seedOwnerLinks } from '@/lib/server/db'
+import { createUser, getUser } from '@/lib/server/db'
 import { fail, readJson } from '@/lib/server/http'
 import { hashPassword } from '@/lib/server/password'
 import { startSession } from '@/lib/server/session'
@@ -23,7 +23,6 @@ export async function POST(req: Request) {
   const err = checkCode(email, 'register', code)
   if (err) return fail(err)
   createUser(email, name, hashPassword(password))
-  seedOwnerLinks(email)
   await startSession(email)
   return Response.json({ ok: true })
 }

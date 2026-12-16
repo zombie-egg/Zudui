@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { IconSchool } from '@tabler/icons-react'
 
 import { BrandPanel } from '@/components/team/auth-layout'
-import { DemoLogins } from '@/components/team/demo-logins'
 import { useTeam } from '@/lib/store'
 import { hasBasicProfile, PROFILE_REQUIREMENTS } from '@/lib/onboarding'
 import { Button } from '@/registry/new-york-v4/ui/button'
@@ -38,7 +37,6 @@ export function Gate({ children, requireSchool = true }: { children: ReactNode; 
             <Button asChild><Link href='/login'>登录</Link></Button>
             <Button asChild variant='outline'><Link href='/register'>注册账号</Link></Button>
           </div>
-          <DemoLogins />
         </div>
       </section>
     )

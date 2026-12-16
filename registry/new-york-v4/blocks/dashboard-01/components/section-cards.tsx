@@ -32,7 +32,7 @@ export function SectionCards() {
       delta: `${s.full} 条已满员`,
       up: s.matched > 0,
       title: '成功加入邀请的搭子人数',
-      desc: '包含演示号之间的加入记录',
+      desc: '按实际加入记录统计',
     },
     {
       label: '匹配成功率',

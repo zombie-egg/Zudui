@@ -1,4 +1,3 @@
-import { ALL_SEED } from './seed-extra'
 import { hasBasicProfile, PROFILE_REQUIREMENTS, publishingRequirement } from './onboarding'
 import { activeJoins, hasContactInfo, inviteStatus, type Category, type Invite, type Profile, type Result, type Shared } from './team'
 
@@ -19,7 +18,7 @@ export const aid = (i: Invite) => i.authorId ?? i.author
 
 // 被封禁用户的邀请全部下架
 export function rawInvites(s: Shared): Invite[] {
-  return [...s.mine, ...ALL_SEED].filter((i) => !s.banned.includes(aid(i)))
+  return s.mine.filter((i) => !s.banned.includes(aid(i)))
 }
 
 export function effectiveInvites(s: Shared): Invite[] {

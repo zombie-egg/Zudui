@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 
 import { aid, doLinkAnswer, doLinkRequest, doRead, doSend, effectiveInvites, rawInvites, type NewInvite, type Out, type Who } from './actions'
 import { post } from './auth'
-import { DEMO_ACCOUNTS } from './demo'
 import { PROFILE_REQUIREMENTS, publishingRequirement } from './onboarding'
 import { DEFAULT_AVATAR, EMPTY_SHARED, activeJoins, buildChart, lobbyStats, type Invite, type Message, type Notice, type Profile, type Result, type Shared } from './team'
 
@@ -137,10 +136,9 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const signedIn = !!st.me
   const { profiles, names, shared, linked } = st
 
-  const demo = useMemo(() => Object.fromEntries(DEMO_ACCOUNTS.map((d) => [d.id, d])), [])
   const nameOf = useCallback(
-    (id: string) => profiles[id]?.nickname || names[id] || demo[id]?.name || id.split('@')[0],
-    [profiles, names, demo],
+    (id: string) => profiles[id]?.nickname || names[id] || id.split('@')[0],
+    [profiles, names],
   )
   // 头像：用户自己设定的优先，否则统一用默认头像
   const avatarOf = useCallback((id: string) => profiles[id]?.avatar || DEFAULT_AVATAR, [profiles])
