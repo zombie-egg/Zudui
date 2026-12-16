@@ -9,7 +9,7 @@ import type { HallPlayer } from '@/lib/figure'
 import type { GameView } from '@/lib/gomoku'
 import { meetingPlace, meetingPlayers, places, type Place } from '@/lib/meeting-places'
 import { useTeam } from '@/lib/store'
-import type { ZoneId } from '@/lib/hall-zones'
+import { roomAt, type ZoneId } from '@/lib/hall-zones'
 import type { Category } from '@/lib/team'
 import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
@@ -19,8 +19,28 @@ import { EmojiPicker } from './emoji-picker'
 import { GameInviteCard, GomokuArena } from './gomoku-arena'
 
 const SYNC_MS = 500
+const IDLE_MS = 2000
 
-type Snapshot = { ok: boolean; me: string; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null }
+type Snapshot = { ok: boolean; me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null; remote?: Set<string> }
+type Motion = Pick<Snapshot, 'me' | 'now' | 'game' | 'emotes'> & {
+  motion: ([string] | [string, number, number, number])[]
+}
+
+function updateMotion(prev: Snapshot, delta: Motion): Snapshot {
+  const positions = new Map(delta.motion.map(row => [row[0], row]))
+  const remote = new Set<string>()
+  const players = prev.players.map(p => {
+    if (p.id === prev.me) return p
+    const row = positions.get(p.id)
+    if (!row) return p.online ? { ...p, online: false } : p
+    if (row.length === 1) {
+      remote.add(p.id)
+      return p.online ? p : { ...p, online: true }
+    }
+    return { ...p, online: true, x: row[1], z: row[2], dir: row[3] }
+  })
+  return { ...prev, players, remote, now: delta.now, game: delta.game, emotes: delta.emotes }
+}
 
 // 单指摇杆：手指按下处就是摇杆中心，拖动方向即移动方向；轻点不拖动则视为点选角色
 function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: number, y: number) => void) {
@@ -107,10 +127,12 @@ export function HallGame() {
   const [guideOpen, setGuideOpen] = useState(false)
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
+  const rosterVersion = useRef<number | undefined>(undefined)
+  const playing = useRef(false)
   const pendingEmote = useRef<string | undefined>(undefined)
   const greeted = useRef(new Set<string>())
   const [game, setGame] = useState<GameView | null>(null)
-  const closedGames = useRef(new Set<string>())
+  const [closedGame, setClosedGame] = useState<string | null>(null)
 
   const [meeting, setMeeting] = useState<Place | null>(null)
   const players = useMemo(() => {
@@ -119,15 +141,13 @@ export function HallGame() {
   }, [snapshot, meeting, invites])
 
   // 对局状态：大厅每次同步都会带上；本地落子的结果可能比正在路上的同步更新，所以取步数更多的那份
-  useEffect(() => {
-    if (!snapshot) return
-    const s = snapshot.game ?? null
+  const receiveGame = useCallback((s?: GameView | null) => {
     setGame((prev) => {
       if (!s) return prev && prev.status === 'done' ? prev : null
       if (!prev || prev.id !== s.id) return s
       return s.moves > prev.moves || (s.moves === prev.moves && s.updated >= prev.updated) ? s : prev
     })
-  }, [snapshot])
+  }, [])
   const shownEnd = useRef(new Set<string>())
   useEffect(() => {
     if (!game || shownEnd.current.has(game.id)) return
@@ -135,10 +155,10 @@ export function HallGame() {
     if (msg) {
       shownEnd.current.add(game.id)
       if (game.status !== 'cancelled' || game.b === userId) toast.info(msg)
-      setGame(null)
     }
   }, [game, userId])
-  const arenaOpen = !!game && (game.status === 'playing' || game.status === 'done') && !closedGames.current.has(game.id)
+  const arenaOpen = !!game && (game.status === 'playing' || game.status === 'done') && closedGame !== game.id
+  useEffect(() => { playing.current = game?.status === 'playing' || game?.status === 'pending' }, [game])
   useEffect(() => { engine.current?.setPaused(arenaOpen) }, [arenaOpen])
   const nameOf = useCallback((id: string) => snapshot?.players.find((p) => p.id === id)?.name ?? teamName(id), [snapshot, teamName])
 
@@ -157,7 +177,16 @@ export function HallGame() {
   useEffect(() => {
     if (!snapshot) return
     const skew = snapshot.now ? Date.now() - snapshot.now : 0
-    engine.current?.setPlayers(players, snapshot.me, snapshot.emotes.map(e => ({ ...e, at: e.at + skew, key: e.at })), !!meeting)
+    const pose = engine.current?.myPose() ?? players.find(p => p.id === snapshot.me)
+    let visible = players
+    if (pose && !meeting) {
+      const room = roomAt(pose.x, pose.z)
+      const distance = (p: HallPlayer) => (p.x - pose.x) ** 2 + (p.z - pose.z) ** 2
+      const nearby = players.filter(p => p.id !== snapshot.me && !snapshot.remote?.has(p.id) && roomAt(p.x, p.z) === room)
+        .sort((a, b) => Number(b.online) - Number(a.online) || distance(a) - distance(b)).slice(0, 15)
+      visible = [...players.filter(p => p.id === snapshot.me), ...nearby]
+    }
+    engine.current?.setPlayers(visible, snapshot.me, snapshot.emotes.map(e => ({ ...e, at: e.at + skew, key: e.at })), !!meeting)
   }, [players, snapshot, meeting])
 
   const exitMeeting = useCallback(() => {
@@ -197,8 +226,10 @@ export function HallGame() {
     let eng: HallEngine | null = null
     ;(async () => {
       try {
-        const [{ HallEngine }, r] = await Promise.all([import('./hall-engine'), fetch('/api/hall', { cache: 'no-store' })])
-        const s = (await r.json()) as Snapshot
+        const { HallEngine } = await import('./hall-engine')
+        if (!alive || !host.current) return
+        const scene = places.find(p => location.hash === '#meet-' + p.scenes[0][0])?.scenes[0][0]
+        const s = await post('/api/hall', { type: 'enter', scene }) as unknown as Snapshot
         if (!alive || !host.current) return
         if (!s.ok) throw new Error(s.error)
         eng = new HallEngine(host.current, {
@@ -210,6 +241,8 @@ export function HallGame() {
           onDoor: () => { exitMeeting(); setTimeout(() => sync.current(), 50) },
         })
         engine.current = eng
+        rosterVersion.current = s.version
+        receiveGame(s.game)
         setSnapshot(s)
         setStatus('ready')
       } catch (e) {
@@ -224,30 +257,50 @@ export function HallGame() {
       eng?.dispose()
       engine.current = null
     }
-  }, [exitMeeting])
+  }, [exitMeeting, receiveGame])
 
-  // 位置同步：每 0.5 秒上报自己的位置并取回其他人的最新位置
+  // 每半秒检测移动，静止时只发低频心跳。传送、表情和对局不等空闲周期。
   useEffect(() => {
     if (status !== 'ready') return
     let busy = false
-    const tick = async () => {
+    let active = true
+    let last: ReturnType<HallEngine['myPose']> = null
+    let lastSent = 0
+    const tick = async (force = false) => {
       const pose = engine.current?.myPose()
-      if (!pose || busy || document.visibilityState !== 'visible') return
+      if (!active || !pose || busy || document.visibilityState !== 'visible') return
+      const still = last && last.x === pose.x && last.z === pose.z && last.dir === pose.dir
+      if (!force && still && !playing.current && !pendingEmote.current && performance.now() - lastSent < IDLE_MS) return
       busy = true
+      lastSent = performance.now()
       const emote = pendingEmote.current
       pendingEmote.current = undefined
-      const r = await post('/api/hall', { type: 'move', ...pose, emote })
+      const r = await post('/api/hall', { type: 'move', ...pose, emote, version: rosterVersion.current })
       busy = false
-      if (r.ok) setSnapshot(r as unknown as Snapshot)
+      if (!active || !r.ok) return
+      last = pose
+      receiveGame(r.game as GameView | null)
+      if (Array.isArray(r.motion)) {
+        const delta = r as unknown as Motion
+        setSnapshot(prev => prev && prev.me === delta.me ? updateMotion(prev, delta) : prev)
+      } else {
+        const full = r as unknown as Snapshot
+        rosterVersion.current = full.version
+        setSnapshot(full)
+      }
     }
-    sync.current = () => void tick()
-    const t = setInterval(tick, SYNC_MS)
+    const refresh = () => void tick(true)
+    sync.current = refresh
+    document.addEventListener('visibilitychange', refresh)
+    const t = setInterval(() => void tick(), SYNC_MS)
     // 离开页面时告诉服务端下线；关闭标签页的情况由服务端 12 秒无心跳自动判定离线
     return () => {
+      active = false
+      document.removeEventListener('visibilitychange', refresh)
       clearInterval(t)
       void post('/api/hall', { type: 'leave' })
     }
-  }, [status])
+  }, [status, receiveGame])
 
   const onTap = useCallback((x: number, y: number) => {
     if (engine.current?.pickAgent(x, y)) {
@@ -274,6 +327,7 @@ export function HallGame() {
   function emote(id: string) {
     engine.current?.emote(id)
     pendingEmote.current = id
+    sync.current()
   }
 
   function greet(p: HallPlayer) {
@@ -313,7 +367,7 @@ export function HallGame() {
 
       {game?.status === 'pending' && <GameInviteCard game={game} me={userId} nameOf={nameOf} onAct={gameAct} />}
       {arenaOpen && game && <GomokuArena game={game} me={userId} players={players} nameOf={nameOf} onAct={gameAct}
-        onClose={() => { closedGames.current.add(game.id); setGame(null) }} />}
+        onClose={() => { setClosedGame(game.id); setGame(null) }} />}
 
       {nearPlayer && !meeting && !selected ? (
         <button type='button' className='hall-interact' onClick={() => { engine.current?.focus(nearPlayer.id); setSelected(nearPlayer.id) }}>

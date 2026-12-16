@@ -321,9 +321,7 @@ export class HallEngine {
   private add(p: HallPlayer, key: string) {
     const char = buildCharacter(p.figure)
     // 离线同学的位置是服务端按账号算出来的，可能落在家具上，这里推到最近的空地
-    // 自己每次进入大厅都从中央广场出发
-    const start = p.id === this.me ? spawnOf('plaza') : p
-    const spot = freeSpot(start.x, start.z, this.world.colliders, this.world.boundsAt(start.x, start.z))
+    const spot = freeSpot(p.x, p.z, this.world.colliders, this.world.boundsAt(p.x, p.z))
     char.root.position.set(spot.x, 0, spot.z)
     char.root.rotation.y = p.dir
     char.root.traverse((o) => (o.userData.id = p.id))

@@ -1,7 +1,9 @@
 import { FigureSchema, type Figure, type HallPlayer } from '../figure'
-import { ALL_PLACES } from '../hall-zones'
+import { ALL_PLACES, inside, roomAt, spawnOf } from '../hall-zones'
+import { chooseSpawn } from '../hall-spawn'
+import { places } from '../meeting-places'
 import { avatarUrl } from './avatar'
-import { allNames, allProfiles, getDb, readShared } from './db'
+import { allNames, allProfiles, bump, getDb, readShared, tx, version } from './db'
 
 // 形象与大厅位置单独存表，不改动原有的 profiles 数据结构
 let ready = false
@@ -29,6 +31,7 @@ export function getFigure(email: string): Figure | null {
 export function saveFigure(email: string, f: Figure) {
   db().prepare('INSERT INTO figures (email, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
     .run(email, JSON.stringify(f), Date.now())
+  bump()
 }
 
 export function savePresence(email: string, x: number, z: number, dir: number, emote?: string) {
@@ -61,7 +64,37 @@ function homeSpot(id: string) {
 
 type Row = { email: string; x: number; z: number; dir: number; emote: string | null; emote_at: number | null; at: number }
 
-export type HallSnapshot = { me: string; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now: number }
+function activeOthers(me: string, banned: Set<string>, now: number) {
+  const rows = db().prepare('SELECT * FROM presence WHERE at > ? AND email <> ?').all(now - ONLINE_MS, me) as Row[]
+  return rows.filter(p => !banned.has(p.email))
+}
+
+export function enterHall(me: string, scene?: number) {
+  const place = places.find(p => p.scenes[0][0] === scene)
+  // 先取得写锁再计数，让下一个进入者能看到本次分配。
+  tx(() => {
+    const spot = place
+      ? (place.room ? inside(place.room) : spawnOf(place.zone))
+      : chooseSpawn(activeOthers(me, new Set(readShared().banned), Date.now()))
+    savePresence(me, spot.x, spot.z, Math.PI / 4)
+  })
+}
+
+// 名册未变时只同步在线状态、同一场景内的坐标和短时表情。
+export function hallMotion(me: string, x: number, z: number, banned: string[]) {
+  const now = Date.now()
+  const room = roomAt(x, z)
+  const emotes: HallSnapshot['emotes'] = []
+  const motion = activeOthers(me, new Set(banned), now).map(p => {
+    if (p.emote && p.emote_at && now - p.emote_at < 4000) {
+      emotes.push({ id: p.email, emote: p.emote, at: p.emote_at })
+    }
+    return roomAt(p.x, p.z) === room ? [p.email, p.x, p.z, p.dir] as const : [p.email] as const
+  })
+  return { me, now, motion, emotes }
+}
+
+export type HallSnapshot = { me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now: number }
 
 // 只返回大厅需要的公开字段：不含班级、邮箱以外的隐私信息；被封禁的账号不出现在大厅
 export function hallSnapshot(me: string): HallSnapshot {
@@ -101,5 +134,5 @@ export function hallSnapshot(me: string): HallSnapshot {
     })
     if (pr?.emote && pr.emote_at && now - pr.emote_at < 4000) emotes.push({ id, emote: pr.emote, at: pr.emote_at })
   }
-  return { me, players, emotes, now }
+  return { me, players, emotes, now, version: version() }
 }
