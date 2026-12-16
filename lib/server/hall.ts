@@ -1,5 +1,6 @@
 import { FigureSchema, type Figure, type HallPlayer } from '../figure'
 import { ALL_PLACES } from '../hall-zones'
+import { avatarUrl } from './avatar'
 import { allNames, allProfiles, getDb, readShared } from './db'
 
 // 形象与大厅位置单独存表，不改动原有的 profiles 数据结构
@@ -88,7 +89,7 @@ export function hallSnapshot(me: string): HallSnapshot {
       mbti: p.mbti,
       zodiac: p.zodiac,
       tags: [...new Set(tags)].slice(0, 6),
-      avatar: p.avatar,
+      avatar: avatarUrl(id, p.avatar),
       figure: fig?.success ? fig.data : null,
       online,
       ...spot,

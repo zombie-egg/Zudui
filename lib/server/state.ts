@@ -1,6 +1,7 @@
 import type { Who } from '../actions'
 import { hasBasicProfile } from '../onboarding'
 import { EMPTY_SHARED, type Profile, type Shared } from '../team'
+import { withAvatarUrl } from './avatar'
 import { allNames, allProfiles, getProfile, getUser, linkedOf, readShared, version } from './db'
 
 export type ClientState = {
@@ -29,7 +30,7 @@ export function buildState(email: string | null): ClientState {
   const s = readShared()
   const profiles = allProfiles()
   for (const [id, profile] of Object.entries(profiles)) {
-    if (id !== me.email) profiles[id] = { ...profile, className: undefined, tagOnboardingDone: undefined }
+    if (id !== me.email) profiles[id] = withAvatarUrl(id, { ...profile, className: undefined, tagOnboardingDone: undefined })
   }
   return {
     version: version(),
@@ -38,6 +39,8 @@ export function buildState(email: string | null): ClientState {
     profiles,
     shared: {
       ...s,
+      // 邀请里存的是发布时的资料快照，头像同样换成图片地址
+      mine: s.mine.map((i) => ({ ...i, profile: withAvatarUrl(i.authorId ?? i.author, i.profile) })),
       messages: email ? s.messages.filter((m) => m.from === email || m.to === email) : [],
       notices: email ? s.notices.filter((n) => n.to === email) : [],
     },
