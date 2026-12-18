@@ -1,0 +1,112 @@
+.hall-activity-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.hall-activity-links .hall-basketball-link { background: #e8a06b; color: #392616 }
+.basketball-screen {
+  --court-ink: #262e28;
+  --court-paper: #fbf7eb;
+  --court-green: #345b46;
+  --court-line: #3f3b32;
+  position: absolute; inset: 0; z-index: 20; overflow: hidden;
+  color: var(--court-ink); touch-action: none;
+  background: linear-gradient(180deg, #1f291d45, transparent 27%, transparent 68%, #1f291d55);
+  user-select: none;
+}
+.basketball-top {
+  position: absolute; top: calc(env(safe-area-inset-top) + 12px); left: 12px; right: 12px;
+  margin-inline: auto; max-width: 720px; min-height: 48px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  padding: 3px 8px 3px 3px; border: 2px solid var(--court-line); background: var(--court-paper);
+  box-shadow: 0 3px 0 #40372dcc;
+}
+.basketball-top h2 { font-size: clamp(16px, 4vw, 22px); font-weight: 850; margin: 0; white-space: nowrap }
+.basketball-screen button, .basketball-invitation button {
+  touch-action: none; cursor: pointer; font-weight: 800; line-height: 1.2;
+}
+.basketball-screen button:focus-visible, .basketball-invitation button:focus-visible {
+  outline: 3px solid #f1b45c; outline-offset: 3px;
+}
+.basketball-screen button:active, .basketball-invitation button:active { transform: translateY(2px) }
+.basketball-screen button:disabled, .basketball-invitation button:disabled { opacity: .6; cursor: default }
+.basketball-top button {
+  justify-self: start; display: inline-flex; align-items: center; gap: 3px;
+  min-height: 44px; padding: 0 7px; text-align: left; font-size: 13px; white-space: nowrap;
+}
+.basketball-top button svg { width: 16px; height: 16px }
+.basketball-venue { justify-self: end; font-size: 11px; color: #555c4b; white-space: nowrap }
+.basketball-card {
+  position: absolute; bottom: calc(env(safe-area-inset-bottom) + 16px); left: 12px; right: 12px;
+  max-width: 416px; margin-inline: auto; max-height: min(560px, 56vh); overflow-y: auto; touch-action: pan-y;
+  border: 2px solid var(--court-line); background: var(--court-paper); padding: 15px;
+  box-shadow: 0 4px 0 #40372dcc, 0 16px 45px -12px #28261966;
+  display: grid; gap: 8px;
+}
+.basketball-card h3 { font-size: 19px; font-weight: 850; margin: 0 0 2px }
+.basketball-card p { font-size: 14px; margin: 0; color: #535b4b }
+.basketball-card button {
+  display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 10px 12px;
+  border: 1px solid #80765f; background: #fffdf5; text-align: left;
+}
+.basketball-card button:first-of-type { background: #e8a46d; border-color: #67452a }
+.basketball-card button small { display: block; font-size: 12px; font-weight: 600; margin-top: 3px }
+.basketball-card button svg { flex: 0 0 21px; width: 21px; height: 21px }
+.basketball-rivals { display: grid; gap: 4px; max-height: 185px; overflow-y: auto; touch-action: pan-y }
+.basketball-rivals button { justify-content: space-between; overflow-wrap: anywhere; touch-action: pan-y }
+.basketball-score {
+  position: absolute; top: calc(env(safe-area-inset-top) + 78px); left: 50%; transform: translateX(-50%);
+  display: flex; width: min(340px, calc(100% - 24px)); color: #fff9e9; background: #293b31;
+  border: 2px solid #222b22; box-shadow: 0 3px 0 #121b13ad;
+}
+.basketball-score div { flex: 1; min-width: 0; padding: 6px 5px 5px; display: grid; gap: 2px; text-align: center }
+.basketball-score div + div { border-left: 1px solid #ffffff29 }
+.basketball-score span { font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #e3e6d4 }
+.basketball-score strong { font-size: 24px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums }
+.basketball-score small { font-size: 12px; font-weight: 650 }
+.basketball-feedback {
+  position: absolute; top: calc(env(safe-area-inset-top) + 144px); left: 50%; transform: translateX(-50%);
+  margin: 0; padding: 5px 10px; max-width: calc(100% - 24px); width: max-content;
+  background: var(--court-paper); border: 1px solid var(--court-line); font-size: 13px; font-weight: 750;
+}
+.basketball-controls {
+  position: absolute; bottom: calc(env(safe-area-inset-bottom) + 22px);
+  left: max(16px, calc((100% - 640px) / 2)); right: max(16px, calc((100% - 640px) / 2));
+  display: flex; justify-content: space-between; align-items: end; pointer-events: none;
+}
+.basketball-hand, .basketball-action { pointer-events: auto; touch-action: none }
+.basketball-hand {
+  width: 96px; height: 96px; display: grid; place-items: center; border-radius: 50%;
+  background: #fcf0cf91; border: 2px solid #fcf0cfb0; box-shadow: 0 4px 20px #352d2340;
+}
+.basketball-hand span { display: block; width: 42px; height: 42px; border-radius: 50%; background: #ffefcc; border: 2px solid #785e42; box-shadow: 0 3px 0 #64482b55; pointer-events: none }
+.basketball-action { width: min(150px, 44vw); display: grid; justify-items: end; gap: 7px; color: #fdf5e1 }
+.basketball-shoot {
+  width: 88px; height: 64px; display: grid; justify-items: center; place-content: center; gap: 2px;
+  border: 2px solid #633917; border-radius: 16px; background: #f2a35d; color: #3e2918; box-shadow: 0 4px 0 #633917;
+  font-size: 14px;
+}
+.basketball-shoot svg { width: 24px; height: 24px }
+.basketball-shoot[aria-disabled="true"] { background: #f4e4cc; color: #60594b }
+.basketball-meter { height: 12px; border: 1px solid #fff4d6; width: 100%; overflow: hidden; position: relative; background: #29392ef2; border-radius: 99px }
+.basketball-green { position: absolute; inset-block: 0; background: #78ba83 }
+.basketball-needle { position: absolute; inset-block: 0; width: 3px; margin-left: -1px; background: #fffdf3; box-shadow: 0 0 4px #312a1f }
+.basketball-hint { padding: 3px 5px; font-size: 11px; background: #2a372d; border-radius: 4px }
+.basketball-invitation {
+  position: absolute; z-index: 14; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 177px);
+  max-width: 420px; margin-inline: auto; padding: 8px; border: 2px solid #49372a; background: #fff7e1; color: #302c24;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 3px 0 #49372a;
+}
+.basketball-invitation strong, .basketball-invitation small { display: block; overflow-wrap: anywhere }
+.basketball-invitation small { font-size: 11px; color: #605849 }
+.basketball-invitation div:last-child { display: flex; gap: 4px; flex-shrink: 0 }
+.basketball-invitation button { min-height: 44px; min-width: 45px; padding: 4px; background: #f2ded0; font-size: 13px }
+.basketball-invitation button:first-child { background: #e8a46d }
+.basketball-screen .basketball-invitation { top: calc(env(safe-area-inset-top) + 72px) }
+.basketball-result { text-align: center; justify-items: center }
+.basketball-result > svg { width: 33px; height: 33px; color: #ac5a28 }
+.basketball-result button { justify-self: stretch; justify-content: center }
+.basketball-confirm { position: absolute; inset: 0; z-index: 25; background: #28292088 }
+@media (orientation: landscape) and (max-height: 515px) {
+  .basketball-top { max-width: 420px }
+  .basketball-score { top: calc(env(safe-area-inset-top) + 70px); width: 235px }
+  .basketball-feedback { top: calc(env(safe-area-inset-top) + 126px) }
+  .basketball-hand { width: 82px; height: 82px }
+  .basketball-controls { bottom: calc(env(safe-area-inset-bottom) + 10px) }
+}

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isEmote } from '@/lib/emoji'
 import { WORLD } from '@/lib/hall-zones'
 import { hasBasicProfile } from '@/lib/onboarding'
+import { currentBasketball } from '@/lib/server/basketball'
 import { getProfile, readShared, version } from '@/lib/server/db'
 import { currentGame } from '@/lib/server/gomoku'
 import { enterHall, hallMotion, hallSnapshot, leaveHall, savePresence } from '@/lib/server/hall'
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   if (a.type === 'enter') {
     if (!allow(`enter:${m.me.email}`, 30, 60e3)) return fail('进入太频繁，请稍后再试', 429)
     enterHall(m.me.email, a.scene)
-    return Response.json({ ok: true, ...hallSnapshot(m.me.email), game: currentGame(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
+    return Response.json({ ok: true, ...hallSnapshot(m.me.email), game: currentGame(m.me.email), basketball: currentBasketball(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
   }
   if (a.type === 'leave') {
     leaveHall(m.me.email)
@@ -54,5 +55,5 @@ export async function POST(req: Request) {
   const zz = Math.max(WORLD.minZ, Math.min(WORLD.maxZ, a.z))
   savePresence(m.me.email, x, zz, a.dir, a.emote)
   const state = a.version === version() ? hallMotion(m.me.email, x, zz, m.banned) : hallSnapshot(m.me.email)
-  return Response.json({ ok: true, ...state, game: currentGame(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ ok: true, ...state, game: currentGame(m.me.email), basketball: currentBasketball(m.me.email) }, { headers: { 'Cache-Control': 'no-store' } })
 }

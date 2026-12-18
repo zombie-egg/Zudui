@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { post } from '@/lib/auth'
+import type { Match as BasketballMatch } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
 import type { GameView } from '@/lib/gomoku'
 import { meetingPlace, meetingPlayers, places, type Place } from '@/lib/meeting-places'
@@ -17,11 +18,12 @@ import { AgentSheet, HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, Zo
 import { ClassicGuide } from './classic-guide'
 import { EmojiPicker } from './emoji-picker'
 import { GameInviteCard, GomokuArena } from './gomoku-arena'
+import { BasketballCourt, BasketballInvitation } from './basketball-court'
 
 const SYNC_MS = 500
 const IDLE_MS = 2000
 
-type Snapshot = { ok: boolean; me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null; remote?: Set<string> }
+type Snapshot = { ok: boolean; me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null; basketball?: BasketballMatch | null; remote?: Set<string> }
 type Motion = Pick<Snapshot, 'me' | 'now' | 'game' | 'emotes'> & {
   motion: ([string] | [string, number, number, number])[]
 }
@@ -133,6 +135,9 @@ export function HallGame() {
   const greeted = useRef(new Set<string>())
   const [game, setGame] = useState<GameView | null>(null)
   const [closedGame, setClosedGame] = useState<string | null>(null)
+  const [basketball, setBasketball] = useState<BasketballMatch | null>(null)
+  const [courtOpen, setCourtOpen] = useState(false)
+  const [closedBasketball, setClosedBasketball] = useState<string | null>(null)
 
   const [meeting, setMeeting] = useState<Place | null>(null)
   const players = useMemo(() => {
@@ -158,6 +163,9 @@ export function HallGame() {
     }
   }, [game, userId])
   const arenaOpen = !!game && (game.status === 'playing' || game.status === 'done') && closedGame !== game.id
+  const courtMatch = basketball?.id !== closedBasketball ? basketball : null
+  const courtHasMatch = courtMatch?.status === 'playing' || (courtMatch?.status === 'done' && courtMatch.reason !== 'expired' && courtMatch.reason !== 'declined')
+  const playingBasketball = status === 'ready' && !arenaOpen && (courtOpen || courtHasMatch)
   useEffect(() => { playing.current = game?.status === 'playing' || game?.status === 'pending' }, [game])
   useEffect(() => { engine.current?.setPaused(arenaOpen) }, [arenaOpen])
   const nameOf = useCallback((id: string) => snapshot?.players.find((p) => p.id === id)?.name ?? teamName(id), [snapshot, teamName])
@@ -166,6 +174,12 @@ export function HallGame() {
     const r = await post('/api/game', body)
     if (r.ok && r.game) setGame(r.game as GameView)
     else if (!r.ok) toast.error(r.error ?? '操作失败')
+  }
+
+  async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string) {
+    const r = await post('/api/basketball', type === 'invite' ? { type, to: value } : { type, id: value })
+    if (r.ok && r.match) setBasketball(r.match as BasketballMatch)
+    else if (!r.ok) toast.error(r.error ?? '篮球邀请暂时无法处理')
   }
 
   function challenge(p: HallPlayer) {
@@ -243,6 +257,7 @@ export function HallGame() {
         engine.current = eng
         rosterVersion.current = s.version
         receiveGame(s.game)
+        setBasketball(s.basketball ?? null)
         setSnapshot(s)
         setStatus('ready')
       } catch (e) {
@@ -280,6 +295,7 @@ export function HallGame() {
       if (!active || !r.ok) return
       last = pose
       receiveGame(r.game as GameView | null)
+      setBasketball((r.basketball as BasketballMatch | null) ?? null)
       if (Array.isArray(r.motion)) {
         const delta = r as unknown as Motion
         setSnapshot(prev => prev && prev.me === delta.me ? updateMotion(prev, delta) : prev)
@@ -357,7 +373,9 @@ export function HallGame() {
         <Button variant='outline' onClick={() => router.replace('/lobby')}>先看组队列表</Button>
       </div>}
 
-      <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={() => setGuideOpen(true)} />
+      {!playingBasketball && <>
+      <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={() => setGuideOpen(true)}
+        onBasketball={status === 'ready' && !arenaOpen && (meeting?.zone === '运动搭子' || zone === '运动搭子') ? () => setCourtOpen(true) : undefined} />
 
       {status === 'ready' && !meeting && me && !me.figure && (
         <button type='button' className='hall-tip' onClick={() => setMeOpen(true)}>你现在是小灰人，点这里装扮自己的形象 →</button>
@@ -366,6 +384,8 @@ export function HallGame() {
       {!arenaOpen && <EmojiPicker onPick={emote} />}
 
       {game?.status === 'pending' && <GameInviteCard game={game} me={userId} nameOf={nameOf} onAct={gameAct} />}
+      {!arenaOpen && courtMatch?.status === 'pending' && <BasketballInvitation match={courtMatch} me={userId}
+        name={nameOf(courtMatch.a === userId ? courtMatch.b : courtMatch.a)} action={basketballAct} />}
       {arenaOpen && game && <GomokuArena game={game} me={userId} players={players} nameOf={nameOf} onAct={gameAct}
         onClose={() => { setClosedGame(game.id); setGame(null) }} />}
 
@@ -396,6 +416,12 @@ export function HallGame() {
       <AgentSheet open={agentOpen} onClose={() => setAgentOpen(false)} />
       {guideOpen && <ClassicGuide onClose={() => setGuideOpen(false)}
         onMatch={enterMeeting} />}
+      </>}
+      {playingBasketball && <BasketballCourt engine={engine} me={userId}
+        players={snapshot?.players ?? players} match={courtMatch} action={basketballAct} onClose={() => {
+          setClosedBasketball(courtMatch?.id ?? null)
+          setCourtOpen(false)
+        }} />}
     </div>
   )
 }

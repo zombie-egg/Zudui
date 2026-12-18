@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  IconBell, IconChartBar, IconCompass, IconFolder, IconHandFinger, IconList, IconMap, IconLogout, IconMessageCircle, IconPlus,
+  IconBallBasketball, IconBell, IconChartBar, IconCompass, IconFolder, IconHandFinger, IconList, IconMap, IconLogout, IconMessageCircle, IconPlus,
   IconShirt, IconSparkles, IconSwords, IconUserCircle, IconUsers,
 } from '@tabler/icons-react'
 
@@ -25,7 +25,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { FigureEditor } from './figure-editor'
 
 // 顶部：组队大厅 / 一键匹配 / 发起组队 + 个人头像，下面一行是场所传送栏
-export function HallTop({ meeting, zone, online, total, onPublish, onMe, onTeleport, onGuide, guideReady }: {
+export function HallTop({ meeting, zone, online, total, onPublish, onMe, onTeleport, onGuide, guideReady, onBasketball }: {
   meeting: Place | null
   zone: ZoneId | null
   online: number
@@ -35,6 +35,7 @@ export function HallTop({ meeting, zone, online, total, onPublish, onMe, onTelep
   onTeleport: (id: ZoneId) => void
   onGuide: () => void
   guideReady: boolean
+  onBasketball?: () => void
 }) {
   const { profile, userName, unread, unreadMessages } = useTeam()
   const badge = unread + unreadMessages
@@ -55,9 +56,14 @@ export function HallTop({ meeting, zone, online, total, onPublish, onMe, onTelep
           {badge > 0 && <span className='hall-me-dot' aria-hidden='true'>{badge > 99 ? '99+' : badge}</span>}
         </button>
       </div>
-      <button type='button' className='hall-guide-link' disabled={!guideReady} onClick={onGuide}>
-        <IconMap aria-hidden='true' />云游黎安
-      </button>
+      <div className='hall-activity-links'>
+        <button type='button' className='hall-guide-link' disabled={!guideReady} onClick={onGuide}>
+          <IconMap aria-hidden='true' />云游黎安
+        </button>
+        {onBasketball && <button type='button' className='hall-guide-link hall-basketball-link' onClick={onBasketball}>
+          <IconBallBasketball aria-hidden='true' />打篮球
+        </button>}
+      </div>
       <div className='hall-places' role='group' aria-label='传送到场所'>
         {ALL_PLACES.map((p) => (
           <button key={p.id} type='button' aria-pressed={zone === p.id} onClick={() => onTeleport(p.id)}>

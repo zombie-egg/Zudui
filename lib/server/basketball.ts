@@ -1,0 +1,179 @@
+import { randomUUID } from 'node:crypto'
+
+import {
+  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, type Match,
+} from '../basketball'
+
+type Side = 0 | 1
+type Motion = { x: number; z: number }
+type Input = 'press' | 'release' | 'cancel'
+type Room = Omit<Match, 'ready'> & {
+  updated: number
+  expires: number
+  joined: number
+  motion: [Motion, Motion]
+  heartbeat: [number, number]
+  charge: [number | null, number | null]
+  requests: [{ start: number; count: number }, { start: number; count: number }]
+}
+
+const INVITE_MS = 45_000
+const DISCONNECT_MS = 16_000
+const MATCH_MS = 180_000
+const RESULT_MS = 25_000
+
+// 当前部署使用单个 Next.js 进程。比赛临时存在内存，避免高频写 SQLite。
+const runtime = globalThis as typeof globalThis & { zuduiBasketball?: Map<string, Room> }
+const rooms = runtime.zuduiBasketball ??= new Map()
+
+const rest = (): Motion => ({ x: 0, z: 0 })
+const opponent = (side: Side): Side => side === 0 ? 1 : 0
+const sideOf = (room: Room, id: string): Side => room.a === id ? 0 : 1
+const lookup = (me: string, id: string) => {
+  const room = rooms.get(id)
+  return room && (room.a === me || room.b === me) ? room : null
+}
+const view = ({ id, a, b, status, court, reason, joined }: Room): Match => ({
+  id, a, b, status, court, reason, ready: status === 'playing' && Date.now() >= joined,
+})
+
+function finish(room: Room, reason: Match['reason'], now: number, winner: Side | null = null) {
+  room.status = 'done'
+  room.reason = reason
+  room.expires = now + RESULT_MS
+  room.court.finished = true
+  room.court.winner = winner
+  room.court.players.forEach(p => { p.charging = false; p.moving = false })
+}
+
+function sweep(now: number) {
+  for (const [id, room] of rooms) {
+    if (room.expires > now) continue
+    if (room.status === 'done') rooms.delete(id)
+    else if (room.status === 'pending') finish(room, 'expired', now)
+    else {
+      const [a, b] = room.court.scores
+      finish(room, 'score', now, a === b ? null : a > b ? 0 : 1)
+    }
+  }
+}
+
+function advance(room: Room, now: number) {
+  if (room.status !== 'playing') return
+  const [a, b] = room.heartbeat.map(t => now - t > DISCONNECT_MS)
+  if (a || b) {
+    finish(room, 'offline', now, a && b ? null : a ? 1 : 0)
+    return
+  }
+  let cursor = Math.max(room.updated, now - DISCONNECT_MS)
+  const court = room.court
+  while (cursor < now && !court.finished) {
+    const next = Math.min(now, cursor + 40)
+    const dt = (next - cursor) / 1000
+    const turn = court.turn
+    for (const i of [0, 1] as const) {
+      if (next - room.heartbeat[i] < 550) moveOnCourt(court, i, room.motion[i], dt, false)
+      else court.players[i].moving = false
+    }
+    advanceCourt(court, dt, false)
+    if (turn !== court.turn) {
+      room.charge = [null, null]
+      room.motion = [rest(), rest()]
+    }
+    cursor = next
+  }
+  room.updated = now
+  if (court.finished) finish(room, 'score', now, court.winner)
+}
+
+function findMatch(me: string, now: number) {
+  let result: Room | null = null
+  for (const room of rooms.values()) {
+    if (room.a !== me && room.b !== me) continue
+    advance(room, now)
+    if (room.status !== 'done') return room
+    result = room
+  }
+  return result
+}
+
+export function currentBasketball(me: string) {
+  const now = Date.now()
+  sweep(now)
+  const room = findMatch(me, now)
+  return room ? view(room) : null
+}
+
+type Reply = { ok: true; match: Match } | { ok: false; error: string }
+const deny = (error: string): Reply => ({ ok: false, error })
+const reply = (room: Room): Reply => ({ ok: true, match: view(room) })
+
+export function inviteBasketball(me: string, to: string): Reply {
+  if (me === to) return deny('不能邀请自己')
+  const now = Date.now()
+  sweep(now)
+  const active = findMatch(me, now)
+  if (active && active.status !== 'done') return deny('你已有一场篮球赛或待确认的邀请')
+  const target = findMatch(to, now)
+  if (target && target.status !== 'done') return deny('对方正在处理另一场篮球赛')
+  const room: Room = {
+    id: randomUUID(), a: me, b: to, court: newCourt(false), status: 'pending',
+    updated: now, joined: 0, expires: now + INVITE_MS, heartbeat: [now, now],
+    motion: [rest(), rest()], charge: [null, null],
+    requests: [{ start: now, count: 0 }, { start: now, count: 0 }],
+  }
+  rooms.set(room.id, room)
+  return reply(room)
+}
+
+export function basketballDecision(me: string, id: string, type: 'accept' | 'decline' | 'leave'): Reply {
+  const now = Date.now()
+  sweep(now)
+  const room = lookup(me, id)
+  if (!room) return deny('球局已结束')
+  advance(room, now)
+  if (room.status === 'done') return reply(room)
+  if (type === 'leave') {
+    finish(room, room.status === 'pending' ? 'declined' : 'left', now, room.status === 'playing' ? opponent(sideOf(room, me)) : null)
+    return reply(room)
+  }
+  if (room.b !== me || room.status !== 'pending') return deny('这条邀请无法再处理')
+  if (type === 'decline') finish(room, 'declined', now)
+  else {
+    room.status = 'playing'
+    room.expires = now + MATCH_MS
+    room.joined = now + 1500
+    room.updated = room.joined
+    room.heartbeat = [now, now]
+  }
+  return reply(room)
+}
+
+export function basketballTick(me: string, id: string, motion: Motion, input?: Input): Reply {
+  const now = Date.now()
+  sweep(now)
+  const room = lookup(me, id)
+  if (!room || room.status === 'pending') return deny('球局已结束')
+  const side = sideOf(room, me)
+  const burst = room.requests[side]
+  if (now - burst.start >= 1000) {
+    burst.count = 0
+    burst.start = now
+  }
+  if (++burst.count > 18) return deny('同步太频繁')
+  advance(room, now)
+  if (room.status === 'done') return reply(room)
+  room.heartbeat[side] = now
+  if (now < room.joined) return reply(room)
+  room.motion[side] = motion
+  if (input === 'press' && room.charge[side] == null && chargeShot(room.court, side)) {
+    room.charge[side] = now
+  }
+  if (input === 'release' || input === 'cancel') {
+    const began = room.charge[side]
+    room.charge[side] = null
+    if (input === 'release' && began != null) releaseShot(room.court, side, Math.min(SHOT_MS * 1.3, now - began), false)
+    else cancelShot(room.court, side)
+  }
+  return reply(room)
+}
