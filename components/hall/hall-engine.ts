@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import type { HallPlayer } from '@/lib/figure'
-import { OUTDOOR, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
+import { OUTDOOR, ROOMS, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
 import { emojiOf } from '@/lib/emoji'
 import { buildCharacter, type Character } from './character'
+import { BasketballScene, type CourtFrame } from './basketball-scene'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
 import { buildWorld } from './world'
@@ -81,6 +82,8 @@ export class HallEngine {
   private agentTag: CSS2DObject
   private nearAgent = false
   private indoor = false
+  private basketball: BasketballScene | null = null
+  private courtTarget = new THREE.Vector3(ROOMS.gym.x, 0, ROOMS.gym.z - 2.2)
 
   constructor(private host: HTMLElement, private events: EngineEvents) {
     this.lowPower = (navigator.hardwareConcurrency ?? 8) <= 4
@@ -204,6 +207,7 @@ export class HallEngine {
   }
 
   private onKey = (e: KeyboardEvent) => {
+    if (this.basketball) return
     if (document.querySelector('dialog.classic-guide[open]')) return
     if (e.key !== 'e' && e.key !== 'E' && e.key !== 'Enter') return
     if ((e.target as HTMLElement)?.closest?.('input, textarea, button, [role="dialog"]')) return
@@ -252,7 +256,7 @@ export class HallEngine {
     if (!w || !h) return
     const aspect = w / h
     // 竖屏保持可见高度，横屏保持可见宽度，避免看到太多或太少
-    const viewH = aspect < 1 ? VIEW : VIEW * 0.85
+    const viewH = this.basketball ? Math.max(10, 8.8 / aspect) : aspect < 1 ? VIEW : VIEW * 0.85
     // 低分辨率画布按整数倍放大，每个像素块大小一致
     const scale = Math.max(1, Math.round(h / (viewH * PPU)))
     // 四周各多画 1 个像素，留给亚像素平移，平移时边缘不会露出空白
@@ -386,6 +390,28 @@ export class HallEngine {
     if (v) this.input.set(0, 0)
   }
 
+  showBasketball(frame: (dt: number) => CourtFrame) {
+    this.hideBasketball()
+    this.basketball = new BasketballScene(this.avatars.get(this.me)?.player.figure ?? null, frame)
+    this.scene.add(this.basketball.root)
+    this.input.set(0, 0)
+    this.resize()
+  }
+
+  hideBasketball() {
+    if (!this.basketball) return
+    this.basketball.dispose()
+    this.basketball = null
+    this.input.set(0, 0)
+    this.world.update(this.clock.getElapsed(), 0, this.camTarget.x, this.camTarget.z)
+    ;(this.scene.background as THREE.Color).set(this.indoor ? '#4a3a3c' : '#f6dcb8')
+    this.renderer.domElement.style.transform = ''
+    this.labels.domElement.style.visibility = this.paused ? 'hidden' : ''
+    for (const avatar of this.avatars.values()) avatar.char.root.visible = true
+    this.ring.visible = true
+    this.resize()
+  }
+
   /** 摇杆输入，x 右、y 下，长度 0–1 */
   setInput(x: number, y: number) {
     this.input.set(x, y)
@@ -465,6 +491,22 @@ export class HallEngine {
     if (this.paused) return
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.getElapsed()
+
+    if (this.basketball) {
+      const c = this.courtTarget
+      this.labels.domElement.style.visibility = 'hidden'
+      this.ring.visible = false
+      for (const avatar of this.avatars.values()) avatar.char.root.visible = false
+      ;(this.scene.background as THREE.Color).set('#e8e6d9')
+      this.camera.position.set(c.x + 4, c.y + 11, c.z + 20)
+      this.camera.lookAt(c.x, c.y + 0.95, c.z)
+      this.renderer.domElement.style.transform = ''
+      this.placeSun(c)
+      this.world.update(t, dt, c.x, c.z)
+      this.basketball.update(dt, t)
+      this.pixel.render(this.renderer, this.scene, this.camera)
+      return
+    }
 
     const me = this.avatars.get(this.me)
     if (me) {
@@ -600,6 +642,7 @@ export class HallEngine {
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.raf)
+    this.basketball?.dispose()
     this.ro.disconnect()
     window.removeEventListener('keydown', this.onKey)
     this.doorTag.element.remove()

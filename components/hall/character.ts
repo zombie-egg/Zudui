@@ -9,6 +9,7 @@ export type Character = {
   root: THREE.Group
   /** t 为秒，speed 为 0–1 的移动强度 */
   animate: (t: number, speed: number) => void
+  holdBall: (amount: number) => void
   dispose: () => void
 }
 
@@ -218,6 +219,10 @@ export function buildCharacter(figure: Figure | null): Character {
       head.rotation.z = Math.sin(t * 1.6) * 0.04 * (1 - speed)
       // 待机时偶尔眨眼：把头部整体微微点一下
       head.rotation.x = Math.sin(t * 0.9) * 0.03 * (1 - speed)
+    },
+    holdBall(amount) {
+      arms[0].rotation.x = -2.35 * amount
+      arms[1].rotation.x = -2.45 * amount
     },
     dispose() {
       for (const x of geos) x.dispose()
