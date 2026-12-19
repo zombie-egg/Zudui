@@ -54,6 +54,8 @@ export type Match = {
   status: 'pending' | 'playing' | 'done'
   court: Court
   ready: boolean
+  /** Only the two participants receive the other player's last live steering input. */
+  opponentMotion?: Point
   reason?: 'score' | 'left' | 'offline' | 'declined' | 'expired'
 }
 

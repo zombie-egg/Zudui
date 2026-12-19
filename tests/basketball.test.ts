@@ -316,6 +316,28 @@ test('服务器只允许持球人发起突破，双方看到相同位置和冷�
   assert.equal(currentBasketball(b)?.court.players[0].dashLeft, 0)
 })
 
+test('对手能立即读到启停和反向，过期方向不会残留或进入大厅快照', (t) => {
+  let now = 180_000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = startMatch('direction')
+  now += 1500
+  const read = () => {
+    const result = basketballTick(b, id, idle)
+    assert.ok(result.ok)
+    return result.match.opponentMotion
+  }
+  for (const x of [1, -1, 0, 0.5]) {
+    now += 85
+    const motion = { x, z: 0 }
+    basketballTick(a, id, motion)
+    assert.deepEqual(read(), motion)
+    assert.equal(currentBasketball(b)?.opponentMotion, undefined)
+  }
+  now += 560
+  assert.deepEqual(read(), idle)
+  assert.equal(basketballTick('unknown', id, idle).ok, false)
+})
+
 test('开场倒计时不消耗球权；服务器只补偿有限的按键延迟', (t) => {
   let now = 200_000
   t.mock.method(Date, 'now', () => now)

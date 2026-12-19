@@ -22,6 +22,7 @@ const DISCONNECT_MS = 16_000
 const MATCH_MS = 180_000
 const RESULT_MS = 25_000
 const JITTER_MS = 200
+const MOTION_TTL = 550
 
 // 当前部署使用单个 Next.js 进程。比赛临时存在内存，避免高频写 SQLite。
 const runtime = globalThis as typeof globalThis & { zuduiBasketball?: Map<string, Room> }
@@ -71,7 +72,7 @@ function advance(room: Room, now: number) {
     const dt = (next - cursor) / 1000
     const turn = court.turn
     for (const i of [0, 1] as const) {
-      if (next - room.heartbeat[i] < 550) moveOnCourt(court, i, room.motion[i], dt, false)
+      if (next - room.heartbeat[i] < MOTION_TTL) moveOnCourt(court, i, room.motion[i], dt, false)
       else court.players[i].moving = false
     }
     advanceCourt(court, dt, false)
@@ -186,5 +187,8 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
       releaseShot(room.court, side, Math.min(SHOT_MS * 1.3, duration), false)
     } else cancelShot(room.court, side)
   }
-  return reply(room)
+  // Give only this player a direction for interpolation, never publish inputs to the hall.
+  const other = opponent(side)
+  const opponentMotion = now - room.heartbeat[other] < MOTION_TTL ? room.motion[other] : rest()
+  return { ok: true, match: { ...view(room), opponentMotion } }
 }
