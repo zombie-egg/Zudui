@@ -7,6 +7,7 @@
   user-select:none; touch-action:none; font-variant-numeric:tabular-nums;
 }
 .basketball-screen[data-active=false] { background:linear-gradient(180deg,#04152299,transparent 23%,transparent 38%,#041624ce 80%) }
+.basketball-screen[data-selecting=true] { background:linear-gradient(180deg,#04152259,transparent 90px) }
 .basketball-screen button,.basketball-invitation button {
   cursor:pointer; font-weight:800; line-height:1.25; touch-action:manipulation;
   transition:background-color .14s,transform .12s;
@@ -43,6 +44,7 @@
   border-radius:14px; border:1px solid #b8efff20; background:#1a3c50; color:white;
   font-size:16px; text-align:left; touch-action:pan-y;
 }
+.basketball-screen .basketball-card > button { transition-property:transform }
 .basketball-card button small { display:block; font-size:12px; color:#c3d6de; font-weight:500; line-height:1.45; margin-top:4px }
 .basketball-card button svg { flex:none; width:24px; height:24px; color:var(--mint); stroke-width:1.8 }
 .basketball-card .basketball-feature, .basketball-card:not([data-menu=true]) > button:first-of-type {
@@ -61,10 +63,33 @@
 .basketball-card .basketball-selected small { color:var(--mint); margin-top:1px }
 .basketball-card .basketball-selected svg:last-child { width:18px }
 .basketball-card em { font-size:12px; color:#c2dce5; font-weight:600; font-style:normal; margin-left:3px }
-.basketball-roster { display:grid; gap:8px }
-.basketball-roster button[aria-pressed=true] { border-color:var(--mint); background:#144753 }
-.basketball-roster button > svg:last-child { margin-left:auto; width:18px }
-.basketball-screen .basketball-card button .basketball-jersey { width:41px; height:45px; filter:drop-shadow(0 3px 4px #00152360) }
+.basketball-screen .basketball-card[data-roster=true] {
+  height:330px; grid-template-rows:auto minmax(124px,1fr) auto auto; gap:9px;
+  border-color:#b8efff42; box-shadow:0 -12px 40px #04131f56;
+}
+.basketball-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.basketball-screen .basketball-roster button {
+  position:relative; display:flex; flex-direction:column; justify-content:center;
+  align-items:center; gap:3px; padding:3px; font-size:13px; border-radius:12px; background:#17364a;
+}
+.basketball-screen .basketball-roster button[aria-pressed=true] {
+  border-color:var(--mint); background:#144753; color:var(--mint); box-shadow:inset 0 0 0 1px var(--mint);
+}
+.basketball-card .basketball-roster button > svg:last-child {
+  position:absolute; top:5px; right:5px; width:15px; height:15px; stroke-width:3;
+}
+.basketball-screen .basketball-card .basketball-jersey { width:41px; height:45px; filter:drop-shadow(0 3px 4px #00152360) }
+.basketball-screen .basketball-roster button .basketball-jersey { width:33px; height:36px }
+.basketball-card[data-roster=true] > button { justify-content:center }
+.basketball-card p.basketball-bio { min-height:38px; font-size:13px; line-height:19px; margin:0 2px }
+.basketball-vs { display:flex; align-items:center; gap:8px; padding:9px; background:#061b2caa; border-radius:14px }
+.basketball-vs i { flex:1; text-align:center; font:bold italic 18px Arial,sans-serif; color:#98c3ce }
+.basketball-vs select {
+  min-height:44px; min-width:106px; color:white; font-weight:750; font-size:15px; padding:0 8px;
+  border:1px solid #94e5ec63; border-radius:10px; background:#1a3c50; appearance:auto;
+}
+.basketball-card p.basketball-matchup { font-size:13px; margin:0 2px 3px; line-height:1.5 }
+.basketball-matchup[data-special=true] { color:#ffdb88 }
 .basketball-card .basketball-help { grid-column:1/-1; font-size:12px; line-height:1.5; margin:0 2px }
 .basketball-card .basketball-feature svg,.basketball-card:not([data-menu=true]) > button:first-of-type svg { color:inherit }
 .basketball-card .basketball-feature small,.basketball-card:not([data-menu=true]) > button:first-of-type small { color:#104b4e }
@@ -88,6 +113,8 @@
   font-size:13px; font-weight:800; line-height:1.35; box-shadow:0 3px 10px #01182330;
 }
 .basketball-feedback[data-good=true] { background:var(--mint); color:var(--navy) }
+.basketball-feedback[data-turnover] { color:#fff; background:#7f3446; border:1px solid #ffc6bb }
+.basketball-feedback[data-turnover][data-good=true] { color:#251746; background:#ffda72; border-color:#ffecad }
 .basketball-controls {
   position:absolute; bottom:calc(var(--pad) + 16px); inset-inline:max(20px,calc((100% - 680px)/2)); height:108px;
   display:flex; justify-content:space-between; align-items:center; pointer-events:none;
@@ -113,6 +140,14 @@
 .basketball-shoot svg { width:30px; height:30px }
 .basketball-action .basketball-dash { width:60px; height:60px; font-size:12px; background:#0b253bf0; color:white }
 .basketball-dash svg { width:20px; height:20px; color:var(--mint) }
+.basketball-action .basketball-intercept {
+  width:70px; height:70px; font-size:12px; color:#26144b; background:#ffda72;
+  box-shadow:0 0 0 4px #ffca3850,0 5px 14px #0b173475,inset 0 -4px 0 #84492b38;
+}
+.basketball-action .basketball-intercept[data-kind=elbow] { color:#fff; background:#673db4 }
+.basketball-action .basketball-intercept:disabled {
+  color:#e9f1fa; background:#0e253bf0; border-color:#ffffff85; opacity:.86; box-shadow:none;
+}
 .basketball-action .basketball-shoot[data-finish] {
   background:var(--mint); color:var(--navy);
   box-shadow:0 0 0 4px #6effd14a,0 4px 16px #10304172,inset 0 -4px 0 #005c5261;
@@ -178,6 +213,7 @@
   .basketball-hand { width:90px; height:90px }
   .basketball-action .basketball-shoot { width:78px; height:78px }
   .basketball-action .basketball-dash { width:55px; height:55px }
+  .basketball-action .basketball-intercept { width:62px; height:62px }
   .basketball-skills button { width:46px; height:46px }
   .basketball-aim[data-skills=true] { bottom:calc(100% + 52px) }
   .basketball-aim { gap:4px; bottom:calc(100% + 4px) }
@@ -188,6 +224,9 @@
   .basketball-feedback { top:calc(env(safe-area-inset-top) + 101px); font-size:12px; padding:4px 9px }
   .basketball-card { padding:12px; gap:8px }
   .basketball-card button { padding:8px 9px }
+  .basketball-screen .basketball-card[data-roster=true] { height:300px; gap:6px }
+  .basketball-screen .basketball-roster button .basketball-jersey { width:29px; height:32px }
+  .basketball-card p.basketball-bio { font-size:12px; line-height:18px; min-height:36px }
 }
 @media (orientation:landscape) and (max-height:540px) {
   .basketball-top { max-width:none; inset-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)) }
@@ -204,6 +243,11 @@
   .basketball-card .basketball-help { font-size:11px }
   .basketball-score { width:min(230px,42vw) }
   .basketball-screen .basketball-invitation { right:55%; top:65px; flex-direction:column; align-items:stretch }
+  .basketball-screen .basketball-card[data-roster=true] { padding:8px; grid-template-rows:auto minmax(105px,1fr) auto auto }
+  .basketball-screen .basketball-roster button { display:flex; flex-direction:row; justify-content:center; gap:4px }
+  .basketball-card .basketball-roster button > svg:last-child { display:none }
+  .basketball-screen .basketball-roster button .basketball-jersey { width:22px; height:25px }
+  .basketball-card[data-roster=true] > button { min-height:44px }
   .basketball-invitation div:last-child { justify-content:flex-end }
 }
 @media (max-height:640px) and (orientation:portrait) {

@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 import {
-  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk,
+  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept,
   type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
-type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | DriveMove
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | 'intercept' | DriveMove
 type Room = Omit<Match, 'ready'> & {
   updated: number
   expires: number
@@ -46,7 +46,7 @@ function finish(room: Room, reason: Match['reason'], now: number, winner: Side |
   room.expires = now + RESULT_MS
   room.court.finished = true
   room.court.winner = winner
-  room.court.players.forEach(p => { p.charging = false; p.moving = false; p.dashLeft = 0; p.blockLeft = 0 })
+  room.court.players.forEach(p => { p.charging = false; p.moving = false; p.dashLeft = 0; p.blockLeft = 0; p.interceptLeft = 0 })
 }
 
 function sweep(now: number) {
@@ -175,6 +175,12 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   room.heartbeat[side] = now
   if (now < room.joined) return reply(room)
   room.motion[side] = motion
+  if (input === 'intercept' && tryIntercept(room.court, side)) {
+    // 只允许服务端按真实距离和双方角色断球。旧方尚未松手的蓄力不能在新回合生效。
+    room.charge = [null, null]
+    room.motion = [rest(), rest()]
+    room.court.seconds = Math.min(room.court.seconds, (room.expires - now) / 1000)
+  }
   if (input === 'block') tryBlock(room.court, side)
   if (input === 'dunk') tryDunk(room.court, side)
   if (input === 'dash' || input === 'cross' || input === 'between' || input === 'behind') {

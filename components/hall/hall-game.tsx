@@ -20,6 +20,7 @@ import { HallMinimap } from './hall-minimap'
 import { EmojiPicker } from './emoji-picker'
 import { GameInviteCard, GomokuArena } from './gomoku-arena'
 import { BasketballCourt, BasketballInvitation } from './basketball-court'
+import { CourtSound } from './basketball-sound'
 
 const SYNC_MS = 500
 const IDLE_MS = 2000
@@ -137,6 +138,8 @@ export function HallGame() {
   const [game, setGame] = useState<GameView | null>(null)
   const [closedGame, setClosedGame] = useState<string | null>(null)
   const [basketball, setBasketball] = useState<BasketballMatch | null>(null)
+  const [courtSound] = useState(() => new CourtSound())
+  useEffect(() => () => courtSound.dispose(), [courtSound])
   const [courtOpen, setCourtOpen] = useState(false)
   const [closedBasketball, setClosedBasketball] = useState<string | null>(null)
 
@@ -178,6 +181,8 @@ export function HallGame() {
   }
 
   async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string, style?: PlayStyle) {
+    // 接受邀请时球场尚未挂载，在本次点击中解锁手机音频。
+    if (type === 'accept') courtSound.unlock()
     const r = await post('/api/basketball', type === 'invite' ? { type, to: value, style } : { type, id: value, style })
     if (r.ok && r.match) setBasketball(r.match as BasketballMatch)
     else if (!r.ok) toast.error(r.error ?? '篮球邀请暂时无法处理')
@@ -419,7 +424,7 @@ export function HallGame() {
       {guideOpen && <ClassicGuide onClose={() => setGuideOpen(false)}
         onMatch={enterMeeting} />}
       </>}
-      {playingBasketball && <BasketballCourt engine={engine} me={userId}
+      {playingBasketball && <BasketballCourt engine={engine} me={userId} courtSound={courtSound}
         players={snapshot?.players ?? players} match={courtMatch} action={basketballAct} onClose={() => {
           setClosedBasketball(courtMatch?.id ?? null)
           setCourtOpen(false)

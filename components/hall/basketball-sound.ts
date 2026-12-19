@@ -1,12 +1,21 @@
 type Effect = 'bounce' | 'swish' | 'rim' | 'block' | 'release' | 'whistle' | 'dash' | 'slam'
+const voices = ['what', 'out', 'man'] as const
+type Voice = typeof voices[number]
+type Line = { cue: Voice; source?: AudioBufferSourceNode; volume?: GainNode }
 
 // 仅在球场内由用户手势开启。每个声音只合成一次，后续触发只启动一个短音源。
 export class CourtSound {
   private context?: AudioContext
+  private resuming?: Promise<void>
   private output?: GainNode
   private enabled = true
   private buffers = new Map<Effect, AudioBuffer>()
   private triggered = new Map<Effect, number>()
+  private clips = new Map<Voice, Promise<AudioBuffer | undefined>>()
+  private pending?: AbortController
+  private line?: Line
+
+  get isEnabled() { return this.enabled }
 
   unlock() {
     if (!this.enabled || typeof window === 'undefined') return
@@ -19,14 +28,81 @@ export class CourtSound {
         this.output = ctx.createGain()
         this.output.connect(ctx.destination)
       }
-      if (this.context.state !== 'running') void this.context.resume().catch(() => {})
+      if (this.context.state !== 'running') this.resuming = this.context.resume().catch(() => {})
     } catch { /* 部分内置浏览器禁用音频，游戏仍可进行 */ }
   }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled
+    if (!enabled) this.stopVoice()
     if (this.context && this.output) {
       this.output.gain.setTargetAtTime(enabled ? 1 : 0, this.context.currentTime, 0.005)
+    }
+  }
+
+  private clip(ctx: BaseAudioContext, cue: Voice) {
+    const cached = this.clips.get(cue)
+    if (cached) return cached
+    const { signal } = this.pending ??= new AbortController()
+    const loading = fetch(`/audio/court-${cue}.wav`, { signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Court voice unavailable')
+        return ctx.decodeAudioData(await response.arrayBuffer())
+      })
+      .catch(() => {
+        if (!signal.aborted) this.clips.delete(cue)
+        return undefined
+      })
+    this.clips.set(cue, loading)
+    return loading
+  }
+
+  // 仅在有科比出场时预载。选人阶段可以离线解码，发声仍需用户手势解锁。
+  preloadVoice() {
+    if (!this.enabled || typeof window === 'undefined' || this.clips.size === voices.length) return
+    try {
+      const decoder = this.context ?? new OfflineAudioContext(1, 1, 24000)
+      for (const cue of voices) void this.clip(decoder, cue)
+    } catch { /* 不支持离线上下文时由首个事件按需解码 */ }
+  }
+
+  voice(cue: Voice) {
+    const ctx = this.context, output = this.output
+    if (!this.enabled || !ctx || !output || document.hidden) return
+    // 防守成功优先于得分，得分优先于出手。同一段语音尚未播完时不重播。
+    if (this.line && voices.indexOf(this.line.cue) >= voices.indexOf(cue)) return
+    this.stopVoice()
+    const line: Line = { cue }
+    this.line = line
+    // 手机从后台切回时，已缓存的片段可能比 resume() 更快就绪。
+    void Promise.all([this.clip(ctx, cue), this.resuming]).then(([buffer]) => {
+      if (this.line !== line) return
+      if (!buffer || ctx.state !== 'running' || document.hidden) {
+        this.line = undefined
+        return
+      }
+      const source = line.source = ctx.createBufferSource()
+      const volume = line.volume = ctx.createGain()
+      source.buffer = buffer
+      source.connect(volume).connect(output)
+      source.onended = () => {
+        source.disconnect()
+        volume.disconnect()
+        if (this.line === line) this.line = undefined
+      }
+      source.start()
+    }).catch(() => {
+      if (this.line === line) this.line = undefined
+    })
+  }
+
+  stopVoice() {
+    const line = this.line
+    this.line = undefined // 尚在加载的语音也随之作废。
+    if (line?.source && line.volume) {
+      const now = line.source.context.currentTime
+      line.volume.gain.setTargetAtTime(0, now, 0.003)
+      line.source.stop(now + 0.016)
     }
   }
 
@@ -53,9 +129,14 @@ export class CourtSound {
   }
 
   dispose() {
+    this.stopVoice()
+    this.pending?.abort()
+    this.pending = undefined
+    this.clips.clear()
     this.output?.disconnect()
     if (this.context) void this.context.close().catch(() => {})
     this.context = undefined
+    this.resuming = undefined
     this.output = undefined
     this.buffers.clear()
     this.triggered.clear()

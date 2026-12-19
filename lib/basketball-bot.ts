@@ -1,6 +1,6 @@
 import {
-  HOOP, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, chargeShot, moveOnCourt,
-  releaseShot, tryBlock, tryDash, tryDunk, type Court, type CourtPlayer, type DriveMove,
+  HOOP, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, canIntercept, chargeShot, defenseSkill, moveOnCourt,
+  releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type CourtPlayer, type DriveMove,
 } from './basketball'
 
 type Level = 'rookie' | 'pro'
@@ -25,6 +25,8 @@ export function createBot(level: Level, random = Math.random) {
   let wing = 1
   let move: DriveMove | undefined
   let contestFinish = false
+  let interceptDelay = Infinity
+  let closeTime = 0
 
   function defend(c: Court, dt: number) {
     const [player, bot] = c.players
@@ -36,6 +38,11 @@ export function createBot(level: Level, random = Math.random) {
         if (distance(target, bot) < 0.9 && tryBlock(c, 1)) contestFinish = false
       }
       return
+    }
+    // 持续贴身才尝试断球，给进攻方留出变向或提前出手的时间。
+    if (interceptDelay < Infinity) {
+      closeTime = canIntercept(c, 1) ? closeTime + dt : 0
+      if (closeTime >= interceptDelay && tryIntercept(c, 1)) return
     }
     // Read the gather animation, never the human's release time. A fake can draw a jump.
     if (!player.charging) gatherTime = 0
@@ -80,7 +87,7 @@ export function createBot(level: Level, random = Math.random) {
     }
     // Skip the strong-side defender, then attack the opening rather than dribbling in place.
     const arc = plan === 'arc'
-    if (move && (pressure || plan === 'drive') && elapsed > 0.26) {
+    if (move && (pressure || plan === 'drive' || bot.style === 'young') && elapsed > 0.26) {
       const direction = Math.abs(bot.x) > 1.8 ? -Math.sign(bot.x) : bot.x < player.x ? -1 : 1
       if (tryDash(c, 1, { x: direction, z: arc ? 0.52 : -0.45 }, move)) {
         wing = direction
@@ -99,7 +106,7 @@ export function createBot(level: Level, random = Math.random) {
     // The simulation creates fresh players on every possession (including clock violations).
     if (lastPlayer !== bot) {
       lastPlayer = bot
-      elapsed = gatherTime = 0
+      elapsed = gatherTime = closeTime = 0
       nextRead = reaction
       blockAfter = Infinity
       target.x = bot.x
@@ -108,13 +115,19 @@ export function createBot(level: Level, random = Math.random) {
         wing = random() < (player.x > bot.x ? 0.75 : 0.25) ? -1 : 1
         plan = random() < (c.scores[0] > c.scores[1] ? 0.66 : 0.37) ? 'arc'
           : random() < (pro ? 0.7 : 0.52) ? 'drive' : 'pullup'
+        if (bot.style === 'kobe' && plan === 'drive') plan = 'pullup'
         shootAfter = (plan === 'drive' ? 2.7 : 1.45) + random() * 0.95
         move = undefined
-        if (plan === 'drive' || random() < (pro ? 0.92 : 0.42)) {
+        if (bot.style === 'young') move = 'cross'
+        else if (plan === 'drive' || random() < (pro ? 0.92 : 0.42)) {
           const roll = random()
           move = plan === 'arc' ? 'dash' : roll < 0.35 ? 'cross' : roll < 0.7 ? 'between' : 'behind'
         }
-      } else contestFinish = random() < (pro ? 0.74 : 0.25)
+      } else {
+        contestFinish = random() < (pro ? 0.74 : 0.25)
+        interceptDelay = defenseSkill(c, 1) && random() < (pro ? 0.85 : 0.45)
+          ? reaction * 2 + random() * 0.18 : Infinity
+      }
     }
     elapsed += dt
     const contesting = c.turn === 0 && c.ball?.finish && !c.result

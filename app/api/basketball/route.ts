@@ -19,7 +19,7 @@ const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('leave'), id: Id }),
   z.object({
     type: z.literal('tick'), id: Id, x: Motion, z: Motion,
-    input: z.enum(['press', 'release', 'cancel', 'block', 'dash', 'cross', 'between', 'behind', 'dunk']).optional(),
+    input: z.enum(['press', 'release', 'cancel', 'block', 'intercept', 'dash', 'cross', 'between', 'behind', 'dunk']).optional(),
     heldMs: z.number().min(0).max(SHOT_MS * 1.3).optional(),
   }),
 ])

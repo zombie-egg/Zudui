@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   IconArrowLeft, IconBallBasketball, IconBolt, IconCheck, IconChevronRight, IconClockHour4, IconHandStop,
-  IconInfinity, IconPlayerPause, IconRobot, IconTarget, IconUsers, IconVolume, IconVolumeOff,
+  IconHandGrab, IconInfinity, IconPlayerPause, IconRobot, IconShieldBolt, IconTarget, IconUsers, IconVolume, IconVolumeOff,
 } from '@tabler/icons-react'
 import { post } from '@/lib/auth'
 import {
-  SHOT_CENTER, SHOT_MS, SPOTS, WIN_SCORE, canBlock, canShoot, finishFor, shotValue, spotIndex, timingWindow,
+  SHOT_CENTER, SHOT_MS, SPOTS, WIN_SCORE, canBlock, canIntercept, canShoot, defenseSkill, finishFor, isYoungRival, shotValue, spotIndex, timingWindow,
   type Finish, type Match, type PlayStyle,
 } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
 import { acceptsMove, CourtSession, snapshot, type Training } from './basketball-session'
 import { ROSTER, rememberStyle, savedStyle } from './basketball-roster'
+import type { CourtSound } from './basketball-sound'
 import type { HallEngine } from './hall-engine'
 import './basketball.css'
 
@@ -36,11 +37,11 @@ const finishes = {
 } satisfies Record<Finish, { action: string; name: string }>
 
 function Jersey({ style }: { style: PlayStyle }) {
-  const { color, number } = ROSTER[style]
+  const { color, trim, number } = ROSTER[style]
   return <svg className='basketball-jersey' viewBox='0 0 48 52' aria-hidden='true'>
-    <path d='M16 3 8 6q1 11-5 15l3 27q18 4 36 0l3-27q-6-4-5-15l-8-3a8 8 0 0 1-16 0Z' fill={color}/>
-    <path d='M12 5Q12 18 6 22M36 5q0 13 6 17M6 43q18 4 36 0M14 4q10 20 20 0' fill='none' stroke='#082234' strokeWidth='2'/>
-    <text x='24' y='36' textAnchor='middle' fill='#082234' fontSize='19' fontWeight='950' fontFamily='Arial,sans-serif'>{number}</text>
+    <path d='M16 3 8 6q1 11-5 15l3 27q18 4 36 0l3-27q-6-4-5-15l-8-3a8 8 0 0 1-16 0Z' fill={color} stroke='#ffffff82' strokeWidth='1'/>
+    <path d='M12 5Q12 18 6 22M36 5q0 13 6 17M6 43q18 4 36 0M14 4q10 20 20 0' fill='none' stroke={trim} strokeWidth='2'/>
+    <text x='24' y='36' textAnchor='middle' fill={trim} fontSize='20' fontWeight='950' fontFamily='Arial,sans-serif'>{number}</text>
   </svg>
 }
 const motionKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
@@ -49,6 +50,7 @@ const isTraining = (c: Choice): c is Training => c in titles
 
 type Props = {
   engine: RefObject<HallEngine | null>
+  courtSound: CourtSound
   me: string
   players: HallPlayer[]
   match: Match | null
@@ -62,18 +64,22 @@ export function BasketballInvitation({ match, me, name, action }: {
   const [busy, setBusy] = useState(false)
   const [style, setStyle] = useState(savedStyle)
   const incoming = match.b === me
+  const host = match.court.players[0].style
+  const rivalry = (style === 'young' && host === 'kobe') || (style === 'kobe' && host === 'young')
   async function respond(type: Decision) {
     setBusy(true)
     try { await action(type, match.id, type === 'accept' ? style : undefined) }
     finally { setBusy(false) }
   }
   return <section className='basketball-invitation' aria-label='篮球邀请'>
-    <div><strong>{incoming ? `${name} 邀你打 1v1` : `等待 ${name} 接受`}</strong><small>{ROSTER[match.court.players[0].style]?.role} · 先得 {WIN_SCORE} 分</small>
+    <div><strong>{incoming ? `${name} 邀你打 1v1` : `等待 ${name} 接受`}</strong>
+      <small>{incoming ? '对方' : '你'}选了{ROSTER[host].name} · 先得 {WIN_SCORE} 分</small>
       {incoming && <select aria-label='选择出场球风' value={style} disabled={busy} onChange={event => {
         const next = event.target.value as PlayStyle
         setStyle(next)
         rememberStyle(next)
       }}>{styles.map(s => <option key={s} value={s}>{ROSTER[s].name} · {ROSTER[s].skill}</option>)}</select>}
+      {incoming && rivalry && <small>特殊对位 · 尼克杨可抢断科比</small>}
     </div>
     <div>
       {incoming && <button type='button' disabled={busy} onClick={() => void respond('accept')}>接受</button>}
@@ -82,17 +88,21 @@ export function BasketballInvitation({ match, me, name, action }: {
   </section>
 }
 
-export function BasketballCourt({ engine, me, players, match, action, onClose }: Props) {
-  const [session] = useState(() => new CourtSession())
+export function BasketballCourt({ engine, me, players, match, action, onClose, courtSound }: Props) {
+  const [session] = useState(() => new CourtSession(courtSound))
   const [choice, setChoice] = useState<Choice>('menu')
   const [style, setStyle] = useState(savedStyle)
   const selected = ROSTER[style]
+  const [botStyle, setBotStyle] = useState<PlayStyle>()
+  const opponent = botStyle ?? (style === 'young' ? 'kobe' : style === 'kobe' ? 'young' : undefined)
+  const specialDuel = (style === 'young' && opponent === 'kobe') || (style === 'kobe' && opponent === 'young')
   const [online, setOnline] = useState<Match | null>(null)
   const [predicted, setPredicted] = useState(() => snapshot(session.court))
   const [network, setNetwork] = useState('')
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const [sound, setSound] = useState(true)
+  const [sound, setSound] = useState(courtSound.isEnabled)
+  const [pending, setPending] = useState(false)
   const stick = useRef<HTMLSpanElement>(null)
   const needle = useRef<HTMLSpanElement>(null)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -100,7 +110,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
   const pressY = useRef(0)
   const exitButton = useRef<HTMLButtonElement>(null)
   const shootButton = useRef<HTMLButtonElement>(null)
-  const settings = useRef<{ active: boolean; paused: boolean; opponent?: HallPlayer['figure'] }>({
+  const settings = useRef<{ active: boolean; paused: boolean; opponent?: HallPlayer['figure']; previewStyle?: PlayStyle }>({
     active: false, paused: false,
   })
 
@@ -117,16 +127,17 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
   // Use predicted input availability, but never a predicted online score or turn.
   const controls = duel?.ready && court.turn === predicted.turn && predicted.mode === 'duel' ? predicted : court
   const finish = finishFor(controls, side)
-  const primary = finish ? finishes[finish].action : '投篮'
-  const canAct = ready && (myTurn ? !!finish || canShoot(controls, side) : canBlock(controls, side))
+  const primary = finish ? finishes[finish].action : controls.players[side].style === 'kobe' ? '后仰' : '投篮'
+  const canAct = ready && !pending && (myTurn ? !!finish || canShoot(controls, side) : canBlock(controls, side))
   const rivalFigure = duel ? rival?.figure ?? null : versus ? null : undefined
   const connectedId = valid?.status === 'playing' ? valid.id : undefined
   const initial = useRef(valid)
 
   useEffect(() => {
     initial.current = valid
-    settings.current = { active, paused: leaving || court.finished, opponent: rivalFigure }
-  }, [valid, active, leaving, court.finished, rivalFigure])
+    settings.current = { active, paused: leaving || court.finished, opponent: rivalFigure,
+      previewStyle: !active && choice === 'roster' ? style : undefined }
+  }, [valid, active, leaving, court.finished, rivalFigure, choice, style])
 
   useEffect(() => {
     if (connectedId && initial.current) return session.connect(initial.current, me, setOnline, setNetwork)
@@ -159,14 +170,17 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
           c.mode, c.turn, c.attempts, c.makes, c.result, c.shot, c.finished, !!c.ball, Math.ceil(c.seconds),
           Math.ceil(p.cooldown * 10), Math.ceil(p.dashCooldown * 10), !!p.dashLeft, p.charging,
           p.style, p.move, p.chain, p.jumper, finishFor(c, i), c.ball?.finish, acceptsMove(c, i), canBlock(c, i),
+          canIntercept(c, i), session.interceptPending, Math.ceil(p.interceptCooldown * 10), !!p.interceptLeft,
+          c.interception?.seq, !!c.interception?.left, c.players[1].style,
           p.charging ? timingWindow(c, i, c.mode !== 'duel') : 0, shotValue(p),
         ].join('/')
         if (lastHud !== nextHud) {
           lastHud = nextHud
+          setPending(session.interceptPending)
           setPredicted(snapshot(c))
         }
       }
-      return { court: c, side: session.side, opponent: cfg.opponent, preview: !cfg.active, sound: session.sound }
+      return { court: c, side: session.side, opponent: cfg.opponent, preview: !cfg.active, previewStyle: cfg.previewStyle, sound: session.sound }
     })
     return () => {
       hall.hideBasketball()
@@ -190,7 +204,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
   function start(mode: Training) {
     resetInput()
     session.sound.unlock()
-    session.start(mode, style)
+    session.start(mode, style, mode === 'rookie' || mode === 'pro' ? opponent : undefined)
     setPredicted(snapshot(session.court))
     setChoice(mode)
     setLeaving(false)
@@ -241,6 +255,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
       } else if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const skill = skills.find(item => item.key === key)
         if (key === 'shift') session.drive()
+        else if (key === 'e') session.intercept()
         else if (skill) session.drive(skill.move)
       }
     }
@@ -251,6 +266,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
       } else if (e.code === 'Space') session.end(false)
     }
     const blur = () => {
+      session.sound.stopVoice()
       keys.clear()
       session.clearBuffer()
       drag.current = null
@@ -274,15 +290,26 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
   const rivals = players.filter(p => p.online && p.id !== me)
   const windowSize = timingWindow(controls, side, !versus)
   const player = controls.players[side]
+  const opponentStyle = court.players[side === 0 ? 1 : 0].style
+  const rivalName = ROSTER[opponentStyle].name
+  const boosted = isYoungRival(court, side)
+  const defense = defenseSkill(controls, side)
+  const defenseReady = ready && !pending && canIntercept(controls, side)
+  const defenseName = defense === 'elbow' ? '肘击拦截' : '抢断'
+  const turnover = court.interception?.left && !controls.ball && !player.charging ? court.interception : null
+  const stolen = turnover && turnover.side === side
+  const turnoverText = turnover?.kind === 'steal' ? '尼克杨抢断' : '科比肘击拦截'
   const drive = ready && acceptsMove(controls, side)
   const chain = myTurn && player.chain > 0 && !controls.ball && !player.charging
   const finisher = court.ball?.finish ? finishes[court.ball.finish].name : null
+  const wideCross = player.style === 'young'
   const jumper = court.players[court.turn].jumper
   const jumpName = jumper === 'fade' ? '后仰跳投' : jumper === 'pullup' ? '急停跳投' : null
-  const opponentName = duel ? rival?.name ?? '对手' : choice === 'rookie' ? '新秀' : '精英'
+  const opponentName = duel ? `${rivalName} · ${rival?.name ?? '对手'}` : `陪练 · ${rivalName}`
   const outcome = !versus ? '训练完成' : court.winner == null ? '平局' : court.winner === side ? '你赢了' : '对方获胜'
   const feedback = network || (duel && !duel.ready ? '准备开球' : player.charging ? '' :
-    chain ? `${moveNames[player.move]}${player.chain > 1 ? ' · ' + player.chain + ' 连招' : ''}` :
+    turnover ? turnoverText + (stolen ? '成功' : ' · 丢球') :
+    chain ? `${wideCross && player.move === 'cross' ? '大变向' : moveNames[player.move]}${player.chain > 1 ? ' · ' + player.chain + ' 连招' : ''}` :
     court.result === 'blocked' ? (court.ball ? myTurn : !myTurn) ? '被封盖' : '封盖成功' :
     court.ball ? court.result === 'made' ? `${finisher ?? jumpName ?? '命中'}  +${court.points}` :
       finisher ? myTurn ? finisher : `对手 · ${finisher}` :
@@ -295,8 +322,12 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
   const accuracy = attempts ? Math.round(court.makes * 100 / attempts) + '%' : '—'
   const time = Math.ceil(court.seconds)
   const cooldown = Math.ceil(player.cooldown * 10) / 10
-  const hint = !myTurn ? '提前卡位，起跳封盖' : finish ? `轻点 · ${finishes[finish].name}` :
+  const defenseHint = !defense || player.interceptCooldown > 0 || player.blockLeft > 0 ? '提前卡位，起跳封盖' :
+    pending ? '等待判定' : defenseReady ? `现在可以${defenseName}` : `靠近${rivalName}可${defenseName}`
+  const hint = !myTurn ? defenseHint : finish ? `轻点 · ${finishes[finish].name}` :
     player.charging && jumpName ? `${jumpName} · 绿区松手` :
+    boosted ? '对位加成 · 绿区 +35%' :
+    player.style === 'kobe' ? '按住后仰，绿区松手' :
     player.charging && versus ? '绿区松手 · 上滑假投' : shotValue(player) === 2 && player.style === 'sniper' ?
       '远投加成 · 绿区松手' : '按住投篮，绿区松手'
   function release(id: number, cancel: boolean) {
@@ -305,13 +336,15 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
     session.end(cancel)
   }
 
-  return <section className='basketball-screen' aria-label='校园篮球' data-active={active} onContextMenu={e => e.preventDefault()}>
+  return <section className='basketball-screen' aria-label='校园篮球' data-active={active} data-selecting={!active && choice === 'roster'} onContextMenu={e => e.preventDefault()}
+    onPointerDownCapture={() => { if (active && sound) session.sound.unlock() }}>
     <header className='basketball-top'>
       <button ref={exitButton} type='button' aria-label='返回大厅' onClick={requestExit}><IconArrowLeft />大厅</button>
       <h2>{title}</h2>
       <div className='basketball-tools'>
         {active && !duel && !court.finished && <button type='button' aria-label='暂停' onClick={() => {
           resetInput()
+          session.sound.stopVoice()
           setLeaving(true)
         }}><IconPlayerPause /></button>}
         <button type='button' aria-label={sound ? '关闭音效' : '打开音效'} onClick={() => {
@@ -333,7 +366,8 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
         </div>
         <div><span>{versus ? opponentName : '连中'}</span><strong>{versus ? court.scores[side === 0 ? 1 : 0] : court.streak}</strong></div>
       </div>
-      {!!feedback && !court.finished && <p className='basketball-feedback' role='status' data-good={chain || court.result === 'made' || court.shot === 'green'}>{feedback}</p>}
+      {!!feedback && !court.finished && <p className='basketball-feedback' role='status' data-turnover={turnover?.kind}
+        data-good={turnover ? stolen : chain || court.result === 'made' || court.shot === 'green'}>{feedback}</p>}
       {court.finished ? <section className='basketball-card basketball-result'>
         <IconBallBasketball aria-hidden='true' />
         <h3>{outcome}</h3>
@@ -366,20 +400,27 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
         <div className='basketball-action'>
           {myTurn && !fixed && <>
             <div className='basketball-skills' hidden={player.charging || !!controls.ball}>
-              {skills.map(s => <button key={s.move} type='button' disabled={!drive} aria-label={s.name}
+              {skills.map(s => <button key={s.move} type='button' disabled={!drive}
                 data-current={player.dashLeft > 0 && player.move === s.move}
                 onPointerDown={e => { if (e.button === 0) { e.preventDefault(); session.drive(s.move) } }}
                 onClick={e => { if (e.detail === 0) session.drive(s.move) }}>
                 <svg viewBox='0 0 24 24' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' fill='none' strokeWidth='2' aria-hidden='true'>
                   <path d={s.path} />
-                </svg>{s.name}
+                </svg>{wideCross && s.move === 'cross' ? '大变向' : s.name}
               </button>)}
             </div>
             <button className='basketball-dash' type='button' aria-label='突破' disabled={!drive}
               onPointerDown={e => { if (e.button === 0) { e.preventDefault(); session.drive() } }}
               onClick={e => { if (e.detail === 0) session.drive() }}><IconBolt />{!drive && player.dashCooldown > 0 ? player.dashCooldown.toFixed(1) : '突破'}</button>
           </>}
-          <button ref={shootButton} type='button' className='basketball-shoot' aria-label={!myTurn ? '起跳封盖' : finish ? primary : '按住投篮，绿区松手'}
+          {defense && <button type='button' className='basketball-intercept' aria-label={defenseName} aria-keyshortcuts='E'
+            data-kind={defense} disabled={!defenseReady}
+            onPointerDown={e => { if (e.button === 0) { e.preventDefault(); session.intercept() } }}
+            onClick={e => { if (e.detail === 0) session.intercept() }}>
+            {defense === 'elbow' ? <IconShieldBolt /> : <IconHandGrab />}
+            {player.interceptCooldown > 0 ? player.interceptCooldown.toFixed(1) : pending ? '判定中' : defenseName}
+          </button>}
+          <button ref={shootButton} type='button' className='basketball-shoot' aria-label={!myTurn ? '起跳封盖' : finish ? primary : player.style === 'kobe' ? '后仰跳投，绿区松手' : '按住投篮，绿区松手'}
             data-defense={!myTurn} data-finish={finish ?? undefined} aria-disabled={!canAct}
             onPointerDown={e => {
               if (!canAct || shotPointer.current != null || e.button !== 0) return
@@ -408,24 +449,26 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
           <span className='basketball-hint'>{myTurn && versus && !player.charging && <b>{shotValue(player)} 分区</b>}{hint}</span>
         </div>
       </div>}
-    </> : <section className='basketball-card' data-menu={choice === 'menu'}>
+    </> : <section className='basketball-card' data-menu={choice === 'menu'} data-roster={choice === 'roster'}>
       {choice === 'roster' ? <>
-        <div className='basketball-heading'><h3>选择球风</h3><span>个人打法</span></div>
-        <div className='basketball-roster'>
+        <div className='basketball-heading'><h3>选择球员</h3><span>{selected.role} · {selected.skill}</span></div>
+        <div className='basketball-roster' role='group' aria-label='选择出场球员'>
           {styles.map(s => {
             const athlete = ROSTER[s]
-            return <button type='button' key={s} aria-pressed={style === s} onClick={() => {
-              setStyle(s)
-              rememberStyle(s)
-              setChoice('menu')
-            }}>
+            return <button type='button' key={s} aria-pressed={style === s} onClick={() => setStyle(s)}>
               <Jersey style={s} />
-              <span>{athlete.name} <em>{athlete.role} · {athlete.skill}</em><small>{athlete.detail}</small></span>
-              {style === s && <IconCheck />}
+              <span>{athlete.name}</span>
+              {style === s && <IconCheck aria-hidden='true' />}
             </button>
           })}
         </div>
-        <button type='button' onClick={() => setChoice('menu')}>返回玩法</button>
+        <p className='basketball-bio' aria-live='polite'>{selected.detail}</p>
+        <button type='button' onClick={() => {
+          rememberStyle(style)
+          setBotStyle(undefined)
+          if (style === 'kobe') session.sound.preloadVoice()
+          setChoice('menu')
+        }}>确认出场 · {selected.name}<IconChevronRight /></button>
       </> : choice === 'opponents' ? <>
         <h3>邀请在线同学</h3>
         <p>先得 {WIN_SCORE} 分获胜，弧线外 2 分，线内 1 分。每回合 12 秒。</p>
@@ -437,16 +480,26 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
         }}><span>{p.name}</span><span>邀请</span></button>)}</div> : <p>暂时没有其他同学在线，可以先和电脑打一场。</p>}
         <button type='button' onClick={() => setChoice('menu')}>返回玩法</button>
       </> : choice === 'difficulty' ? <>
-        <h3>选择陪练难度</h3>
-        <p>12 秒轮换球权，弧线外 2 分，线内 1 分。先得 {WIN_SCORE} 分获胜。</p>
+        <div className='basketball-heading'><h3>人机单挑</h3><span>先得 {WIN_SCORE} 分获胜</span></div>
+        <div className='basketball-vs'>
+          <Jersey style={style} /><strong>{selected.name}</strong><i>VS</i>
+          <select aria-label='选择陪练球员' value={opponent ?? ''} onChange={e => setBotStyle((e.target.value || undefined) as PlayStyle | undefined)}>
+            {!['kobe', 'young'].includes(style) && <option value=''>自动选择</option>}
+            {styles.map(s => <option key={s} value={s}>{ROSTER[s].name}</option>)}
+          </select>
+        </div>
+        <p className='basketball-matchup' data-special={specialDuel}>
+          {specialDuel ? '特殊对位 · 尼克杨可抢断科比，连招上限 3 次，投篮绿区加宽 35%。' :
+            '每回合 12 秒，弧线外 2 分，线内 1 分。可在上方更换陪练球员。'}
+        </p>
         <button type='button' onClick={() => start('rookie')}><IconRobot /><span>新秀<small>熟悉运球、变向和封盖时机</small></span></button>
         <button type='button' onClick={() => start('pro')}><IconBolt /><span>精英<small>贴身紧逼，利用突破拉开距离</small></span></button>
         <button type='button' onClick={() => setChoice('menu')}>返回玩法</button>
       </> : <>
-        <button type='button' className='basketball-selected' aria-label={`选择球风，当前${selected.name}`}
+        <button type='button' className='basketball-selected' aria-label={`换球员，当前${selected.name}，选择球风`}
           disabled={match?.status === 'pending'} onClick={() => setChoice('roster')}>
           <Jersey style={style} /><span>{selected.name} <em>{selected.role}</em><small>{selected.skill}</small></span>
-          <b>换球风</b><IconChevronRight />
+          <b>换球员</b><IconChevronRight />
         </button>
         <div className='basketball-heading'><h3>选择玩法</h3><span>半场 · 01</span></div>
         <button type='button' className='basketball-feature' onClick={() => setChoice('opponents')}><IconUsers />
@@ -455,14 +508,14 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
         <button type='button' onClick={() => start('timed')}><IconClockHour4 /><span>单人练投<small>45 秒冲刺</small></span></button>
         <button type='button' onClick={() => start('spots')}><IconTarget /><span>五点挑战<small>5 个位置投 10 球</small></span></button>
         <button type='button' onClick={() => start('free')}><IconInfinity /><span>自由训练<small>练突破和篮下终结</small></span></button>
-        <p className='basketball-help'>远处按住投篮，绿区松手。切入篮下，轻点同一个键就能上篮、拉杆或扣篮。</p>
+        <p className='basketball-help'>{style === 'kobe' || style === 'young' ? selected.detail : '远处按住投篮，绿区松手。切入篮下，轻点同一个键就能上篮、拉杆或扣篮。'}</p>
       </>}
     </section>}
     {leaving && <div className='basketball-confirm' role='alertdialog' aria-modal='true' aria-labelledby='basketball-exit-title'>
       <section className='basketball-card'>
         <h3 id='basketball-exit-title'>{duel ? '返回组队大厅？' : '已暂停'}</h3>
         <p>{duel?.status === 'playing' ? '对局进行中，提前退出会判负。' : versus ? '上滑投篮键做假动作，利用突破拉开空间。' : `投中 ${court.makes} 球 · 命中率 ${accuracy} · 最高连中 ${court.bestStreak}`}</p>
-        {!duel && !fixed && <p>摇杆选方向，变向、胯下或背后都能接突破。远处按住投篮，篮下轻点出手，正面和侧翼动作不同。键盘用 J / K / L 换手，Shift 突破，空格出手或封盖。</p>}
+        {!duel && !fixed && <p>{ROSTER[player.style].detail} 键盘用 J / K / L 换手，Shift 突破，空格出手或封盖。{versus && (boosted || player.style === 'kobe') && '贴近对手按 E 夺球。'}</p>}
         <button type='button' disabled={busy} onClick={() => setLeaving(false)}>继续打球</button>
         {!duel && <button type='button' onClick={() => { setChoice('menu'); setLeaving(false) }}>切换玩法</button>}
         <button type='button' disabled={busy} onClick={() => void leave()}>退出球场</button>

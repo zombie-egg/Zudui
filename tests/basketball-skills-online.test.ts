@@ -105,9 +105,9 @@ test('同一联机指令由服务器按球风和站位选择动作，双方共�
   t.mock.method(Date, 'now', () => now)
   for (const [style, steps, kind] of [
     ['sniper', 4, 'floater'], ['sniper', 5, 'scoop'], ['handle', 4, 'clutch'],
-    ['guard', 4, 'reach'], ['guard', 5, 'tomahawk'], ['power', 4, 'power'],
+    ['guard', 4, 'reach'], ['guard', 5, 'tomahawk'], ['power', 4, 'power'], ['young', 5, 'scoop'],
   ] as const) {
-    const { a, b, id } = open('finish-' + kind, style)
+    const { a, b, id } = open('finish-' + style + '-' + kind, style)
     now += 1500
     for (let n = 0; n < steps; n++) {
       assert.ok(basketballTick(a, id, { x: 0, z: -1 }).ok)
@@ -153,8 +153,9 @@ test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局�
   assert.deepEqual(moves, new Set(['cross', 'between', 'behind']))
 })
 
-test('陪练有反应时间，站住篮下可以封盖四种球风的终结，落后身位则追不上', () => {
+test('陪练有反应时间，站住篮下可以封盖各类篮下终结，落后身位则追不上', () => {
   for (const style of PLAY_STYLES) {
+    if (style === 'kobe') continue // 科比在篮下也使用后仰跳投。
     for (const [level, ready] of [['rookie', true], ['pro', true], ['pro', false]] as const) {
       const c = newCourt(false)
       const bot = createBot(level, () => 0)
@@ -169,5 +170,69 @@ test('陪练有反应时间，站住篮下可以封盖四种球风的终结，�
       assert.equal(c.result, ready ? 'blocked' : 'made')
       assert.equal(c.scores[0], ready ? 0 : 1)
     }
+  }
+})
+
+test('在线抢断与反抢只按服务器结果换球权，重复包、松手和旧移动方向不污染新回合', t => {
+  let now = 610_000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = open('rivals', 'kobe', 'young')
+  now += 1500
+  const court = (me: string) => currentBasketball(me)!.court
+  basketballTick(a, id, idle, 'press')
+  basketballTick(b, id, { x: 0.35, z: 1 }, 'intercept')
+  assert.equal(court(a).turn, 0)
+  assert.equal(court(b).players[0].jumper, 'fade')
+  now += 480
+  basketballTick(b, id, { x: 1, z: 0 }, 'intercept')
+  basketballTick(a, id, idle, 'release', 480)
+  basketballTick(b, id, idle, 'intercept')
+  basketballTick(a, id, idle, 'intercept')
+  for (const me of [a, b]) {
+    assert.equal(court(me).turn, 1)
+    assert.equal(court(me).attempts, 0)
+    assert.equal(court(me).interception?.kind, 'steal')
+    assert.equal(court(me).interception?.seq, 1)
+    assert.equal(court(me).players[0].charging, false)
+  }
+  now += 1700
+  basketballTick(a, id, idle, 'intercept')
+  basketballTick(a, id, idle, 'release', 700)
+  assert.equal(court(b).turn, 0)
+  assert.equal(court(b).interception?.kind, 'elbow')
+  assert.equal(court(b).interception?.seq, 2)
+  assert.equal(court(b).ball, null)
+  now += 410
+  basketballTick(a, id, idle, 'press')
+  now += 690
+  basketballTick(a, id, idle, 'release', 690)
+  now += 2000
+  for (const me of [a, b]) {
+    assert.deepEqual(court(me).scores, [1, 0])
+    assert.equal(court(me).attempts, 1)
+    assert.equal(court(me).turn, 1)
+    assert.equal(court(me).interception?.left, 0)
+  }
+})
+
+test('陪练贴身后使用合法技能并完成反击，尼克杨对其他角色只能常规封盖', () => {
+  for (const [home, away, skill] of [
+    ['power', 'kobe', 'elbow'], ['kobe', 'young', 'steal'], ['power', 'young', null],
+  ] as const) {
+    const c = newCourt(false)
+    c.players[0].style = home
+    c.players[1].style = away
+    const bot = createBot('pro', () => 0)
+    let special = false
+    for (let i = 0; i < 480 && !c.ball; i++) {
+      bot(c, 1 / 60)
+      if (i < 15) assert.equal(c.interception, undefined)
+      if (c.turn === 1 && (c.players[1].jumper === 'fade' || c.players[1].move === 'cross')) special = true
+      advanceCourt(c, 1 / 60, false)
+    }
+    assert.equal(c.interception?.kind ?? null, skill)
+    assert.equal(c.turn, skill ? 1 : 0)
+    assert.equal(c.attempts, skill ? 1 : 0)
+    assert.equal(special, !!skill)
   }
 })
