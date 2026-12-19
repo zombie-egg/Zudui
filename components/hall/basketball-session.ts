@@ -47,8 +47,12 @@ export class CourtSession {
   }
 
   steer(x: number, z: number) {
+    const moving = Math.hypot(x, z) > 0.08
+    const wasMoving = Math.hypot(this.stick.x, this.stick.z) > 0.08
+    const reversed = this.stick.x * x + this.stick.z * z < -0.08
     this.stick.x = x
     this.stick.z = z
+    if (moving !== wasMoving || reversed) this.wake?.()
   }
 
   private motion(): Motion {
@@ -162,7 +166,9 @@ export class CourtSession {
     const i = this.side
     const j = i === 0 ? 1 : 0
     const rival = next.players[j], last = prev.court.players[j]
-    if (rival.moving && interval > 0 && interval < 0.4) {
+    if (match.opponentMotion) {
+      this.remoteMotion = match.opponentMotion
+    } else if (rival.moving && interval > 0 && interval < 0.4) {
       const speed = next.turn === j ? 3.5 : 4.15
       this.remoteMotion = { x: (rival.x - last.x) / interval / speed, z: (rival.z - last.z) / interval / speed }
     }
@@ -193,12 +199,24 @@ export class CourtSession {
     this.receive(match, 0)
     let active = true, busy = false
     let current: AbortController | null = null
+    let timer = 0, urgent = false, lastSent = -Infinity
+    // Serialize requests. A long round trip must not cost an extra 140 ms polling slot.
+    const schedule = () => {
+      if (!active || busy || this.source?.status === 'done') return
+      window.clearTimeout(timer)
+      const period = urgent || this.actions.length ? 70 : 140
+      const delay = lastSent + period - performance.now()
+      if (delay <= 0) void tick(this)
+      else timer = window.setTimeout(() => void tick(this), delay)
+    }
     async function tick(self: CourtSession) {
       if (!active || busy || self.source?.status === 'done') return
       busy = true
+      urgent = false
       const controller = current = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 3200)
       const started = performance.now()
+      lastSent = started
       const command = self.actions[0]
       try {
         const response = await fetch('/api/basketball', {
@@ -232,16 +250,18 @@ export class CourtSession {
       } finally {
         window.clearTimeout(timeout)
         busy = false
-        if (self.actions.length && active) void tick(self)
+        schedule()
       }
     }
-    this.wake = () => void tick(this)
-    this.wake()
-    const timer = window.setInterval(this.wake, 140)
+    this.wake = () => {
+      urgent = true
+      schedule()
+    }
+    schedule()
     return () => {
       active = false
       current?.abort()
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
       this.actions.length = 0
       this.wake = undefined
     }
