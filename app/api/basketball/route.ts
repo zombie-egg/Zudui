@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { SHOT_MS } from '@/lib/basketball'
+import { PLAY_STYLES, SHOT_MS } from '@/lib/basketball'
 import { hasBasicProfile } from '@/lib/onboarding'
 import { basketballDecision, basketballTick, inviteBasketball } from '@/lib/server/basketball'
 import { getProfile, readShared } from '@/lib/server/db'
@@ -11,14 +11,15 @@ import { currentUser } from '@/lib/server/session'
 
 const Id = z.uuid()
 const Motion = z.number().min(-1).max(1)
+const Style = z.enum(PLAY_STYLES).optional()
 const RequestSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('invite'), to: z.email().max(254) }),
-  z.object({ type: z.literal('accept'), id: Id }),
+  z.object({ type: z.literal('invite'), to: z.email().max(254), style: Style }),
+  z.object({ type: z.literal('accept'), id: Id, style: Style }),
   z.object({ type: z.literal('decline'), id: Id }),
   z.object({ type: z.literal('leave'), id: Id }),
   z.object({
     type: z.literal('tick'), id: Id, x: Motion, z: Motion,
-    input: z.enum(['press', 'release', 'cancel', 'block', 'dash']).optional(),
+    input: z.enum(['press', 'release', 'cancel', 'block', 'dash', 'cross', 'between', 'behind', 'dunk']).optional(),
     heldMs: z.number().min(0).max(SHOT_MS * 1.3).optional(),
   }),
 ])
@@ -42,8 +43,8 @@ export async function POST(req: Request) {
   }
 
   const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input, a.heldMs)
-    : a.type === 'invite' ? inviteBasketball(me.email, a.to)
-      : basketballDecision(me.email, a.id, a.type)
+    : a.type === 'invite' ? inviteBasketball(me.email, a.to, a.style)
+      : basketballDecision(me.email, a.id, a.type, a.type === 'accept' ? a.style : undefined)
   const status = result.ok ? 200 : result.error === '同步太频繁' ? 429 : 409
   return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } })
 }

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { post } from '@/lib/auth'
-import type { Match as BasketballMatch } from '@/lib/basketball'
+import type { Match as BasketballMatch, PlayStyle } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
 import type { GameView } from '@/lib/gomoku'
 import { meetingPlace, meetingPlayers, places, type Place } from '@/lib/meeting-places'
@@ -176,8 +176,8 @@ export function HallGame() {
     else if (!r.ok) toast.error(r.error ?? '操作失败')
   }
 
-  async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string) {
-    const r = await post('/api/basketball', type === 'invite' ? { type, to: value } : { type, id: value })
+  async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string, style?: PlayStyle) {
+    const r = await post('/api/basketball', type === 'invite' ? { type, to: value, style } : { type, id: value, style })
     if (r.ok && r.match) setBasketball(r.match as BasketballMatch)
     else if (!r.ok) toast.error(r.error ?? '篮球邀请暂时无法处理')
   }
