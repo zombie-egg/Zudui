@@ -1,6 +1,6 @@
 import {
   SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
-  canDash, canDunk, tryBlock, tryDash, tryDunk, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
+  canDash, finishFor, finishRelease, tryBlock, tryDash, tryDunk, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '@/lib/basketball'
 import { createBot } from '@/lib/basketball-bot'
 import { CourtSound } from './basketball-sound'
@@ -102,7 +102,11 @@ export class CourtSession {
     this.sound.unlock()
     this.clearBuffer()
     if (this.court.turn !== this.side) return this.send({ input: 'block' })
-    if (this.began != null || !this.send({ input: 'press' })) return false
+    if (this.began != null) return false
+    // 'dunk' is the existing close-range wire command. The server chooses the
+    // finish. Leave began null so lifting the same finger never fires a jumper.
+    if (finishFor(this.court, this.side)) return this.send({ input: 'dunk' })
+    if (!this.send({ input: 'press' })) return false
     this.began = performance.now()
     return true
   }
@@ -122,10 +126,6 @@ export class CourtSession {
     if (this.began !== null || this.court.turn !== this.side) return
     this.sound.unlock()
     this.clearBuffer()
-    if (move === 'dash' && canDunk(this.court, this.side)) {
-      this.send({ input: 'dunk' })
-      return
-    }
     if (!acceptsMove(this.court, this.side)) return
     const command = { input: move, ...this.motion() }
     if (canDash(this.court, this.side)) {
@@ -138,13 +138,14 @@ export class CourtSession {
 
   private effects() {
     const c = this.court, b = c.ball
+    const gathering = b?.finish && b.age < finishRelease(b.finish)
     const event = c.finished ? 'whistle' : c.result === 'blocked' ? 'block' :
-      c.result === 'made' ? b?.dunk ? 'slam' : 'swish' : b ? b.dunk ? 'dash' : 'release' : ''
+      c.result === 'made' ? b?.dunk ? 'slam' : 'swish' : b ? b.dunk || gathering ? 'dash' : 'release' : ''
     const key = c.attempts + event
     if (event && key !== this.lastSound && !(event === 'swish' && this.lastSound === c.attempts + 'slam')) {
       this.sound.play(event)
     }
-    if (b && !b.made && b.y > 2.1 && this.lastVelocity < -0.5 && b.vy > this.lastVelocity + 1) {
+    if (b && !gathering && !b.made && b.y > 2.1 && this.lastVelocity < -0.5 && b.vy > this.lastVelocity + 1) {
       this.sound.play('rim')
     }
     this.lastVelocity = b?.vy ?? 0
@@ -170,8 +171,10 @@ export class CourtSession {
     // Predict motion and the arc between packets, never predict a change of possession.
     if (online) {
       const fraction = 1 - Math.exp(-dt * 13)
-      c.players[i].x += this.correction.x * fraction
-      c.players[i].z += this.correction.z * fraction
+      if (c.turn !== i || !c.ball?.finish) {
+        c.players[i].x += this.correction.x * fraction
+        c.players[i].z += this.correction.z * fraction
+      }
       this.correction.x *= 1 - fraction
       this.correction.z *= 1 - fraction
       if (!c.ball && c.seconds <= dt) return
@@ -222,7 +225,8 @@ export class CourtSession {
     const delay = Math.min(roundTrip / 2000, 0.095)
     moveOnCourt(next, i, this.motion(), delay, false)
     moveOnCourt(next, j, this.remoteMotion, delay, false)
-    if (Math.hypot(player.x - old.x, player.z - old.z) < 0.95 && !player.charging && !player.dashLeft && !next.ball?.dunk) {
+    if (Math.hypot(player.x - old.x, player.z - old.z) < 0.95 && !player.charging && !player.dashLeft &&
+        (next.turn !== i || !next.ball?.finish)) {
       this.correction = { x: player.x - old.x, z: player.z - old.z }
       player.x = old.x
       player.z = old.z
@@ -233,9 +237,12 @@ export class CourtSession {
         ? Math.min(0.16, drive.dashLeft - previous.dashLeft) : 0
       advanceCourt(next, Math.min(next.seconds - 0.001, Math.max(delay, ahead)), false)
     }
-    if (next.ball && match.court.ball) {
+    if (next.ball && (match.court.ball || next.ball.finish)) {
       const age = next.ball.age
-      const catchUp = Math.max(delay, Math.min(0.15, (before.ball?.age ?? 0) - age))
+      // An earlier tick can still be in flight when a tap starts the gather.
+      // Replaying that local tap must not rewind the animation to its first frame.
+      const lead = before.attempts === next.attempts ? (before.ball?.age ?? 0) - age : 0
+      const catchUp = Math.max(match.court.ball ? delay : 0, Math.min(0.15, lead))
       const end = next.result === 'blocked' ? BLOCKED_LIMIT : FLIGHT_LIMIT
       advanceCourt(next, Math.min(catchUp, end - age - 0.001), false)
     }

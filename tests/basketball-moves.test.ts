@@ -1,9 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import {
-  BALL_RADIUS, DASH_SECONDS, FLIGHT_LIMIT, HOOP, TWO_POINT_RADIUS, advanceCourt, canBlock, canDash,
-  canDunk, chargeShot, dunkRange, moveDuration, moveOnCourt, newCourt, releaseShot, timingWindow, tryBlock,
-  tryDash, tryDunk, type PlayStyle,
+  BALL_RADIUS, DASH_SECONDS, FLIGHT_LIMIT, HOOP, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, advanceCourt, canBlock, canDash,
+  canDunk, cancelShot, chargeShot, dunkRange, finishFor, finishRelease, moveDuration, moveOnCourt, newCourt, releaseShot,
+  timingWindow, tryBlock, tryDash, tryDunk, type Finish, type PlayStyle,
 } from '../lib/basketball'
 
 const idle = { x: 0, z: 0 }
@@ -103,7 +103,7 @@ test('远投专长只在弧线外生效，交换球权不丢失双方特长', ()
   assert.equal(c.turn, 1)
 })
 
-test('扣篮检查球权、距离、模式和时间，突破末段可衔接，起跳后锁定位置', () => {
+test('篮下终结检查球权、距离、模式和时间，突破末段可衔接，起跳后锁定位置', () => {
   const c = newCourt(false)
   const p = c.players[0]
   assert.ok(!tryDunk(c, 0))
@@ -131,8 +131,94 @@ test('扣篮检查球权、距离、模式和时间，突破末段可衔接，�
   assert.ok(!tryDunk(other, 0))
 })
 
-test('扣篮先越过篮圈再向下穿网，压哨和长帧均只得一次分', () => {
-  for (const style of ['sniper', 'power'] as const) {
+test('急停与后仰在收球时锁定，取消或结算后恢复普通脚步', () => {
+  for (const move of ['cross', 'behind'] as const) {
+    const c = newCourt(true, 'free')
+    const p = c.players[0]
+    moveOnCourt(c, 0, { x: 1, z: 0 }, 0.05, true)
+    assert.ok(chargeShot(c, 0))
+    assert.equal(p.jumper, 'pullup')
+    cancelShot(c, 0)
+    assert.equal(p.jumper, undefined)
+    assert.ok(tryDash(c, 0, idle, move))
+    advanceCourt(c, moveDuration(move) + 0.1, true)
+    assert.equal(finishFor(c, 0), null)
+    assert.ok(chargeShot(c, 0))
+    advanceCourt(c, 0.82, true)
+    assert.equal(p.chainLeft, 0)
+    assert.equal(p.jumper, move === 'behind' ? 'fade' : 'pullup')
+    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    advanceCourt(c, FLIGHT_LIMIT, true)
+    assert.equal(c.makes, 1)
+    assert.equal(p.jumper, undefined)
+  }
+})
+
+test('内线根据球风、角度和距离切换动作，外线保留蓄力跳投', () => {
+  const cases: [PlayStyle, Finish, Finish, Finish][] = [
+    // 同一球风分别从正面、侧翼和稍远处起跳。
+    ['sniper', 'scoop', 'scoop', 'floater'],
+    ['handle', 'clutch', 'reverse', 'clutch'],
+    ['power', 'power', 'tomahawk', 'power'],
+    ['guard', 'tomahawk', 'reach', 'reach'],
+  ]
+  for (const [style, front, wing, edge] of cases) {
+    const c = newCourt(true, 'free')
+    const p = c.players[0]
+    p.style = style
+    assert.equal(finishFor(c, 0), null)
+    assert.equal(tryDunk(c, 0), false)
+    assert.ok(chargeShot(c, 0))
+    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    assert.ok(c.ball && !c.ball.finish && !c.ball.dunk)
+    assert.equal(c.shot, 'green')
+    for (const sign of [-1, 1] as const) {
+      for (const [x, z, kind] of [[0, 1.7, front], [sign * 1.25, 1.3, wing], [0, 2.5, edge]] as const) {
+        const shot = newCourt(true, 'free')
+        Object.assign(shot.players[0], { style, x, z: HOOP.z + z, hand: sign })
+        assert.equal(finishFor(shot, 0), kind)
+        assert.ok(tryDunk(shot, 0))
+        const ball = shot.ball
+        assert.ok(ball && ball.finish === kind)
+        const dunk = kind === 'power' || kind === 'tomahawk'
+        assert.equal(!!ball.dunk, dunk)
+        assert.equal(finishFor(shot, 0), null)
+        advanceCourt(shot, finishRelease(kind), true)
+        assert.equal(shot.makes, 0)
+        assert.ok(dunk ? ball.vy < 0 : ball.vy > 0)
+        advanceCourt(shot, FLIGHT_LIMIT, true)
+        assert.equal(shot.makes, 1, kind)
+      }
+    }
+  }
+})
+
+test('拉杆先举球再收回，跨过身体换手后才二次上挑', () => {
+  for (const hand of [-1, 1] as const) {
+    for (const x of [0, hand * 1.4]) {
+      const c = newCourt(true, 'free')
+      const p = c.players[0]
+      Object.assign(p, { x, z: -4.3, hand, style: 'handle' })
+      assert.ok(tryDunk(c, 0))
+      const b = c.ball
+      assert.ok(b?.finish)
+      const lateral = () => (b.x - p.x) * Math.cos(p.dir) - (b.z - p.z) * Math.sin(p.dir)
+      assert.ok(lateral() * hand > 0)
+      let peak = 0, drop = 0
+      const dt = finishRelease(b.finish) / 90
+      for (let i = 0; i < 90; i++) {
+        advanceCourt(c, dt, true)
+        peak = Math.max(peak, b.y)
+        drop = Math.max(drop, peak - b.y)
+      }
+      assert.ok(drop > 0.25, '空中收球幅度应肉眼可见')
+      assert.ok(lateral() * hand < 0 && b.vy > 0)
+    }
+  }
+})
+
+test('上篮和扣篮避开篮圈再向下穿网，压哨和长帧均只得一次分', () => {
+  for (const style of ['sniper', 'power', 'handle', 'guard'] as const) {
     for (const distance of [1.13, dunkRange(style)]) {
       for (const step of [1 / 120, 0.13, 2]) {
         const c = newCourt(true)
@@ -146,7 +232,7 @@ test('扣篮先越过篮圈再向下穿网，压哨和长帧均只得一次分',
           const radial = Math.hypot(b.x - HOOP.x, b.z - HOOP.z)
           assert.ok(b.made || Math.hypot(radial - HOOP.radius, b.y - HOOP.y) >= BALL_RADIUS + HOOP.tube)
           if (b.age < 0.5) assert.equal(c.makes, 0)
-          if (b.age > 0.55) assert.equal(c.makes, 1)
+          if (b.dunk && b.age > 0.55) assert.equal(c.makes, 1)
           advanceCourt(c, step, true)
         }
         assert.ok(c.finished)
@@ -160,10 +246,10 @@ test('扣篮先越过篮圈再向下穿网，压哨和长帧均只得一次分',
 
 test('力量型起跳更远且抗干扰，护框型能在正面及时封盖，身后与晚跳均无效', () => {
   const practice = newCourt(true, 'free')
-  Object.assign(practice.players[0], { x: 0, z: HOOP.z + 2.4 })
-  assert.ok(!canDunk(practice, 0))
+  Object.assign(practice.players[0], { x: 0, z: HOOP.z + 2.4, style: 'guard' })
+  assert.equal(finishFor(practice, 0), 'reach')
   practice.players[0].style = 'power'
-  assert.ok(canDunk(practice, 0))
+  assert.equal(finishFor(practice, 0), 'power')
   function contest(style: PlayStyle, defense: PlayStyle, offset: number, delay: number, behind = false) {
     const c = newCourt(false)
     Object.assign(c.players[0], { x: 0, z: -3.82, style })
@@ -178,8 +264,10 @@ test('力量型起跳更远且抗干扰，护框型能在正面及时封盖，�
     return c.result
   }
   assert.equal(contest('handle', 'sniper', -0.30, 0.12), 'blocked')
+  assert.equal(contest('handle', 'sniper', 0.30, 0.12), 'made')
   assert.equal(contest('power', 'sniper', -0.30, 0.12), 'made')
   assert.equal(contest('power', 'guard', -0.30, 0.12), 'blocked')
   assert.equal(contest('power', 'guard', 0, 0.12, true), 'made')
-  assert.equal(contest('handle', 'guard', 0, 0.32), 'made')
+  assert.equal(contest('handle', 'guard', 0, 0.46), 'made')
+  assert.equal(contest('power', 'guard', 0, 0.32), 'made')
 })

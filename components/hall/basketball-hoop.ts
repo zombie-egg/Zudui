@@ -109,6 +109,9 @@ export function buildHoop() {
   add(new THREE.TorusGeometry(radius, tube, 10, 56).rotateX(Math.PI / 2), '#ff4513', 0, y, z)
   add(new THREE.TorusGeometry(radius, tube * 0.43, 6, 48).rotateX(Math.PI / 2), '#ff9a38', 0, y + tube * 0.72, z)
   const rim = build(true)
+  // 把转轴移到篮圈与篮板的连接点，扣篮后前沿才会向下压。
+  rim.geometry.translate(0, -y, -board)
+  rim.position.set(0, y, board)
   const knot = (i: number, row: number) => {
     const angle = (i + row * 0.5) * Math.PI / 6
     const r = radius * [0.98, 0.87, 0.74, 0.62, 0.59, 0.65][row]
@@ -124,7 +127,7 @@ export function buildHoop() {
   const ball = basketball()
   root.add(frame, glass, rim, net, ball)
   return {
-    root, net, ball,
+    root, rim, net, ball,
     dispose() {
       root.removeFromParent()
       ball.material.map?.dispose()

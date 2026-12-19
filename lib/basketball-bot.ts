@@ -24,16 +24,16 @@ export function createBot(level: Level, random = Math.random) {
   let plan: 'arc' | 'pullup' | 'drive' = 'pullup'
   let wing = 1
   let move: DriveMove | undefined
-  let contestDunk = false
+  let contestFinish = false
 
   function defend(c: Court, dt: number) {
     const [player, bot] = c.players
-    if (c.ball?.dunk) {
+    if (c.ball?.finish) {
       // React to the actual takeoff, then cut off the lane. Never warp to the rim.
-      if (contestDunk && c.ball.age >= rimReaction) {
+      if (contestFinish && c.ball.age >= rimReaction) {
         target.x = player.x + (HOOP.x - player.x) * 0.55
         target.z = player.z + (HOOP.z - player.z) * 0.55
-        if (distance(target, bot) < 0.9 && tryBlock(c, 1)) contestDunk = false
+        if (distance(target, bot) < 0.9 && tryBlock(c, 1)) contestFinish = false
       }
       return
     }
@@ -69,6 +69,7 @@ export function createBot(level: Level, random = Math.random) {
     nextRead = elapsed + reaction
     const pressure = distance(player, bot) < 1.65
     if (elapsed >= shootAfter && (!pressure || elapsed > shootAfter + 1.2 || player.cooldown > 0.8)) {
+      if (tryDunk(c, 1)) return
       if (chargeShot(c, 1)) {
         // Timing is committed at gather. A well-timed closeout still shrinks the window.
         const error = (random() * 2 - 1) * (pro ? 0.26 : 0.43)
@@ -113,10 +114,10 @@ export function createBot(level: Level, random = Math.random) {
           const roll = random()
           move = plan === 'arc' ? 'dash' : roll < 0.35 ? 'cross' : roll < 0.7 ? 'between' : 'behind'
         }
-      } else contestDunk = random() < (pro ? 0.74 : 0.25)
+      } else contestFinish = random() < (pro ? 0.74 : 0.25)
     }
     elapsed += dt
-    const contesting = c.turn === 0 && c.ball?.dunk && !c.result
+    const contesting = c.turn === 0 && c.ball?.finish && !c.result
     if (!c.ball || contesting) {
       if (c.turn === 1) attack(c, dt)
       else defend(c, dt)

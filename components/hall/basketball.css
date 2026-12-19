@@ -113,11 +113,10 @@
 .basketball-shoot svg { width:30px; height:30px }
 .basketball-action .basketball-dash { width:60px; height:60px; font-size:12px; background:#0b253bf0; color:white }
 .basketball-dash svg { width:20px; height:20px; color:var(--mint) }
-.basketball-action .basketball-dash[data-dunk=true] {
-  background:var(--mint); border-color:white; color:var(--navy); font-size:14px;
+.basketball-action .basketball-shoot[data-finish] {
+  background:var(--mint); color:var(--navy);
   box-shadow:0 0 0 4px #6effd14a,0 4px 16px #10304172,inset 0 -4px 0 #005c5261;
 }
-.basketball-dash[data-dunk=true] svg { color:currentColor; fill:currentColor }
 .basketball-skills { position:absolute; right:0; bottom:100%; display:flex; gap:8px }
 .basketball-skills[hidden] { display:none }
 .basketball-skills button {

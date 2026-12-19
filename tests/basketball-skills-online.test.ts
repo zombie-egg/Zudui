@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { advanceCourt, newCourt, tryDunk, type PlayStyle } from '../lib/basketball'
+import { PLAY_STYLES, advanceCourt, newCourt, tryDunk, type PlayStyle } from '../lib/basketball'
 import { createBot } from '../lib/basketball-bot'
 import { basketballDecision, basketballTick, currentBasketball, inviteBasketball } from '../lib/server/basketball'
 
@@ -100,6 +100,37 @@ test('联机卡位后，守方对起跳的反应时机决定封扣结果', t => 
   }
 })
 
+test('同一联机指令由服务器按球风和站位选择动作，双方共享球路和比分', t => {
+  let now = 580_000
+  t.mock.method(Date, 'now', () => now)
+  for (const [style, steps, kind] of [
+    ['sniper', 4, 'floater'], ['sniper', 5, 'scoop'], ['handle', 4, 'clutch'],
+    ['guard', 4, 'reach'], ['guard', 5, 'tomahawk'], ['power', 4, 'power'],
+  ] as const) {
+    const { a, b, id } = open('finish-' + kind, style)
+    now += 1500
+    for (let n = 0; n < steps; n++) {
+      assert.ok(basketballTick(a, id, { x: 0, z: -1 }).ok)
+      now += 270
+    }
+    assert.ok(basketballTick(a, id, idle, 'press').ok)
+    now += 280
+    const flight = { ...currentBasketball(a)?.court.ball }
+    assert.equal(flight.finish, kind)
+    assert.equal(flight.made, false)
+    assert.deepEqual(currentBasketball(b)?.court.ball, flight)
+    assert.ok(basketballTick(a, id, idle, 'release', 280).ok)
+    assert.ok(basketballTick(a, id, idle, 'dunk').ok)
+    now += 1800
+    for (const user of [a, b]) {
+      const c = currentBasketball(user)!.court
+      assert.equal(c.turn, 1)
+      assert.equal(c.attempts, 1)
+      assert.deepEqual(c.scores, [1, 0])
+    }
+  }
+})
+
 test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局规则', () => {
   const moves = new Set<string>()
   for (const roll of [0.2, 0.5, 0.9]) {
@@ -122,19 +153,21 @@ test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局�
   assert.deepEqual(moves, new Set(['cross', 'between', 'behind']))
 })
 
-test('陪练有反应时间，站住篮下可以封扣，落后身位则追不上', () => {
-  for (const [level, ready] of [['rookie', true], ['pro', true], ['pro', false]] as const) {
-    const c = newCourt(false)
-    const bot = createBot(level, () => 0)
-    Object.assign(c.players[0], { x: 0, z: -3.8 })
-    Object.assign(c.players[1], { x: 0, z: ready ? -4.65 : -2.3 })
-    assert.ok(tryDunk(c, 0))
-    for (let i = 0; i < 45; i++) {
-      bot(c, 1 / 60)
-      if (i < 7) assert.equal(c.players[1].blockLeft, 0)
-      advanceCourt(c, 1 / 60, false)
+test('陪练有反应时间，站住篮下可以封盖四种球风的终结，落后身位则追不上', () => {
+  for (const style of PLAY_STYLES) {
+    for (const [level, ready] of [['rookie', true], ['pro', true], ['pro', false]] as const) {
+      const c = newCourt(false)
+      const bot = createBot(level, () => 0)
+      Object.assign(c.players[0], { x: 0, z: -3.8, style })
+      Object.assign(c.players[1], { x: 0, z: ready ? -4.65 : -2.3 })
+      assert.ok(tryDunk(c, 0))
+      for (let i = 0; i < 90; i++) {
+        bot(c, 1 / 60)
+        if (i < 7) assert.equal(c.players[1].blockLeft, 0)
+        advanceCourt(c, 1 / 60, false)
+      }
+      assert.equal(c.result, ready ? 'blocked' : 'made')
+      assert.equal(c.scores[0], ready ? 0 : 1)
     }
-    assert.equal(c.result, ready ? 'blocked' : 'made')
-    assert.equal(c.scores[0], ready ? 0 : 1)
   }
 })

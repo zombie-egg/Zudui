@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 
 import {
-  BALL_RADIUS, DRIBBLE_BALL, HOOP, READY_BALL, dunkReach, moveDuration, type Ball, type CourtPlayer,
+  BALL_RADIUS, DRIBBLE_BALL, HOOP, READY_BALL, finishCarry, finishHand, finishReach,
+  finishRelease, finishTravel, moveDuration, type Ball, type CourtPlayer, type Finish,
 } from '@/lib/basketball'
 import { HAIR_COLORS, SKINS, colorOf, type Figure } from '@/lib/figure'
 import { ROSTER } from './basketball-roster'
@@ -27,6 +28,14 @@ const ink = '#142638'
 const down = new THREE.Vector3(0, -1, 0)
 const curlAxis = new THREE.Vector3(1, 0, 0)
 const { smoothstep, lerp } = THREE.MathUtils
+
+// 起跳高度、滞空时长、落脚前移和出手后的手臂停留。正值向前，负值后仰。
+const jumpShots = {
+  sniper: { height: 0.195, duration: 0.37, drift: 0.17, hold: 0.59, roll: 0.10 },
+  handle: { height: 0.274, duration: 0.46, drift: -0.055, hold: 0.31, roll: 0.23 },
+  power:  { height: 0.235, duration: 0.41, drift: 0.05, hold: 0.35, roll: 0.04 },
+  guard:  { height: 0.286, duration: 0.47, drift: 0.03, hold: 0.49, roll: 0.085 },
+}
 
 function teamKit(home: boolean) {
   return home
@@ -322,21 +331,102 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
   }
 
   let blockedAt = -1
+  // 单脚起跳。球与腕点共用物理层的轨迹，离手后只做随挥，不再追着飞出去的球。
+  function layup(p: CourtPlayer, kind: Finish, t: number, blocked: boolean) {
+    const release = finishRelease(kind)
+    const reverse = kind === 'reverse'
+    const double = reverse || kind === 'clutch'
+    const floater = kind === 'floater'
+    const reach = kind === 'reach'
+    const endHand = finishHand(kind, p)
+    if (blocked && blockedAt < 0) blockedAt = Math.min(t, release)
+    const carryTime = blocked ? blockedAt : Math.min(t, release)
+    const u = carryTime / release
+    const distance = Math.hypot(HOOP.x - p.x, HOOP.z - p.z)
+    const takeoff = double ? 0.125 : 0.105
+    const landing = blocked ? 0.84 : release + (double ? 0.32 : 0.345)
+    const phase = THREE.MathUtils.clamp((t - takeoff) / (landing - takeoff), 0, 1)
+    const air = 4 * phase * (1 - phase)
+    const plant = smoothstep(t, 0, takeoff) * (1 - smoothstep(t, takeoff, takeoff + 0.115))
+    const sink = smoothstep(t, landing - 0.04, landing + 0.068) * (1 - smoothstep(t, landing + 0.068, landing + 0.26))
+    const returnAt = blocked ? 0.98 : 1.77
+    const retreat = smoothstep(t, blocked ? 0.68 : landing - 0.06, returnAt)
+    const backStep = Math.sin(retreat * 2 * Math.PI)
+    const ball = finishCarry(kind, carryTime, p)
+    const releaseBlend = blocked ? 0 : smoothstep(t, release, release + 0.15)
+    const grip = 1 - (blocked ? smoothstep(t, blockedAt, blockedAt + 0.17) :
+      smoothstep(t, release + 0.105, landing + 0.045))
+    const transfer = double ? smoothstep(u, 0.49, 0.83) : 0
+    const side = lerp(p.hand, endHand, transfer)
+    const tuck = double ? Math.sin(Math.PI * transfer) : 0
+    const send = smoothstep(u, double ? 0.70 : 0.45, 1)
+    const twist = (reverse ? 1.12 : double ? 0.68 : 0.36) * side
+    const lift = air * (double ? 0.68 : reach ? 0.755 : floater ? 0.57 : 0.55)
+    const y = 0.847 + lift - 0.112 * plant - 0.145 * sink
+    const lean = 0.085 * side * air + 0.042 * p.hand * plant
+    mesh.position.z = (finishTravel(kind, distance) * finishReach(kind, carryTime)
+      + 0.24 * smoothstep(t, release, landing)) * (1 - retreat)
+    core.position.set(lean, y, -0.052 + 0.064 * air)
+    core.rotation.set(0.14 + plant * 0.22 + 0.27 * sink + 0.32 * tuck - 0.23 * air,
+      -twist * air - 0.13 * backStep, side * air * (reverse ? 0.31 : 0.17) - 0.14 * side * tuck)
+    head.position.set(0, 0.757, 0.025).applyQuaternion(core.quaternion).add(core.position)
+    head.rotation.set(-0.15 - 0.36 * air + 0.19 * sink, core.rotation.y * 0.29, core.rotation.z * 0.42)
+
+    for (const part of sides) {
+      const { s, thigh, calf, foot, upper, hand } = part
+      // 第一步提同侧膝，收球后空中剪腿，落地后分两步卸力。
+      const lead = (1 + s * side) / 2
+      const kick = air * (lead - 0.5) * (double ? 0.88 : 0.76)
+      const step = Math.max(0, s * backStep)
+      thigh.position.set(lean + s * 0.1, y, core.position.z)
+      foot.position.set(s * (0.18 + 0.08 * sink + 0.11 * air) + twist * 0.16 * air,
+        0.102 + lift + air * (0.255 + 0.099 * lead + 0.065 * tuck) + step * 0.135,
+        -s * 0.074 + kick - air * 0.086 - p.hand * s * 0.18 * plant + s * 0.21 * backStep)
+      foot.rotation.set(air * (1.02 - 0.81 * lead) + 0.32 * step, s * 0.15 - twist * 0.34 * air, 0)
+      hinge.set(s * 0.24 - twist * 0.5 * air, 0, 1)
+      chain(thigh, calf, foot, 0.404, 0.403)
+
+      // 拉杆在最低处双手交接，辅助手随后向外摆开维持平衡。
+      const carry = double ? s === p.hand ? 1 - smoothstep(u, 0.64, 0.79) :
+        smoothstep(u, 0.52, 0.655) : s === p.hand ? 1 : 0
+      const hold = grip * carry
+      upper.position.set(0.223 * s * core.scale.x, 0.487 + 0.053 * send * hold, 0.043 * hold)
+        .applyQuaternion(core.quaternion).add(core.position)
+      const wrist = hand.position
+      wrist.set(s * (0.35 + 0.31 * air), y + 0.115 + (double ? 0.26 : 0.155) * air + 0.16 * sink,
+        0.17 - 0.38 * air + 0.23 * sink - 0.13 * s * backStep)
+      if (hold > 0) {
+        const turn = smoothstep(u, 0.19, 0.42)
+        target.set(ball.x + s * (0.035 + 0.074 * tuck) - s * 0.06 * releaseBlend,
+          ball.y + 0.161 - 0.291 * turn + 0.15 * tuck,
+          ball.z - 0.081 + 0.056 * turn)
+        target.y = lerp(target.y, y + (reach ? 1.107 : 0.979), releaseBlend)
+        target.z += (floater ? 0.028 : 0.105) * releaseBlend
+        wrist.lerp(target, hold)
+      }
+      const flip = smoothstep(u, 0.13, 0.43)
+      hand.rotation.set(-0.55 - hold * (0.73 + flip * (floater ? 1.4 : 0.72) - 0.93 * releaseBlend),
+        s * hold * (reverse ? 0.98 : 0.36), s * (0.17 - hold * flip * 0.54))
+      hinge.set(s * (0.71 - 0.36 * send), -0.8, -0.56 + 0.82 * send)
+      arm(part, 0.25 + 0.48 * tuck + 0.31 * releaseBlend * hold)
+    }
+  }
+
   // 篮筐相对持球人始终在局部 +Z。起跳随球移动，抓框时腕部锁在篮圈，
   // 此后身体荡回、屈膝卸力。封盖成立则从断球帧收臂落地，不播放挂框和庆祝。
   function slam(p: CourtPlayer, ball: Ball, blocked: boolean) {
     const t = ball.age, side = p.hand
-    const power = p.style === 'power'
+    const power = ball.finish === 'power'
     const distance = Math.hypot(HOOP.x - p.x, HOOP.z - p.z)
     if (blocked && blockedAt < 0) blockedAt = Math.min(t, 0.37)
     const ascent = blocked ? Math.min(t, blockedAt + 0.045) : t
     const dip = smoothstep(t, 0, 0.09)
     const rise = 1 - (1 - THREE.MathUtils.clamp((ascent - 0.09) / 0.365, 0, 1)) ** 2.25
-    const reach = dunkReach(ascent)
+    const reach = finishReach(power ? 'power' : 'tomahawk', ascent)
     const contact = smoothstep(ascent, 0.452, 0.536)
     const hang = smoothstep(ascent, 0.46, 0.68)
-    const release = blocked ? blockedAt : 0.78
-    const landing = blocked ? 0.74 : 1.115
+    const release = blocked ? blockedAt : power ? 0.78 : 0.69
+    const landing = blocked ? 0.74 : release + 0.335
     const letGo = smoothstep(t, release, release + 0.21)
     const drop = THREE.MathUtils.clamp((t - release - 0.04) / (landing - release - 0.04), 0, 1) ** 2
     const sink = smoothstep(t, landing - 0.018, landing + 0.068) * (1 - smoothstep(t, landing + 0.068, landing + 0.225))
@@ -344,15 +434,17 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
     const swing = Math.sin(Math.PI * smoothstep(t, 0.49, 0.99))
     const retreat = 1 - smoothstep(t, release, blocked ? 0.96 : 1.64)
     const stride = Math.sin(Math.PI * 2 * smoothstep(t, landing, landing + 0.52))
-    const salute = smoothstep(t, 1.21, 1.41) * (1 - smoothstep(t, 1.59, 1.86))
+    const salute = blocked ? 0 : smoothstep(t, 1.21, 1.41) * (1 - smoothstep(t, 1.59, 1.86))
     const punch = smoothstep(t, 1.38, 1.51)
     const shrug = rise * (1 - hang) * (1 - letGo)
     const y = lerp(0.847 - 0.154 * dip + 1.286 * rise - 0.378 * hang, 0.847, drop) - 0.188 * sink
-    mesh.position.z = (distance - 0.615) * reach * retreat
+    mesh.position.z = finishTravel(power ? 'power' : 'tomahawk', distance) * reach * retreat
+    const windup = power ? 0 : Math.sin(Math.PI * reach) * (1 - letGo)
     const lean = side * (0.08 * dip * (1 - rise) - 0.092 * reach * (1 - hang))
     core.position.set(lean, y, -0.052 + 0.114 * swing)
     core.rotation.set(0.14 + 0.26 * dip * (1 - rise) * (1 - drop) - 0.123 * air + 0.32 * sink - 0.21 * salute,
-      side * (0.27 * air * (1 - hang) + 1.05 * salute), side * (0.13 * air - 0.16 * salute))
+      side * (0.27 * air * (1 - hang) + 1.05 * salute + 0.49 * windup - (power ? 0 : 0.34 * swing)),
+      side * (0.13 * air - 0.16 * salute + 0.21 * windup))
     head.position.set(0, 0.757, 0.025).applyQuaternion(core.quaternion).add(core.position)
     head.rotation.set(-0.15 - 0.22 * air + 0.34 * sink, side * 1.26 * salute, 0.04 * side * air)
 
@@ -369,7 +461,7 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
       thigh.position.set(0.1 * s + lean, y, core.position.z)
       foot.position.set(s * (0.18 + 0.12 * sink + 0.065 * salute),
         0.102 + Math.max(0, y - 0.847) + tuck * (strong ? 0.32 : 0.235) + swing * 0.21 + backStep * 0.132,
-        s * (0.14 * dip * (1 - rise) - 0.074 + 0.22 * stride) + tuck * (strong ? 0.285 : -0.44) + swing * 0.378)
+        s * (0.14 * dip * (1 - rise) - 0.074 + 0.22 * stride) + tuck * (strong ? power ? 0.22 : 0.37 : -0.44) + swing * 0.378)
       foot.rotation.set(tuck * (strong ? 0.18 : 1.08) - 0.35 * swing + 0.44 * backStep, s * 0.152, 0)
       hinge.set(s * 0.32, 0, 1)
       chain(thigh, calf, foot, 0.404, 0.403)
@@ -378,7 +470,7 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
       upper.position.set(0.223 * s * core.scale.x, 0.487 + 0.049 * raise, 0.061 * raise)
         .applyQuaternion(core.quaternion).add(core.position)
       const wrist = hand.position
-      wrist.set(s * (0.38 + 0.11 * air), y + 0.165 + 0.17 * air + 0.21 * sink, 0.19 - 0.42 * air + 0.18 * sink)
+      wrist.set(s * (0.38 + 0.11 * air + 0.21 * windup), y + 0.165 + 0.17 * air + 0.21 * sink + 0.28 * windup, 0.19 - 0.42 * air + 0.18 * sink)
       // 双臂重扣与单臂劈扣共用篮圈上的握点，抬球、压腕、屈指三个关节分开驱动。
       const carry = strong ? 1 : power ? smoothstep(ascent, 0.20, 0.395) : 0
       const grip = carry * (1 - letGo)
@@ -416,10 +508,11 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
     }
     core.scale.x = p.style === 'power' ? 1.14 : p.style === 'guard' ? 1.06 : 1
     if (!pose.blocked) blockedAt = -1
-    if (offense && pose.ball?.dunk) {
+    if (offense && pose.ball?.finish) {
       speed = gather = dribble = 0
       lastDrive = 1
-      slam(p, pose.ball, pose.blocked)
+      if (pose.ball.dunk) slam(p, pose.ball, pose.blocked)
+      else layup(p, pose.ball.finish, pose.ball.age, pose.blocked)
       return
     }
     mesh.position.z = 0
@@ -436,15 +529,26 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
     const carrySide = p.hand * (2 * switchAt - 1)
     const sway = cut * carrySide
     const elapsed = offense && flight !== null ? flight : 10
-    // 射手多停留半拍，压腕后保持投篮臂伸展，辅助手先放下。
+    // 球先过髋，再从投篮侧送到额前。离手后屈腕，辅助手先放下。
     const sniper = p.style === 'sniper'
-    const release = 1 - smoothstep(elapsed, sniper ? 0.59 : 0.34, sniper ? 0.91 : 0.64)
-    const launch = Math.sin(Math.PI * Math.min(1, elapsed / 0.39))
-    const lift = block * 0.59 + launch * 0.235
-    const follow = smoothstep(elapsed, 0, 0.115)
+    const shot = jumpShots[p.style]
+    const release = 1 - smoothstep(elapsed, shot.hold, shot.hold + 0.32)
+    const fade = p.jumper === 'fade'
+    const pullup = p.jumper === 'pullup'
+    const duration = shot.duration + (fade ? 0.063 : 0)
+    const jump = Math.min(1, elapsed / duration)
+    const launch = 4 * jump * (1 - jump)
+    const lift = block * 0.59 + launch * (shot.height + (fade ? 0.059 : pullup ? 0.034 : 0))
+    const follow = smoothstep(elapsed, 0, sniper ? 0.085 : 0.13)
+    const land = smoothstep(jump, 0.91, 1) * (1 - smoothstep(elapsed, duration + 0.04, duration + 0.245))
+    const drift = fade ? -0.375 : pullup ? 0.205 : shot.drift
+    const recover = smoothstep(elapsed, duration + 0.04, duration + 0.46)
+    const resetStep = Math.sin(recover * 2 * Math.PI) * Math.abs(drift)
+    mesh.position.z = drift * smoothstep(jump, 0, 0.96) * (1 - recover)
     const contest = smoothstep(block, 0, 0.29)
-    gather = charging ? Math.min(1, gather + dt / 0.33) : 0
+    gather = charging ? Math.min(1, gather + dt / (sniper ? 0.49 : 0.53)) : 0
     const set = Math.max(smoothstep(gather, 0, 1), release)
+    const load = Math.sin(Math.PI * gather)
     speed = lerp(speed, moving && !charging && lift < 0.01 ? 1 : 0, 1 - Math.exp(-15 * dt))
     phase += dt * (driving ? 16 : offense ? 10 : 12)
     // 抛物线顶点与手掌相接。收球时冻结相位，防止两手上举期间球继续往下落。
@@ -455,19 +559,20 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
     const breathe = 0.009 * Math.sin(time * 3)
     const stance = offense ? (p.style === 'handle' ? 0.814 : 0.847) : (p.style === 'guard' ? 0.73 : 0.774)
     const y = lerp(stance, 0.905, Math.min(1, 5 * lift)) + lift + breathe - 0.035 * Math.abs(step)
-      - (charging ? 0.068 * Math.sin(Math.PI * gather) : 0) - cut * 0.083 - split * 0.087 - cross * 0.043
+      - (pullup ? 0.169 : 0.117) * load - 0.109 * land - cut * 0.083 - split * 0.087 - cross * 0.043
     core.position.set(step * 0.021 + 0.091 * sway, y, -0.052 + lift * 0.12 - 0.085 * wrap)
-    core.rotation.set((0.14 + speed * 0.12) * (1 - set) - block * 0.07 + 0.14 * cut,
-      0.12 * step - (offense ? p.hand * 0.105 : 0) * (1 - set) + 0.68 * carrySide * wrap - 0.32 * p.hand * split,
-      -strafe * speed * 0.13 - 0.26 * sway)
+    core.rotation.set((0.14 + speed * 0.12) * (1 - set) - block * 0.07 + 0.14 * cut
+      + 0.16 * load + (drift * 0.54 - 0.11) * launch + 0.235 * land,
+      0.12 * step - (offense ? p.hand * 0.105 : 0) * (1 - set) + 0.68 * carrySide * wrap - 0.32 * p.hand * split
+      + shot.roll * set * (1 + launch), -strafe * speed * 0.13 - 0.26 * sway - 0.083 * launch)
     head.position.set(0, 0.757, 0.025).applyQuaternion(core.quaternion).add(core.position)
     head.rotation.set(-0.093 - set * 0.11, core.rotation.y * 0.25, core.rotation.z * 0.5)
 
     const bounce = lerp(BALL_RADIUS, DRIBBLE_BALL.y, dribbleHeight)
     ballAnchor.set(
-      lerp(Math.abs(DRIBBLE_BALL.x) * p.hand, READY_BALL.x, set),
-      lerp(bounce, READY_BALL.y, set),
-      lerp(DRIBBLE_BALL.z, READY_BALL.z, set) + 0.14 * Math.sin(set * Math.PI),
+      lerp(Math.abs(DRIBBLE_BALL.x) * p.hand, READY_BALL.x, set) - 0.123 * load,
+      lerp(bounce, READY_BALL.y, set) - 0.12 * load,
+      lerp(DRIBBLE_BALL.z, READY_BALL.z, set) + 0.19 * Math.sin(set * Math.PI),
     )
     if (driving) {
       const descent = t < 0.46 ? t / 0.46 : (1 - t) / 0.54
@@ -486,9 +591,12 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
       thigh.position.set(s * 0.1 + core.position.x, y, core.position.z)
       foot.position.set(s * (offense ? 0.181 : 0.263) + stride * strafe * (offense ? 0.089 : 0.145) * (1 - cut)
         + s * (0.167 * cross + 0.145 * split + 0.059 * wrap),
-        0.102 + lift + stepLift * 0.139,
+        0.102 + lift + stepLift * 0.139 + launch * (s > 0 ? 0.093 : fade ? 0.225 : 0.056)
+          + Math.max(0, s * resetStep) * 0.236,
         (stride * forward * 0.249 - (offense ? s * 0.074 : 0)) * (1 - cut)
-          + s * p.hand * (0.341 * split + 0.16 * cut * (1 - split)) - 0.27 * lift)
+          + s * p.hand * (0.341 * split + 0.16 * cut * (1 - split)) - 0.27 * lift
+          - s * (shot.roll * 0.88 * launch + 0.043 * land + resetStep * 0.31)
+          + (fade ? 0.236 * launch : pullup ? -s * 0.179 * load : 0))
       foot.rotation.set(0.51 * stepLift + 0.84 * lift, s * 0.152, 0)
       hinge.set(s * 0.28, 0, 1)
       chain(thigh, calf, foot, 0.404, 0.403)
@@ -506,10 +614,10 @@ export function buildAthlete(figure: Figure | null, home: boolean) {
         target.set(s < 0 ? -0.101 : 0.15, Math.max(0.8, ballAnchor.y - (s < 0 ? 0.15 : 0.084)), ballAnchor.z - 0.081)
         if (flight !== null) {
           target.x = lerp(target.x, s < 0 ? -0.126 : 0.353, follow)
-          target.y = lerp(target.y, y + (s < 0 ? 1.002 : 0.768), follow)
-          target.z = lerp(target.z, sniper && s < 0 ? 0.27 : 0.352, follow)
+          target.y = lerp(target.y, y + (s < 0 ? p.style === 'guard' ? 1.11 : 1.012 : 0.768), follow)
+          target.z = lerp(target.z, s < 0 ? p.style === 'guard' ? 0.19 : 0.33 : 0.352, follow)
         }
-        const hold = sniper && s > 0 && flight !== null ? 1 - smoothstep(elapsed, 0.19, 0.48) : set
+        const hold = s > 0 && flight !== null ? 1 - smoothstep(elapsed, 0.15, 0.43) : set
         wrist.lerp(target, hold)
         const flick = flight !== null ? follow * (s < 0 ? (sniper ? 2.16 : 1.87) : 0.49) : 0
         hand.rotation.set(lerp(flight !== null ? -0.34 : -1.23, -2.64 + flick, hold), 0, s * (0.09 - 0.28 * hold))
