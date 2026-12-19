@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { SHOT_MS } from '@/lib/basketball'
 import { hasBasicProfile } from '@/lib/onboarding'
 import { basketballDecision, basketballTick, inviteBasketball } from '@/lib/server/basketball'
 import { getProfile, readShared } from '@/lib/server/db'
@@ -15,7 +16,11 @@ const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('accept'), id: Id }),
   z.object({ type: z.literal('decline'), id: Id }),
   z.object({ type: z.literal('leave'), id: Id }),
-  z.object({ type: z.literal('tick'), id: Id, x: Motion, z: Motion, input: z.enum(['press', 'release', 'cancel']).optional() }),
+  z.object({
+    type: z.literal('tick'), id: Id, x: Motion, z: Motion,
+    input: z.enum(['press', 'release', 'cancel', 'block', 'dash']).optional(),
+    heldMs: z.number().min(0).max(SHOT_MS * 1.3).optional(),
+  }),
 ])
 
 export async function POST(req: Request) {
@@ -36,7 +41,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input)
+  const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input, a.heldMs)
     : a.type === 'invite' ? inviteBasketball(me.email, a.to)
       : basketballDecision(me.email, a.id, a.type)
   const status = result.ok ? 200 : result.error === '同步太频繁' ? 429 : 409

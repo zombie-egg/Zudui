@@ -16,7 +16,10 @@ export function HallCover() {
     return () => window.removeEventListener('keydown', key)
   }, [state])
 
+  // Returning null leaves this component mounted. Tear down its renderer after the fade.
+  const gone = state === 'gone'
   useEffect(() => {
+    if (gone) return
     let scene: CoverScene | null = null
     let cancelled = false
     import('./cover-scene').then(({ CoverScene }) => {
@@ -26,9 +29,9 @@ export function HallCover() {
       cancelled = true
       scene?.dispose()
     }
-  }, [])
+  }, [gone])
 
-  if (state === 'gone') return null
+  if (gone) return null
   return (
     <div
       className='hall-cover'

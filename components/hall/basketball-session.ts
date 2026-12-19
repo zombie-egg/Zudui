@@ -1,0 +1,249 @@
+import {
+  SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
+  tryBlock, tryDash, type Court, type Match, type PracticeMode,
+} from '@/lib/basketball'
+import { createBot } from '@/lib/basketball-bot'
+import { CourtSound } from './basketball-sound'
+
+export type Training = PracticeMode | 'rookie' | 'pro'
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'dash'
+type Command = { input: Input; heldMs?: number; x?: number; z?: number }
+type Motion = { x: number; z: number }
+const zero = () => ({ x: 0, z: 0 })
+
+export function snapshot(c: Court): Court {
+  return { ...c, scores: [...c.scores], players: [{ ...c.players[0] }, { ...c.players[1] }], ball: c.ball && { ...c.ball } }
+}
+
+// The render loop owns a local simulation. Only server replies reach the online scoreboard.
+export class CourtSession {
+  court = newCourt(true)
+  sound = new CourtSound()
+  side: 0 | 1 = 0
+  private stick = zero()
+  began: number | null = null
+  private bot?: ReturnType<typeof createBot>
+  private yaw = 0
+  private source?: Match
+  private receivedAt = 0
+  private remoteMotion = zero()
+  private correction = zero()
+  private actions: Command[] = []
+  private wake?: () => void
+  private lastSound = ''
+  private lastVelocity = 0
+
+  start(mode: Training) {
+    this.bot = mode === 'rookie' || mode === 'pro' ? createBot(mode) : undefined
+    this.court = mode === 'rookie' || mode === 'pro' ? newCourt(false) : newCourt(true, mode)
+    this.side = 0
+    this.source = undefined
+    this.actions = []
+    this.lastSound = ''
+    this.lastVelocity = 0
+    this.stick = zero()
+    this.yaw = 0
+    this.began = null
+  }
+
+  steer(x: number, z: number) {
+    this.stick.x = x
+    this.stick.z = z
+  }
+
+  private motion(): Motion {
+    const cos = Math.cos(this.yaw), sin = Math.sin(this.yaw)
+    const scale = Math.max(1, Math.hypot(this.stick.x, this.stick.z))
+    return {
+      x: (this.stick.x * cos + this.stick.z * sin) / scale,
+      z: (this.stick.z * cos - this.stick.x * sin) / scale,
+    }
+  }
+
+  private apply({ input, heldMs, x, z }: Command) {
+    const c = this.court, i = this.side
+    if (input === 'press') return chargeShot(c, i)
+    if (input === 'block') return tryBlock(c, i)
+    if (input === 'dash') return tryDash(c, i, { x: x ?? 0, z: z ?? 0 })
+    if (input === 'cancel') cancelShot(c, i)
+    else if (c.players[i].charging) releaseShot(c, i, heldMs ?? 0, c.mode !== 'duel')
+    return true
+  }
+
+  private send(command: Command) {
+    if (this.source && (!this.source.ready || this.actions.length >= 6)) return false
+    if (!this.apply(command)) return false
+    if (this.source) {
+      this.actions.push(command)
+      this.wake?.()
+    }
+    return true
+  }
+
+  begin() {
+    this.sound.unlock()
+    if (this.court.turn !== this.side) return this.send({ input: 'block' })
+    if (this.began != null || !this.send({ input: 'press' })) return false
+    this.began = performance.now()
+    return true
+  }
+
+  end(cancel: boolean) {
+    if (this.began == null) return
+    const heldMs = Math.min(SHOT_MS * 1.3, performance.now() - this.began)
+    this.began = null
+    this.send(cancel ? { input: 'cancel' } : { input: 'release', heldMs })
+  }
+
+  dash() {
+    if (this.began === null && this.send({ input: 'dash', ...this.motion() })) this.sound.play('dash')
+  }
+
+  private effects() {
+    const c = this.court, b = c.ball
+    const event = c.finished ? 'whistle' : c.result === 'blocked' ? 'block' :
+      c.result === 'made' ? 'swish' : b ? 'release' : ''
+    const key = c.attempts + event
+    if (event && key !== this.lastSound) this.sound.play(event)
+    if (b && !b.made && b.y > 2.1 && this.lastVelocity < -0.5 && b.vy > this.lastVelocity + 1) {
+      this.sound.play('rim')
+    }
+    this.lastVelocity = b?.vy ?? 0
+    this.lastSound = key
+  }
+
+  step(dt: number, yaw: number) {
+    this.yaw = yaw
+    const c = this.court, i = this.side
+    const online = this.source
+    if (c.finished || (online && !online.ready)) return
+    if (online && performance.now() - this.receivedAt > 375) return
+    const motion = this.motion()
+    const solo = c.mode !== 'duel'
+    // Predict motion and the arc between packets, never predict a change of possession.
+    if (online) {
+      const fraction = 1 - Math.exp(-dt * 13)
+      c.players[i].x += this.correction.x * fraction
+      c.players[i].z += this.correction.z * fraction
+      this.correction.x *= 1 - fraction
+      this.correction.z *= 1 - fraction
+      if (!c.ball && c.seconds <= dt) return
+      if (c.ball && c.ball.age + dt >= (c.result === 'blocked' ? BLOCKED_LIMIT : FLIGHT_LIMIT)) return
+    }
+    for (let left = dt; left > 0;) {
+      const d = Math.min(left, 1 / 50)
+      moveOnCourt(c, i, motion, d, solo)
+      this.bot?.(c, d)
+      if (online) moveOnCourt(c, i === 0 ? 1 : 0, this.remoteMotion, d, false)
+      advanceCourt(c, d, solo)
+      left -= d
+    }
+    if (!canShoot(c, i)) this.began = null
+    this.effects()
+  }
+
+  private receive(match: Match, roundTrip: number) {
+    const now = performance.now()
+    const prev = this.source
+    const interval = (now - this.receivedAt) / 1000
+    this.receivedAt = now
+    this.source = match
+    const before = this.court
+    const next = this.court = snapshot(match.court)
+    this.remoteMotion = zero()
+    this.correction = zero()
+    if (prev?.id !== match.id || before.turn !== next.turn || next.finished || !match.ready) {
+      this.actions.length = 0
+      this.began = null
+      this.stick = zero()
+      this.effects()
+      return
+    }
+    const i = this.side
+    const j = i === 0 ? 1 : 0
+    const rival = next.players[j], last = prev.court.players[j]
+    if (rival.moving && interval > 0 && interval < 0.4) {
+      const speed = next.turn === j ? 3.5 : 4.15
+      this.remoteMotion = { x: (rival.x - last.x) / interval / speed, z: (rival.z - last.z) / interval / speed }
+    }
+    // A tap can arrive while another packet is in flight. Replay only unacknowledged inputs.
+    for (const action of this.actions) this.apply(action)
+    const player = next.players[i], old = before.players[i]
+    const delay = Math.min(roundTrip / 2000, 0.095)
+    moveOnCourt(next, i, this.motion(), delay, false)
+    moveOnCourt(next, j, this.remoteMotion, delay, false)
+    if (Math.hypot(player.x - old.x, player.z - old.z) < 0.95 && !player.charging && !player.dashLeft) {
+      this.correction = { x: player.x - old.x, z: player.z - old.z }
+      player.x = old.x
+      player.z = old.z
+    }
+    if (!next.ball && next.players[next.turn].dashLeft && next.seconds > delay) advanceCourt(next, delay, false)
+    if (next.ball && match.court.ball) {
+      const age = next.ball.age
+      const catchUp = Math.max(delay, Math.min(0.15, (before.ball?.age ?? 0) - age))
+      const end = next.result === 'blocked' ? BLOCKED_LIMIT : FLIGHT_LIMIT
+      advanceCourt(next, Math.min(catchUp, end - age - 0.001), false)
+    }
+    this.effects()
+  }
+
+  connect(match: Match, me: string, update: (value: Match) => void, warn: (message: string) => void) {
+    this.bot = undefined
+    this.side = match.a === me ? 0 : 1
+    this.receive(match, 0)
+    let active = true, busy = false
+    let current: AbortController | null = null
+    async function tick(self: CourtSession) {
+      if (!active || busy || self.source?.status === 'done') return
+      busy = true
+      const controller = current = new AbortController()
+      const timeout = window.setTimeout(() => controller.abort(), 3200)
+      const started = performance.now()
+      const command = self.actions[0]
+      try {
+        const response = await fetch('/api/basketball', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'tick', id: match.id, ...self.motion(), ...command }),
+          signal: controller.signal,
+        })
+        const data = await response.json() as { ok: boolean; match?: Match; error?: string }
+        if (!active) return
+        if (!data.ok || !data.match) {
+          if ([409, 401, 403].includes(response.status)) active = false
+          warn(data.error ?? '球局连接中断')
+          self.actions.length = 0
+          return
+        }
+        if (command && command === self.actions[0]) self.actions.shift()
+        // A dropped cancel/release may leave the server holding a ball indefinitely.
+        if (data.match.court.players[self.side].charging && self.began == null && !self.actions.length) {
+          self.actions.push({ input: 'cancel' })
+        }
+        self.receive(data.match, performance.now() - started)
+        update(data.match)
+        warn('')
+      } catch {
+        if (active) {
+          // Do not replay an ambiguous release or dash after a timeout.
+          self.actions.length = 0
+          self.began = null
+          warn('网络波动，正在重连…')
+        }
+      } finally {
+        window.clearTimeout(timeout)
+        busy = false
+        if (self.actions.length && active) void tick(self)
+      }
+    }
+    this.wake = () => void tick(this)
+    this.wake()
+    const timer = window.setInterval(this.wake, 140)
+    return () => {
+      active = false
+      current?.abort()
+      window.clearInterval(timer)
+      this.actions.length = 0
+      this.wake = undefined
+    }
+  }
+}

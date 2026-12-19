@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
 import type { HallPlayer } from '@/lib/figure'
-import { OUTDOOR, ROOMS, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
+import { OUTDOOR, ZONES, inside, spawnOf, zoneAt, type RoomId, type ZoneId } from '@/lib/hall-zones'
 import { emojiOf } from '@/lib/emoji'
 import { buildCharacter, type Character } from './character'
-import { BasketballScene, type CourtFrame } from './basketball-scene'
+import { BasketballScene, type FrameDriver } from './basketball-scene'
 import { freeSpot, resolveCollisions } from './kit'
 import { PixelPass } from './pixel'
 import { buildWorld } from './world'
@@ -83,7 +83,6 @@ export class HallEngine {
   private nearAgent = false
   private indoor = false
   private basketball: BasketballScene | null = null
-  private courtTarget = new THREE.Vector3(ROOMS.gym.x, 0, ROOMS.gym.z - 2.2)
 
   constructor(private host: HTMLElement, private events: EngineEvents) {
     this.lowPower = (navigator.hardwareConcurrency ?? 8) <= 4
@@ -254,9 +253,13 @@ export class HallEngine {
     const w = this.host.clientWidth
     const h = this.host.clientHeight
     if (!w || !h) return
+    if (this.basketball) {
+      this.basketball.resize(this.renderer, w, h, this.lowPower)
+      return
+    }
     const aspect = w / h
     // 竖屏保持可见高度，横屏保持可见宽度，避免看到太多或太少
-    const viewH = this.basketball ? Math.max(10, 8.8 / aspect) : aspect < 1 ? VIEW : VIEW * 0.85
+    const viewH = aspect < 1 ? VIEW : VIEW * 0.85
     // 低分辨率画布按整数倍放大，每个像素块大小一致
     const scale = Math.max(1, Math.round(h / (viewH * PPU)))
     // 四周各多画 1 个像素，留给亚像素平移，平移时边缘不会露出空白
@@ -390,10 +393,14 @@ export class HallEngine {
     if (v) this.input.set(0, 0)
   }
 
-  showBasketball(frame: (dt: number) => CourtFrame) {
+  showBasketball(frame: FrameDriver) {
     this.hideBasketball()
     this.basketball = new BasketballScene(this.avatars.get(this.me)?.player.figure ?? null, frame)
-    this.scene.add(this.basketball.root)
+    this.renderer.shadowMap.enabled = false
+    this.labels.domElement.style.visibility = 'hidden'
+    Object.assign(this.renderer.domElement.style, {
+      transform: '', left: '0', top: '0', width: '100%', height: '100%', imageRendering: 'auto',
+    })
     this.input.set(0, 0)
     this.resize()
   }
@@ -403,12 +410,9 @@ export class HallEngine {
     this.basketball.dispose()
     this.basketball = null
     this.input.set(0, 0)
-    this.world.update(this.clock.getElapsed(), 0, this.camTarget.x, this.camTarget.z)
-    ;(this.scene.background as THREE.Color).set(this.indoor ? '#4a3a3c' : '#f6dcb8')
-    this.renderer.domElement.style.transform = ''
+    this.renderer.shadowMap.enabled = true
+    this.renderer.domElement.style.imageRendering = ''
     this.labels.domElement.style.visibility = this.paused ? 'hidden' : ''
-    for (const avatar of this.avatars.values()) avatar.char.root.visible = true
-    this.ring.visible = true
     this.resize()
   }
 
@@ -489,24 +493,13 @@ export class HallEngine {
     this.raf = requestAnimationFrame(this.loop)
     this.clock.update()
     if (this.paused) return
-    const dt = Math.min(this.clock.getDelta(), 0.05)
+    const delta = this.clock.getDelta()
     const t = this.clock.getElapsed()
-
     if (this.basketball) {
-      const c = this.courtTarget
-      this.labels.domElement.style.visibility = 'hidden'
-      this.ring.visible = false
-      for (const avatar of this.avatars.values()) avatar.char.root.visible = false
-      ;(this.scene.background as THREE.Color).set('#e8e6d9')
-      this.camera.position.set(c.x + 4, c.y + 11, c.z + 20)
-      this.camera.lookAt(c.x, c.y + 0.95, c.z)
-      this.renderer.domElement.style.transform = ''
-      this.placeSun(c)
-      this.world.update(t, dt, c.x, c.z)
-      this.basketball.update(dt, t)
-      this.pixel.render(this.renderer, this.scene, this.camera)
+      this.basketball.render(this.renderer, delta, t)
       return
     }
+    const dt = Math.min(delta, 0.05)
 
     const me = this.avatars.get(this.me)
     if (me) {
