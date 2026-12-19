@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
 import {
-  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, type Match,
+  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, type Match,
 } from '../basketball'
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
-type Input = 'press' | 'release' | 'cancel'
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'dash'
 type Room = Omit<Match, 'ready'> & {
   updated: number
   expires: number
@@ -21,6 +21,7 @@ const INVITE_MS = 45_000
 const DISCONNECT_MS = 16_000
 const MATCH_MS = 180_000
 const RESULT_MS = 25_000
+const JITTER_MS = 200
 
 // 当前部署使用单个 Next.js 进程。比赛临时存在内存，避免高频写 SQLite。
 const runtime = globalThis as typeof globalThis & { zuduiBasketball?: Map<string, Room> }
@@ -43,7 +44,7 @@ function finish(room: Room, reason: Match['reason'], now: number, winner: Side |
   room.expires = now + RESULT_MS
   room.court.finished = true
   room.court.winner = winner
-  room.court.players.forEach(p => { p.charging = false; p.moving = false })
+  room.court.players.forEach(p => { p.charging = false; p.moving = false; p.dashLeft = 0; p.blockLeft = 0 })
 }
 
 function sweep(now: number) {
@@ -51,23 +52,21 @@ function sweep(now: number) {
     if (room.expires > now) continue
     if (room.status === 'done') rooms.delete(id)
     else if (room.status === 'pending') finish(room, 'expired', now)
-    else {
-      const [a, b] = room.court.scores
-      finish(room, 'score', now, a === b ? null : a > b ? 0 : 1)
-    }
+    else advance(room, now)
   }
 }
 
 function advance(room: Room, now: number) {
-  if (room.status !== 'playing') return
-  const [a, b] = room.heartbeat.map(t => now - t > DISCONNECT_MS)
+  if (room.status !== 'playing' || now <= room.updated) return
+  const a = now - room.heartbeat[0] > DISCONNECT_MS
+  const b = now - room.heartbeat[1] > DISCONNECT_MS
   if (a || b) {
     finish(room, 'offline', now, a && b ? null : a ? 1 : 0)
     return
   }
-  let cursor = Math.max(room.updated, now - DISCONNECT_MS)
+  let cursor = room.updated
   const court = room.court
-  while (cursor < now && !court.finished) {
+  while (cursor < now && !court.finished && (cursor < room.expires || court.ball)) {
     const next = Math.min(now, cursor + 40)
     const dt = (next - cursor) / 1000
     const turn = court.turn
@@ -84,6 +83,13 @@ function advance(room: Room, now: number) {
   }
   room.updated = now
   if (court.finished) finish(room, 'score', now, court.winner)
+  else if (now >= room.expires && !court.ball) {
+    const [a, b] = court.scores
+    finish(room, 'score', now, a === b ? null : a > b ? 0 : 1)
+  } else {
+    // 最后一回合的攻时不能超过比赛时间；已出手的压哨球继续结算。
+    court.seconds = Math.max(0, Math.min(court.seconds, (room.expires - now) / 1000))
+  }
 }
 
 function findMatch(me: string, now: number) {
@@ -141,19 +147,18 @@ export function basketballDecision(me: string, id: string, type: 'accept' | 'dec
   if (type === 'decline') finish(room, 'declined', now)
   else {
     room.status = 'playing'
-    room.expires = now + MATCH_MS
     room.joined = now + 1500
+    room.expires = room.joined + MATCH_MS
     room.updated = room.joined
     room.heartbeat = [now, now]
   }
   return reply(room)
 }
 
-export function basketballTick(me: string, id: string, motion: Motion, input?: Input): Reply {
+export function basketballTick(me: string, id: string, motion: Motion, input?: Input, heldMs?: number): Reply {
   const now = Date.now()
-  sweep(now)
   const room = lookup(me, id)
-  if (!room || room.status === 'pending') return deny('球局已结束')
+  if (!room || room.status === 'pending' || (room.status === 'done' && now >= room.expires)) return deny('球局已结束')
   const side = sideOf(room, me)
   const burst = room.requests[side]
   if (now - burst.start >= 1000) {
@@ -166,14 +171,20 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   room.heartbeat[side] = now
   if (now < room.joined) return reply(room)
   room.motion[side] = motion
+  if (input === 'block') tryBlock(room.court, side)
+  if (input === 'dash') tryDash(room.court, side, motion)
   if (input === 'press' && room.charge[side] == null && chargeShot(room.court, side)) {
     room.charge[side] = now
   }
   if (input === 'release' || input === 'cancel') {
     const began = room.charge[side]
     room.charge[side] = null
-    if (input === 'release' && began != null) releaseShot(room.court, side, Math.min(SHOT_MS * 1.3, now - began), false)
-    else cancelShot(room.court, side)
+    if (input === 'release' && began != null) {
+      // 只在有限的网络抖动范围内接受本机计时，不能用一次请求凭空生成投篮。
+      const elapsed = now - began
+      const duration = heldMs != null && Math.abs(heldMs - elapsed) <= JITTER_MS ? heldMs : elapsed
+      releaseShot(room.court, side, Math.min(SHOT_MS * 1.3, duration), false)
+    } else cancelShot(room.court, side)
   }
   return reply(room)
 }
