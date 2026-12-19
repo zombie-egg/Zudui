@@ -1,4 +1,4 @@
-import type { Who } from '../actions'
+import { inboxFor, type Who } from '../actions'
 import { hasBasicProfile } from '../onboarding'
 import { EMPTY_SHARED, type Profile, type Shared } from '../team'
 import { withAvatarUrl } from './avatar'
@@ -41,8 +41,7 @@ export function buildState(email: string | null): ClientState {
       ...s,
       // 邀请里存的是发布时的资料快照，头像同样换成图片地址
       mine: s.mine.map((i) => ({ ...i, profile: withAvatarUrl(i.authorId ?? i.author, i.profile) })),
-      messages: email ? s.messages.filter((m) => m.from === email || m.to === email) : [],
-      notices: email ? s.notices.filter((n) => n.to === email) : [],
+      ...inboxFor(s, me.email),
     },
     linked: email ? linkedOf(email) : [],
   }
