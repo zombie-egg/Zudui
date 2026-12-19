@@ -1,12 +1,13 @@
 import {
   SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
-  canDash, finishFor, finishRelease, tryBlock, tryDash, tryDunk, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
+  canDash, canIntercept, finishFor, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '@/lib/basketball'
 import { createBot } from '@/lib/basketball-bot'
 import { CourtSound } from './basketball-sound'
+import { CourtCues } from './basketball-cues'
 
 export type Training = PracticeMode | 'rookie' | 'pro'
-type Input = 'press' | 'release' | 'cancel' | 'block' | DriveMove | 'dunk'
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'intercept' | DriveMove | 'dunk'
 type Command = { input: Input; heldMs?: number; x?: number; z?: number }
 type Motion = { x: number; z: number }
 const zero = () => ({ x: 0, z: 0 })
@@ -19,13 +20,16 @@ export function acceptsMove(c: Court, side: 0 | 1) {
 }
 
 export function snapshot(c: Court): Court {
-  return { ...c, scores: [...c.scores], players: [{ ...c.players[0] }, { ...c.players[1] }], ball: c.ball && { ...c.ball } }
+  return {
+    ...c, scores: [...c.scores], players: [{ ...c.players[0] }, { ...c.players[1] }],
+    ball: c.ball && { ...c.ball }, interception: c.interception && { ...c.interception },
+  }
 }
 
 // The render loop owns a local simulation. Only server replies reach the online scoreboard.
 export class CourtSession {
   court = newCourt(true)
-  sound = new CourtSound()
+  constructor(readonly sound: CourtSound) {}
   side: 0 | 1 = 0
   private stick = zero()
   began: number | null = null
@@ -40,18 +44,26 @@ export class CourtSession {
   private wake?: () => void
   private lastSound = ''
   private lastVelocity = 0
+  private cues = new CourtCues()
 
-  start(mode: Training, style: PlayStyle) {
+  private prepareSound(c: Court) {
+    this.cues = new CourtCues()
+    this.lastSound = ''
+    this.lastVelocity = 0
+    this.sound.stopVoice()
+    if (c.players[0].style === 'kobe' || (c.mode === 'duel' && c.players[1].style === 'kobe')) this.sound.preloadVoice()
+  }
+
+  start(mode: Training, style: PlayStyle, opponent?: PlayStyle) {
     this.bot = mode === 'rookie' || mode === 'pro' ? createBot(mode) : undefined
     this.court = mode === 'rookie' || mode === 'pro' ? newCourt(false) : newCourt(true, mode)
     this.court.players[0].style = style
-    this.court.players[1].style = mode === 'pro' ? 'power' : 'handle'
+    this.court.players[1].style = opponent ?? (mode === 'pro' ? 'power' : 'handle')
     this.clearBuffer()
     this.side = 0
     this.source = undefined
     this.actions = []
-    this.lastSound = ''
-    this.lastVelocity = 0
+    this.prepareSound(this.court)
     this.stick = zero()
     this.yaw = 0
     this.began = null
@@ -79,6 +91,8 @@ export class CourtSession {
     const c = this.court, i = this.side
     if (input === 'press') return chargeShot(c, i)
     if (input === 'block') return tryBlock(c, i)
+    // 抢断立即换球权。联机时不能在未确认的本地快照上提前夺球。
+    if (input === 'intercept') return this.source ? canIntercept(c, i) : tryIntercept(c, i)
     if (input === 'dunk') return tryDunk(c, i)
     if (input === 'dash' || input === 'behind' || input === 'cross' || input === 'between') {
       return tryDash(c, i, { x: x ?? 0, z: z ?? 0 }, input)
@@ -90,12 +104,24 @@ export class CourtSession {
 
   private send(command: Command) {
     if (this.source && (!this.source.ready || this.actions.length >= 6)) return false
+    if (this.interceptPending) return false
     if (!this.apply(command)) return false
     if (this.source) {
       this.actions.push(command)
       this.wake?.()
     }
     return true
+  }
+
+  get interceptPending() {
+    return this.actions.some(action => action.input === 'intercept')
+  }
+
+  intercept() {
+    this.sound.unlock()
+    if (this.began !== null || !canIntercept(this.court, this.side)) return false
+    this.clearBuffer()
+    return this.send({ input: 'intercept' })
   }
 
   begin() {
@@ -138,6 +164,9 @@ export class CourtSession {
 
   private effects() {
     const c = this.court, b = c.ball
+    const cue = this.cues.read(this.source?.court ?? c, performance.now())
+    if (cue === 'steal' || (cue === 'man' && !b)) this.sound.play('block')
+    if (cue && cue !== 'steal') this.sound.voice(cue)
     const gathering = b?.finish && b.age < finishRelease(b.finish)
     const event = c.finished ? 'whistle' : c.result === 'blocked' ? 'block' :
       c.result === 'made' ? b?.dunk ? 'slam' : 'swish' : b ? b.dunk || gathering ? 'dash' : 'release' : ''
@@ -251,6 +280,7 @@ export class CourtSession {
 
   connect(match: Match, me: string, update: (value: Match) => void, warn: (message: string) => void) {
     this.bot = undefined
+    if (this.source?.id !== match.id) this.prepareSound(match.court)
     this.side = match.a === me ? 0 : 1
     this.receive(match, 0)
     let active = true, busy = false
