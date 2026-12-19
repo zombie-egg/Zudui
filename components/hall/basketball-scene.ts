@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BLOCK_SECONDS, HOOP, type Court } from '@/lib/basketball'
+import { BLOCK_SECONDS, HOOP, finishHand, finishReach, finishRelease, finishTravel, type Court } from '@/lib/basketball'
 import type { CourtSound } from './basketball-sound'
 import type { Figure } from '@/lib/figure'
 import { buildArena } from './basketball-arena'
@@ -50,6 +50,7 @@ export class BasketballScene {
   private falling = false
   private netAge = 2
   private wasMade = false
+  private lastBounce = new THREE.Vector3()
   private preview: boolean | null = null
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   private ratio = 1
@@ -99,18 +100,26 @@ export class BasketballScene {
     const dx = multi ? (p.x + q.x) / 2 : p.x
     const dz = (multi ? (p.z + q.z) / 2 : p.z) - HOOP.z
     const age = c.ball?.age ?? 0
-    const slam = !!c.ball?.dunk && c.result !== 'blocked'
-    const cutaway = slam && !this.reduced
-      ? smoothstep(age, 0.06, 0.46) * (1 - smoothstep(age, 0.88, 1.78)) : 0
-    // A slight shift towards the ball hand keeps the rim visible over the shooting shoulder.
-    const desired = preview ? -0.28 : clamp(Math.atan2(dx, dz) - p.hand * 0.43 * cutaway, -1.1, 1.1)
+    const finish = c.ball?.finish
+    const slam = !!c.ball?.dunk
+    const clutch = finish === 'clutch' || finish === 'reverse'
+    // 从出手侧看清换手的弧线。双人时保留防守人，降低跟镜幅度。
+    const cutaway = finish && !this.reduced
+      ? smoothstep(age, 0.025, finishRelease(finish) * 0.81) * (1 - smoothstep(age, 0.91, 1.77)) : 0
+    const hand = finish ? finishHand(finish, p) : p.hand
+    const bearing = Math.atan2(dx, dz)
+    const swing = clutch ? 0.86 : slam ? 0.52 : 0.61
+    const arc = Math.abs(Math.atan2(p.x, p.z - HOOP.z) - hand * swing) > 1.22 ? hand : -hand
+    const shotPan = !this.reduced && p.jumper && !multi
+      ? smoothstep(age, 0, 0.37) * (1 - smoothstep(age, 0.57, 1.31)) * (p.jumper === 'fade' ? 0.275 : 0.13) : 0
+    const desired = preview ? -0.28 : clamp(bearing + arc * swing * cutaway * (multi ? 0.72 : 1) + shotPan, -1.12, 1.12)
     const follow = snap ? 1 : 1 - Math.exp(-dt * 8.5)
     this.yaw = lerp(this.yaw, desired, follow)
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
     const depth = (a: typeof p) => sin * a.x + cos * (a.z - HOOP.z)
     const radius = multi ? Math.max(depth(p), depth(q)) : depth(p)
     const wide = camera.aspect > 1.2
-    const eye = preview ? 4.32 : 4.65
+    const eye = preview ? 4.32 : 4.65 - cutaway * (clutch ? 0.83 : 0.48)
     this.range = lerp(this.range, preview ? 8.25 : radius + 6.1, follow)
     const rimAngle = Math.atan2(eye - HOOP.y, this.range)
     const feetAngle = Math.atan2(eye, Math.max(3.4, this.range - radius))
@@ -120,14 +129,23 @@ export class BasketballScene {
     const span = multi ? Math.max(required(p), required(q)) : required(p)
     const target = preview ? (wide ? 0.4 : 0.49) : Math.max(span, half, 0.32)
     this.slope = lerp(this.slope, target, target > this.slope ? Math.min(1, follow * 2) : follow)
-    const zoom = slam ? cutaway * 0.72 : !this.reduced && c.result !== 'blocked' ?
+    const zoom = finish ? cutaway * (multi ? 0.36 : 0.69) : !this.reduced && c.result !== 'blocked' ?
       smoothstep(age, 0.48, 1.04) * (1 - smoothstep(age, 1.27, 1.88)) : 0
     const slope = this.slope * (1 - 0.36 * zoom)
     const anchor = (preview ? 0.31 : wide ? 0.36 : 0.335) + zoom * 0.095
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(slope))
     const impact = Math.max(0, age - 0.532)
-    const kick = cutaway * 0.054 * Math.sin(impact * 45) * Math.exp(-impact * 16)
-    camera.position.set(sin * this.range, eye + kick, HOOP.z + cos * this.range)
+    const kick = slam && c.ball?.made ? cutaway * 0.054 * Math.sin(impact * 45) * Math.exp(-impact * 16) : 0
+    // 竖屏侧拍时把构图中心放在篮圈和躯干之间，给伸出的手臂与摆腿留出空间。
+    let track = 0
+    if (finish && cutaway) {
+      const distance = Math.hypot(p.x - HOOP.x, p.z - HOOP.z)
+      const displacement = finishTravel(finish, distance) * finishReach(finish, age)
+      const x = p.x + Math.sin(p.dir) * displacement
+      const z = p.z - HOOP.z + Math.cos(p.dir) * displacement
+      track = (x * cos - z * sin) * cutaway * (multi ? 0.25 : 0.43)
+    }
+    camera.position.set(sin * this.range + cos * track, eye + kick, HOOP.z + cos * this.range - sin * track)
     camera.rotation.set(-rimAngle - Math.atan((1 - 2 * anchor) * slope), this.yaw, 0, 'YXZ')
     camera.updateProjectionMatrix()
   }
@@ -150,7 +168,7 @@ export class BasketballScene {
     this.follow(court, dt, preview, snap)
     const flight = court.ball
     const groundHeight = this.lastHeight
-    const { ball, net } = this.hoop
+    const { ball, net, rim } = this.hoop
     for (const i of [0, 1] as const) {
       const home = i === side
       const athlete = home ? this.primary : this.rival
@@ -161,8 +179,8 @@ export class BasketballScene {
       const pose = court.players[i], root = athlete.root
       root.visible = !preview
       if (preview) continue
-      const dunking = flight?.dunk && i === court.turn
-      const alpha = snap || dunking ? 1 : 1 - Math.exp(-dt * (home ? 36 : 22))
+      const finishing = flight?.finish && i === court.turn
+      const alpha = snap || finishing ? 1 : 1 - Math.exp(-dt * (home ? 36 : 22))
       const dx = pose.x - root.position.x, dz = pose.z - root.position.z
       root.position.x += dx * alpha
       root.position.z += dz * alpha
@@ -183,12 +201,19 @@ export class BasketballScene {
       if (i === court.turn && !flight) ball.position.copy(athlete.ballAnchor).applyQuaternion(root.quaternion).add(root.position)
     }
     ball.visible = this.shadow.spots[2].visible = !preview
-    if (flight) ball.position.set(flight.x, flight.y, flight.z)
+    if (flight) {
+      ball.position.set(flight.x, flight.y, flight.z)
+      // 拍地途中起步时先从上一帧的真实球位收球，离手前已与判定轨迹对齐。
+      if (flight.finish && flight.age < 0.09 && this.lastBounce.distanceToSquared(ball.position) < 1.3) {
+        ball.position.lerp(this.lastBounce, 1 - smoothstep(flight.age, 0, 0.09))
+      }
+    } else if (!preview) this.lastBounce.copy(ball.position)
     const height = ball.position.y
     if (!preview && !court.finished && groundHeight < 0.43 && this.falling && height > groundHeight) sound.play('bounce')
     this.falling = height < groundHeight
     this.lastHeight = height
-    ball.rotation.x += dt * (flight ? 10 : -3)
+    const carrying = flight?.finish && flight.age < finishRelease(flight.finish) && court.result !== 'blocked'
+    ball.rotation.x += dt * (carrying ? 0.7 : flight ? flight.dunk ? -4 : 10 : -3)
     const ground = this.shadow.spots[2]
     ground.position.set(ball.position.x, 0.02, ball.position.z)
     ground.scale.setScalar(0.50 + ball.position.y * 0.13)
@@ -198,10 +223,14 @@ export class BasketballScene {
     this.netAge += dt
     const pull = Math.sin(this.netAge * 23) * Math.exp(-this.netAge * 6)
     const force = flight?.dunk ? 1.45 : 1
+    const strain = flight?.dunk && flight.made && !this.reduced
+      ? (flight.finish === 'power' ? 0.104 : 0.073) : 0
+    const recoil = Math.max(0, this.netAge - 0.23)
+    rim.rotation.x = strain * smoothstep(this.netAge, 0, 0.06) * Math.cos(recoil * 36) * Math.exp(-recoil * 14)
+    net.position.y = HOOP.y - 0.012 - (HOOP.z - HOOP.board) * Math.sin(rim.rotation.x)
+    net.rotation.x = rim.rotation.x + pull * 0.12
     net.scale.set(1 + 0.18 * pull * force, 1 + 0.52 * pull * force, 1 + 0.18 * pull * force)
-    renderer.render(this.scene, this.camera)
-
-    // A sustained drop changes the 3D buffer only. HUD text stays at native resolution.
+    // setSize 会清空 WebGL 画布。先调分辨率，再绘制本帧，避免低帧率时偶发闪屏。
     this.elapsed += dt
     if (++this.frames > 20 && this.elapsed >= 1.8) {
       const frame = this.elapsed / this.frames
@@ -213,6 +242,7 @@ export class BasketballScene {
       }
       this.elapsed = this.frames = 0
     }
+    renderer.render(this.scene, this.camera)
   }
 
   dispose() {

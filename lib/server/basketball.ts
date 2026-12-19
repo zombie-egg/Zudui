@@ -180,7 +180,8 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   if (input === 'dash' || input === 'cross' || input === 'between' || input === 'behind') {
     tryDash(room.court, side, motion, input)
   }
-  if (input === 'press' && room.charge[side] == null && chargeShot(room.court, side)) {
+  // 服务端只按双方已锁定的球风和实际起跳位置决定终结动作，兼容旧端的投篮键。
+  if (input === 'press' && room.charge[side] == null && !tryDunk(room.court, side) && chargeShot(room.court, side)) {
     room.charge[side] = now
   }
   if (input === 'release' || input === 'cancel') {
