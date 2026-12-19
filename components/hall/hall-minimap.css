@@ -1,0 +1,71 @@
+.hall-top[data-minimap="true"] {
+  grid-template-columns: minmax(0, 1fr) clamp(90px, 28vw, 124px);
+}
+.hall-top[data-minimap="true"] :is(.hall-top-row, .hall-online) { grid-column: 1 / -1 }
+.hall-top[data-minimap="true"] :is(.hall-activity-links, .hall-places) { grid-column: 1; min-width: 0 }
+.hall-minimap {
+  grid-column: 2; grid-row: 2 / 4; position: relative; overflow: hidden;
+  margin: 2px 3px 4px 2px; background: #ffefc4; color: white;
+  box-shadow: 0 -3px #5b3a2e, 0 3px #5b3a2e, -3px 0 #5b3a2e, 3px 0 #5b3a2e, 0 6px #472d2059;
+}
+.hall-minimap > svg:first-child {
+  position: absolute; top: 2px; left: 2px; width: calc(100% - 4px); height: calc(100% - 23px);
+}
+.hall-minimap > svg:nth-child(2) {
+  position: absolute; top: 2px; right: 2px; width: 21px; height: 21px;
+  padding: 2px; background: #213930cb; stroke-width: 2.5;
+}
+.hall-minimap span {
+  position: absolute; bottom: 2px; left: 2px; right: 2px;
+  background: #284735; font-size: 11px; font-weight: 750; line-height: 19px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hall-minimap:active { transform: translateY(2px) }
+.hall-top[data-minimap="true"] ~ .hall-tip { top: calc(env(safe-area-inset-top) + 212px) }
+@media (max-height: 480px) and (orientation: landscape) {
+  .hall-top[data-minimap="true"] { right: calc(env(safe-area-inset-right) + 76px) }
+}
+@media (max-width: 365px) {
+  .hall-top[data-minimap="true"] .hall-guide-link { font-size: 12px; padding: 0 5px; gap: 2px }
+  .hall-top[data-minimap="true"] .hall-activity-links { gap: 5px }
+}
+
+.campus-map {
+  position: fixed; inset: 0; margin: auto; width: min(94vw, 500px); max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0; overflow: auto; overscroll-behavior: contain; border: 3px solid #563c2d;
+  color: #423122; background: #fff4d9; box-shadow: 0 5px #37271d85;
+}
+.campus-map::backdrop { background: #1d2e31a3 }
+.campus-map header, .campus-map footer { display: flex; gap: 8px; align-items: center; padding-left: 14px }
+.campus-map header {
+  position: sticky; top: 0; z-index: 1; background: #355c45; color: #fffbe5; border-bottom: 3px solid #563c2d;
+}
+.campus-map h2 { font-size: 17px; font-weight: 800 }
+.campus-map header button { margin-left: auto; width: 46px; height: 46px; display: grid; place-items: center }
+.campus-map-board { position: relative; isolation: isolate }
+.campus-map-board svg { width: 100%; display: block }
+.campus-map-board button {
+  position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px;
+  display: grid; place-items: center; touch-action: manipulation; white-space: nowrap;
+}
+.campus-map-board button span {
+  font-size: clamp(12px, min(3.7vw, 4dvh), 16px); font-weight: 850;
+  padding: 4px 7px; border: 2px solid #543725; background: #fff6d9;
+  box-shadow: 0 3px #543725, inset 0 -3px #f2ddaf;
+}
+.campus-map-board button[aria-current] span {
+  background: #355c45; color: white; box-shadow: 0 3px #543725, inset 0 -3px #22442f;
+}
+.campus-map-board button:is(:active,:focus-visible) span {
+  transform: translateY(2px); background: #29533f; color: white; box-shadow: 0 1px #543725;
+}
+.campus-map footer {
+  justify-content: space-between; min-height: 46px; padding-right: 14px; font-size: 12px; border-top: 3px solid #563c2d;
+}
+.campus-map strong { font-size: 13px; color: #29533f }
+.campus-map strong::before { content: '▲'; display: inline-block; color: #dd432b; margin-right: 6px; transform: rotate(32deg) }
+@media (max-height: 570px) {
+  .campus-map { width: min(94vw, max(306px, 100dvh - 131px)) }
+  .campus-map-board button span { font-size: 12px }
+}
