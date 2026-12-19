@@ -16,6 +16,7 @@ import { Button } from '@/registry/new-york-v4/ui/button'
 import type { HallEngine } from './hall-engine'
 import { AgentSheet, HallTop, MeSheet, PlayerSheet, PublishSheet, ZoneBanner, ZoneInvitesSheet, usePublish } from './hall-ui'
 import { ClassicGuide } from './classic-guide'
+import { HallMinimap } from './hall-minimap'
 import { EmojiPicker } from './emoji-picker'
 import { GameInviteCard, GomokuArena } from './gomoku-arena'
 import { BasketballCourt, BasketballInvitation } from './basketball-court'
@@ -89,7 +90,7 @@ function useJoystick(engine: React.RefObject<HallEngine | null>, onTap: (x: numb
       engine.current?.setInput(x / l, y / l)
     }
     const kd = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog.classic-guide[open]')) return
+      if (document.querySelector('dialog.classic-guide[open],dialog.campus-map[open]')) return
       if ((e.target as HTMLElement)?.closest?.('input, textarea, [role="dialog"]')) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) return
@@ -375,6 +376,7 @@ export function HallGame() {
 
       {!playingBasketball && <>
       <HallTop meeting={meeting} zone={meeting ? null : zone} online={online} total={players.length} onPublish={publishHere} onMe={() => setMeOpen(true)} onTeleport={teleport} guideReady={status === 'ready'} onGuide={() => setGuideOpen(true)}
+        minimap={status === 'ready' && !arenaOpen && !meeting ? <HallMinimap engine={engine} onTeleport={teleport} /> : null}
         onBasketball={status === 'ready' && !arenaOpen && (meeting?.zone === '运动搭子' || zone === '运动搭子') ? () => setCourtOpen(true) : undefined} />
 
       {status === 'ready' && !meeting && me && !me.figure && (

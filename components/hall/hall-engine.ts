@@ -59,6 +59,7 @@ export class HallEngine {
   private avatars = new Map<string, Avatar>()
   private raf = 0
   private paused = false
+  private drawMap?: (x: number, z: number, dir: number) => void
   private me = ''
   private input = new THREE.Vector2()
   private ro: ResizeObserver
@@ -207,7 +208,7 @@ export class HallEngine {
 
   private onKey = (e: KeyboardEvent) => {
     if (this.basketball) return
-    if (document.querySelector('dialog.classic-guide[open]')) return
+    if (document.querySelector('dialog.classic-guide[open],dialog.campus-map[open]')) return
     if (e.key !== 'e' && e.key !== 'E' && e.key !== 'Enter') return
     if ((e.target as HTMLElement)?.closest?.('input, textarea, button, [role="dialog"]')) return
     if (this.door) {
@@ -478,6 +479,22 @@ export class HallEngine {
     return { x: a.char.root.position.x, z: a.char.root.position.z, dir: a.char.root.rotation.y }
   }
 
+  /** Reuse the hall clock and local pose. No additional polling or WebGL context. */
+  watchMap(draw: (x: number, z: number, dir: number) => void) {
+    let lastX = NaN, lastZ = NaN, lastDir = NaN, next = 0
+    this.drawMap = (x, z, dir) => {
+      if (x === lastX && z === lastZ && dir === lastDir) return
+      const now = performance.now()
+      if (now < next) return
+      next = now + 50
+      lastX = x
+      lastZ = z
+      lastDir = dir
+      draw(x, z, dir)
+    }
+    return () => { this.drawMap = undefined }
+  }
+
   focus(id: string) {
     const a = this.avatars.get(id)
     const me = this.avatars.get(this.me)
@@ -522,6 +539,7 @@ export class HallEngine {
       } else me.speed = THREE.MathUtils.lerp(me.speed, 0, Math.min(1, dt * 8))
       this.camTarget.lerp(me.char.root.position, Math.min(1, dt * 4))
       const mp = me.char.root.position
+      this.drawMap?.(mp.x, mp.z, me.char.root.rotation.y)
       // 最近的门口
       let door: Door | null = null
       let best = 2.1

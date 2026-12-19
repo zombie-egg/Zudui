@@ -60,7 +60,7 @@ export function BasketballInvitation({ match, me, name, action }: {
   }
   return <section className='basketball-invitation' aria-label='篮球邀请'>
     <div><strong>{incoming ? `${name} 邀你打 1v1` : `等待 ${name} 接受`}</strong><small>{ROSTER[match.court.players[0].style]?.role} · 先得 {WIN_SCORE} 分</small>
-      {incoming && <select aria-label='选择出场球员' value={style} disabled={busy} onChange={event => {
+      {incoming && <select aria-label='选择出场球风' value={style} disabled={busy} onChange={event => {
         const next = event.target.value as PlayStyle
         setStyle(next)
         rememberStyle(next)
@@ -398,7 +398,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
       </div>}
     </> : <section className='basketball-card' data-menu={choice === 'menu'}>
       {choice === 'roster' ? <>
-        <div className='basketball-heading'><h3>选择球员</h3><span>黎安校队</span></div>
+        <div className='basketball-heading'><h3>选择球风</h3><span>个人打法</span></div>
         <div className='basketball-roster'>
           {styles.map(s => {
             const athlete = ROSTER[s]
@@ -431,10 +431,10 @@ export function BasketballCourt({ engine, me, players, match, action, onClose }:
         <button type='button' onClick={() => start('pro')}><IconBolt /><span>精英<small>贴身紧逼，利用突破拉开距离</small></span></button>
         <button type='button' onClick={() => setChoice('menu')}>返回玩法</button>
       </> : <>
-        <button type='button' className='basketball-selected' aria-label={`选择球员，当前${selected.name}`}
+        <button type='button' className='basketball-selected' aria-label={`选择球风，当前${selected.name}`}
           disabled={match?.status === 'pending'} onClick={() => setChoice('roster')}>
           <Jersey style={style} /><span>{selected.name} <em>{selected.role}</em><small>{selected.skill}</small></span>
-          <b>换球员</b><IconChevronRight />
+          <b>换球风</b><IconChevronRight />
         </button>
         <div className='basketball-heading'><h3>选择玩法</h3><span>半场 · 01</span></div>
         <button type='button' className='basketball-feature' onClick={() => setChoice('opponents')}><IconUsers />
