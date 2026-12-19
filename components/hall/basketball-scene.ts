@@ -98,7 +98,12 @@ export class BasketballScene {
     const multi = c.mode === 'duel'
     const dx = multi ? (p.x + q.x) / 2 : p.x
     const dz = (multi ? (p.z + q.z) / 2 : p.z) - HOOP.z
-    const desired = preview ? -0.28 : clamp(Math.atan2(dx, dz), -1.02, 1.02)
+    const age = c.ball?.age ?? 0
+    const slam = !!c.ball?.dunk && c.result !== 'blocked'
+    const cutaway = slam && !this.reduced
+      ? smoothstep(age, 0.06, 0.46) * (1 - smoothstep(age, 0.88, 1.78)) : 0
+    // A slight shift towards the ball hand keeps the rim visible over the shooting shoulder.
+    const desired = preview ? -0.28 : clamp(Math.atan2(dx, dz) - p.hand * 0.43 * cutaway, -1.1, 1.1)
     const follow = snap ? 1 : 1 - Math.exp(-dt * 8.5)
     this.yaw = lerp(this.yaw, desired, follow)
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
@@ -115,13 +120,14 @@ export class BasketballScene {
     const span = multi ? Math.max(required(p), required(q)) : required(p)
     const target = preview ? (wide ? 0.4 : 0.49) : Math.max(span, half, 0.32)
     this.slope = lerp(this.slope, target, target > this.slope ? Math.min(1, follow * 2) : follow)
-    const age = c.ball?.age ?? 0
-    const zoom = !this.reduced && c.result !== 'blocked' ?
+    const zoom = slam ? cutaway * 0.72 : !this.reduced && c.result !== 'blocked' ?
       smoothstep(age, 0.48, 1.04) * (1 - smoothstep(age, 1.27, 1.88)) : 0
     const slope = this.slope * (1 - 0.36 * zoom)
     const anchor = (preview ? 0.31 : wide ? 0.36 : 0.335) + zoom * 0.095
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(slope))
-    camera.position.set(sin * this.range, eye, HOOP.z + cos * this.range)
+    const impact = Math.max(0, age - 0.532)
+    const kick = cutaway * 0.054 * Math.sin(impact * 45) * Math.exp(-impact * 16)
+    camera.position.set(sin * this.range, eye + kick, HOOP.z + cos * this.range)
     camera.rotation.set(-rimAngle - Math.atan((1 - 2 * anchor) * slope), this.yaw, 0, 'YXZ')
     camera.updateProjectionMatrix()
   }
@@ -155,7 +161,8 @@ export class BasketballScene {
       const pose = court.players[i], root = athlete.root
       root.visible = !preview
       if (preview) continue
-      const alpha = snap ? 1 : 1 - Math.exp(-dt * (home ? 36 : 22))
+      const dunking = flight?.dunk && i === court.turn
+      const alpha = snap || dunking ? 1 : 1 - Math.exp(-dt * (home ? 36 : 22))
       const dx = pose.x - root.position.x, dz = pose.z - root.position.z
       root.position.x += dx * alpha
       root.position.z += dz * alpha
@@ -163,11 +170,13 @@ export class BasketballScene {
       root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * alpha
       const velocity = Math.max(0.001, Math.hypot(dx, dz))
       const cos = Math.cos(pose.dir), sin = Math.sin(pose.dir)
-      const block = Math.sin(Math.PI * pose.blockLeft / BLOCK_SECONDS)
-      athlete.animate(time, dt, { moving: pose.moving, offense: court.turn === i,
+      const block = Math.sin(Math.PI * pose.blockLeft / BLOCK_SECONDS) * (pose.style === 'guard' ? 1.16 : 1)
+      athlete.animate(time, dt, { pose, ball: flight, blocked: court.result === 'blocked',
+        moving: pose.moving, offense: court.turn === i,
         flight: flight?.age ?? null, charging: pose.charging, block,
         strafe: (dx * cos - dz * sin) / velocity, forward: (dx * sin + dz * cos) / velocity })
-      shadow.position.set(root.position.x, 0.009, root.position.z)
+      shadow.position.copy(athlete.offset).applyQuaternion(root.quaternion).add(root.position)
+      shadow.position.y = 0.009
       shadow.scale.set(1.34 + block * 0.20, 1, 0.78 + block * 0.18)
       marker.position.copy(shadow.position)
       marker.position.y = 0.015
@@ -188,7 +197,8 @@ export class BasketballScene {
     this.wasMade = !!flight?.made
     this.netAge += dt
     const pull = Math.sin(this.netAge * 23) * Math.exp(-this.netAge * 6)
-    net.scale.set(1 + 0.18 * pull, 1 + 0.52 * pull, 1 + 0.18 * pull)
+    const force = flight?.dunk ? 1.45 : 1
+    net.scale.set(1 + 0.18 * pull * force, 1 + 0.52 * pull * force, 1 + 0.18 * pull * force)
     renderer.render(this.scene, this.camera)
 
     // A sustained drop changes the 3D buffer only. HUD text stays at native resolution.

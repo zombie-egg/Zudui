@@ -1,4 +1,4 @@
-type Effect = 'bounce' | 'swish' | 'rim' | 'block' | 'release' | 'whistle' | 'dash'
+type Effect = 'bounce' | 'swish' | 'rim' | 'block' | 'release' | 'whistle' | 'dash' | 'slam'
 
 // 仅在球场内由用户手势开启。每个声音只合成一次，后续触发只启动一个短音源。
 export class CourtSound {
@@ -62,10 +62,10 @@ export class CourtSound {
   }
 }
 
-const lengths = { bounce: 0.24, swish: 0.29, rim: 0.36, block: 0.19, release: 0.135, whistle: 0.37, dash: 0.23 }
+const lengths = { bounce: 0.24, swish: 0.29, rim: 0.36, block: 0.19, release: 0.135, whistle: 0.37, dash: 0.23, slam: 0.52 }
 
 function synthesize(ctx: AudioContext, effect: Effect) {
-  // 高频上限 7.2 kHz；固定单声道 24 kHz，所有效果缓存合计约 240 KiB。
+  // 高频上限 7.2 kHz；固定单声道 24 kHz。
   const rate = 24000
   const buffer = ctx.createBuffer(1, Math.ceil(rate * (lengths[effect] + 0.11)), rate)
   const data = buffer.getChannelData(0)
@@ -97,6 +97,15 @@ function synthesize(ctx: AudioContext, effect: Effect) {
     }
   }
   switch (effect) {
+    case 'slam':
+      // 压筐的低频冲击、支架共鸣和篮网回弹。
+      layer(0, 0.001, 0.32, 0.34, 245, 78)
+      layer(0, 0.002, 0.085, 0.48, 270, 4100, true)
+      layer(0.005, 0.001, 0.465, 0.14, 482, 445)
+      layer(0.009, 0.001, 0.318, 0.07, 838, 820)
+      layer(0.04, 0.026, 0.246, 0.52, 890, 5900, true)
+      layer(0.23, 0.007, 0.24, 0.065, 320, 226)
+      break
     case 'bounce':
       layer(0, 0.002, 0.208, 0.26, 192, 93)
       layer(0, 0.001, 0.117, 0.136, 345, 172)

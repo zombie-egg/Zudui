@@ -20,7 +20,7 @@ export function NoticesSheet() {
       <SheetContent className='overflow-y-auto'>
         <SheetHeader>
           <SheetTitle>消息通知</SheetTitle>
-          <SheetDescription>有人加入你的邀请、给你发私信、举报处理结果都会出现在这里，关闭后标为已读</SheetDescription>
+          <SheetDescription>这里显示组队动态和举报处理结果，关闭后标为已读。聊天和账号关联许可请到「私信」查看。</SheetDescription>
         </SheetHeader>
         <div className='flex flex-col gap-2 px-4 pb-6'>
           {notices.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>暂时没有通知</p>}

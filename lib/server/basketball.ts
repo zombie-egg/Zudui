@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 import {
-  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, type Match,
+  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk,
+  type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
-type Input = 'press' | 'release' | 'cancel' | 'block' | 'dash'
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | DriveMove
 type Room = Omit<Match, 'ready'> & {
   updated: number
   expires: number
@@ -115,7 +116,7 @@ type Reply = { ok: true; match: Match } | { ok: false; error: string }
 const deny = (error: string): Reply => ({ ok: false, error })
 const reply = (room: Room): Reply => ({ ok: true, match: view(room) })
 
-export function inviteBasketball(me: string, to: string): Reply {
+export function inviteBasketball(me: string, to: string, style?: PlayStyle): Reply {
   if (me === to) return deny('不能邀请自己')
   const now = Date.now()
   sweep(now)
@@ -129,11 +130,12 @@ export function inviteBasketball(me: string, to: string): Reply {
     motion: [rest(), rest()], charge: [null, null],
     requests: [{ start: now, count: 0 }, { start: now, count: 0 }],
   }
+  if (style) room.court.players[0].style = style
   rooms.set(room.id, room)
   return reply(room)
 }
 
-export function basketballDecision(me: string, id: string, type: 'accept' | 'decline' | 'leave'): Reply {
+export function basketballDecision(me: string, id: string, type: 'accept' | 'decline' | 'leave', style?: PlayStyle): Reply {
   const now = Date.now()
   sweep(now)
   const room = lookup(me, id)
@@ -147,6 +149,7 @@ export function basketballDecision(me: string, id: string, type: 'accept' | 'dec
   if (room.b !== me || room.status !== 'pending') return deny('这条邀请无法再处理')
   if (type === 'decline') finish(room, 'declined', now)
   else {
+    if (style) room.court.players[1].style = style
     room.status = 'playing'
     room.joined = now + 1500
     room.expires = room.joined + MATCH_MS
@@ -173,7 +176,10 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   if (now < room.joined) return reply(room)
   room.motion[side] = motion
   if (input === 'block') tryBlock(room.court, side)
-  if (input === 'dash') tryDash(room.court, side, motion)
+  if (input === 'dunk') tryDunk(room.court, side)
+  if (input === 'dash' || input === 'cross' || input === 'between' || input === 'behind') {
+    tryDash(room.court, side, motion, input)
+  }
   if (input === 'press' && room.charge[side] == null && chargeShot(room.court, side)) {
     room.charge[side] = now
   }

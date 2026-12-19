@@ -1,6 +1,6 @@
 import {
   HOOP, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, chargeShot, moveOnCourt,
-  releaseShot, tryBlock, tryDash, type Court, type CourtPlayer,
+  releaseShot, tryBlock, tryDash, tryDunk, type Court, type CourtPlayer, type DriveMove,
 } from './basketball'
 
 type Level = 'rookie' | 'pro'
@@ -11,6 +11,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export function createBot(level: Level, random = Math.random) {
   const pro = level === 'pro'
   const reaction = pro ? 0.13 : 0.27
+  const rimReaction = pro ? 0.13 : 0.16
   const target = { x: 0, z: 0 }
   const stick = { x: 0, z: 0 }
   let lastPlayer: CourtPlayer | null = null
@@ -20,12 +21,22 @@ export function createBot(level: Level, random = Math.random) {
   let gatherTime = 0
   let shootAfter = 0
   let releaseAt = 0
-  let arc = false
+  let plan: 'arc' | 'pullup' | 'drive' = 'pullup'
   let wing = 1
-  let dashPlanned = false
+  let move: DriveMove | undefined
+  let contestDunk = false
 
   function defend(c: Court, dt: number) {
     const [player, bot] = c.players
+    if (c.ball?.dunk) {
+      // React to the actual takeoff, then cut off the lane. Never warp to the rim.
+      if (contestDunk && c.ball.age >= rimReaction) {
+        target.x = player.x + (HOOP.x - player.x) * 0.55
+        target.z = player.z + (HOOP.z - player.z) * 0.55
+        if (distance(target, bot) < 0.9 && tryBlock(c, 1)) contestDunk = false
+      }
+      return
+    }
     // Read the gather animation, never the human's release time. A fake can draw a jump.
     if (!player.charging) gatherTime = 0
     else {
@@ -53,6 +64,7 @@ export function createBot(level: Level, random = Math.random) {
       if (gatherTime >= releaseAt || c.seconds <= dt) releaseShot(c, 1, gatherTime * 1000, false)
       return
     }
+    if (plan === 'drive' && tryDunk(c, 1)) return
     if (bot.dashLeft > 0 || nextRead > elapsed) return
     nextRead = elapsed + reaction
     const pressure = distance(player, bot) < 1.65
@@ -65,17 +77,18 @@ export function createBot(level: Level, random = Math.random) {
       }
       return
     }
-    // Drive either wing, pull up from mid-range, or step behind the arc.
-    if (pressure && dashPlanned && elapsed > 0.26) {
+    // Skip the strong-side defender, then attack the opening rather than dribbling in place.
+    const arc = plan === 'arc'
+    if (move && (pressure || plan === 'drive') && elapsed > 0.26) {
       const direction = Math.abs(bot.x) > 1.8 ? -Math.sign(bot.x) : bot.x < player.x ? -1 : 1
-      if (tryDash(c, 1, { x: direction, z: arc ? 0.52 : -0.45 })) {
+      if (tryDash(c, 1, { x: direction, z: arc ? 0.52 : -0.45 }, move)) {
         wing = direction
-        dashPlanned = false
+        move = pro && plan === 'drive' && move === 'cross' ? 'between' : undefined
       }
     }
     if (pressure && Math.abs(bot.x) > 2.5 && Math.abs(player.x - bot.x) < 0.8) wing = -Math.sign(bot.x)
-    target.x = wing * (arc ? 2.05 : 2.7)
-    target.z = arc ? HOOP.z + TWO_POINT_RADIUS + 0.25 : -3.5
+    target.x = wing * (arc ? 2.05 : plan === 'drive' ? 0.65 : 2.7)
+    target.z = arc ? HOOP.z + TWO_POINT_RADIUS + 0.25 : plan === 'drive' ? -4.6 : -3.5
     if (pressure && Math.abs(player.x - bot.x) < 0.8) target.z = bot.z
   }
 
@@ -92,18 +105,24 @@ export function createBot(level: Level, random = Math.random) {
       target.z = bot.z
       if (c.turn === 1) {
         wing = random() < (player.x > bot.x ? 0.75 : 0.25) ? -1 : 1
-        arc = random() < (c.scores[0] > c.scores[1] ? 0.66 : 0.37)
-        shootAfter = 1.45 + random() * 0.95
-        dashPlanned = random() < (pro ? 0.92 : 0.42)
-      }
+        plan = random() < (c.scores[0] > c.scores[1] ? 0.66 : 0.37) ? 'arc'
+          : random() < (pro ? 0.7 : 0.52) ? 'drive' : 'pullup'
+        shootAfter = (plan === 'drive' ? 2.7 : 1.45) + random() * 0.95
+        move = undefined
+        if (plan === 'drive' || random() < (pro ? 0.92 : 0.42)) {
+          const roll = random()
+          move = plan === 'arc' ? 'dash' : roll < 0.35 ? 'cross' : roll < 0.7 ? 'between' : 'behind'
+        }
+      } else contestDunk = random() < (pro ? 0.74 : 0.25)
     }
     elapsed += dt
-    if (!c.ball) {
+    const contesting = c.turn === 0 && c.ball?.dunk && !c.result
+    if (!c.ball || contesting) {
       if (c.turn === 1) attack(c, dt)
       else defend(c, dt)
     }
     // Slow down into the target so the player doesn't jitter around it on low frame rates.
-    const scale = c.ball ? 0 : (pro ? 1 : 0.74) / Math.max(distance(bot, target), 0.27, dt * 4.15)
+    const scale = c.ball && !contesting ? 0 : (pro ? 1 : 0.74) / Math.max(distance(bot, target), 0.27, dt * 4.15)
     stick.x = (target.x - bot.x) * scale
     stick.z = (target.z - bot.z) * scale
     moveOnCourt(c, 1, stick, dt, false)

@@ -1,5 +1,5 @@
 import { hasBasicProfile, PROFILE_REQUIREMENTS, publishingRequirement } from './onboarding'
-import { activeJoins, hasContactInfo, inviteStatus, type Category, type Invite, type Profile, type Result, type Shared } from './team'
+import { activeJoins, hasContactInfo, inviteStatus, type Category, type Invite, type Message, type Profile, type Result, type Shared } from './team'
 
 export type NewInvite = { category: Category; what: string; where: string; when: string; requirement: string; limit?: number }
 export type Who = { id: string; name: string; profile: Profile | null }
@@ -161,6 +161,30 @@ export function doReport(s: Shared, who: Who, id: string, now = Date.now()): Out
   }
 }
 
+const linkAccepted = '我已同意关联许可，现在可以在「切换账号」里切换到我的账号'
+const linkDeclined = '我拒绝了这次关联许可'
+
+function mirrorsMessage(text: string, m: Message) {
+  if (m.kind === 'link') return text.endsWith(' 向你发来关联许可，请在私信里处理')
+  return text.endsWith(' 给你发来一条私信') ||
+    (text.endsWith(' 同意了你的关联许可') && m.text === linkAccepted) ||
+    (text.endsWith(' 拒绝了你的关联许可') && m.text === linkDeclined)
+}
+
+// 旧版同一次写入的私信和通知共用毫秒时间戳。只在收件人视图隐藏有对应私信的副本。
+export function inboxFor(s: Shared, userId: string) {
+  const messages = s.messages.filter(m => m.from === userId || m.to === userId)
+  const incoming = new Map<number, Message[]>()
+  for (const m of messages) {
+    if (m.to !== userId) continue
+    const group = incoming.get(m.at)
+    if (group) group.push(m)
+    else incoming.set(m.at, [m])
+  }
+  const notices = s.notices.filter(n => n.to === userId && !incoming.get(n.at)?.some(m => mirrorsMessage(n.text, m)))
+  return { messages, notices }
+}
+
 // 私信里可以交换联系方式，所以不做联系方式检查
 export function doSend(s: Shared, who: Who, to: string, text: string, now = Date.now()): Out {
   const t = text.trim()
@@ -172,7 +196,7 @@ export function doSend(s: Shared, who: Who, to: string, text: string, now = Date
   const m = { id: `p${now}-${Math.random().toString(36).slice(2, 6)}`, from: who.id, to, text: t, at: now, read: false }
   return {
     result: { ok: true },
-    next: { ...s, messages: [...s.messages, m], notices: [...s.notices, note(to, `${who.name} 给你发来一条私信`, now)] },
+    next: { ...s, messages: [...s.messages, m] },
   }
 }
 
@@ -200,7 +224,7 @@ export function doLinkRequest(s: Shared, who: Who, to: string, linked: string[],
   }
   return {
     result: { ok: true },
-    next: { ...s, messages: [...s.messages, m], notices: [...s.notices, note(to, `${who.name} 向你发来关联许可，请在私信里处理`, now)] },
+    next: { ...s, messages: [...s.messages, m] },
   }
 }
 
@@ -213,7 +237,7 @@ export function doLinkAnswer(s: Shared, who: Who, id: string, accept: boolean, n
     id: `p${now}-${Math.random().toString(36).slice(2, 6)}`,
     from: who.id,
     to: m.from,
-    text: accept ? '我已同意关联许可，现在可以在「切换账号」里切换到我的账号' : '我拒绝了这次关联许可',
+    text: accept ? linkAccepted : linkDeclined,
     at: now,
     read: false,
   }
@@ -223,7 +247,6 @@ export function doLinkAnswer(s: Shared, who: Who, id: string, accept: boolean, n
     next: {
       ...s,
       messages: [...s.messages.map((x) => (x.id === id ? { ...x, status: accept ? ('accepted' as const) : ('declined' as const), read: true } : x)), reply],
-      notices: [...s.notices, note(m.from, accept ? `${who.name} 同意了你的关联许可` : `${who.name} 拒绝了你的关联许可`, now)],
     },
   }
 }
