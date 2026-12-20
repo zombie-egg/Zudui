@@ -1,6 +1,6 @@
 import {
   SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
-  canDash, canIntercept, finishFor, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
+  canDash, canIntercept, finishFor, finishTempo, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '@/lib/basketball'
 import { createBot } from '@/lib/basketball-bot'
 import { CourtSound } from './basketball-sound'
@@ -167,7 +167,7 @@ export class CourtSession {
     const cue = this.cues.read(this.source?.court ?? c, performance.now())
     if (cue === 'steal' || (cue === 'man' && !b)) this.sound.play('block')
     if (cue && cue !== 'steal') this.sound.voice(cue)
-    const gathering = b?.finish && b.age < finishRelease(b.finish)
+    const gathering = b?.finish && b.age * finishTempo(c.players[c.turn]) < finishRelease(b.finish)
     const event = c.finished ? 'whistle' : c.result === 'blocked' ? 'block' :
       c.result === 'made' ? b?.dunk ? 'slam' : 'swish' : b ? b.dunk || gathering ? 'dash' : 'release' : ''
     const key = c.attempts + event

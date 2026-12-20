@@ -1,9 +1,14 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 import {
   SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept,
   type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
+
+// Account eligibility stays on the server. A request alone never grants eligibility.
+export function courtSpecial(email: string) {
+  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex') === 'b3388586d0233eeb387167137e39dc929a6eefb8c9cb0b4d3c4e5679d2dbbbe8'
+}
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
@@ -116,7 +121,7 @@ type Reply = { ok: true; match: Match } | { ok: false; error: string }
 const deny = (error: string): Reply => ({ ok: false, error })
 const reply = (room: Room): Reply => ({ ok: true, match: view(room) })
 
-export function inviteBasketball(me: string, to: string, style?: PlayStyle): Reply {
+export function inviteBasketball(me: string, to: string, style?: PlayStyle, boost = false): Reply {
   if (me === to) return deny('不能邀请自己')
   const now = Date.now()
   sweep(now)
@@ -131,11 +136,12 @@ export function inviteBasketball(me: string, to: string, style?: PlayStyle): Rep
     requests: [{ start: now, count: 0 }, { start: now, count: 0 }],
   }
   if (style) room.court.players[0].style = style
+  if (boost && courtSpecial(me)) room.court.players[0].special = true
   rooms.set(room.id, room)
   return reply(room)
 }
 
-export function basketballDecision(me: string, id: string, type: 'accept' | 'decline' | 'leave', style?: PlayStyle): Reply {
+export function basketballDecision(me: string, id: string, type: 'accept' | 'decline' | 'leave', style?: PlayStyle, boost = false): Reply {
   const now = Date.now()
   sweep(now)
   const room = lookup(me, id)
@@ -150,6 +156,7 @@ export function basketballDecision(me: string, id: string, type: 'accept' | 'dec
   if (type === 'decline') finish(room, 'declined', now)
   else {
     if (style) room.court.players[1].style = style
+    if (boost && courtSpecial(me)) room.court.players[1].special = true
     room.status = 'playing'
     room.joined = now + 1500
     room.expires = room.joined + MATCH_MS

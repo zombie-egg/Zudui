@@ -7,7 +7,7 @@ import {
 } from '@tabler/icons-react'
 import { post } from '@/lib/auth'
 import {
-  SHOT_CENTER, SHOT_MS, SPOTS, WIN_SCORE, canBlock, canIntercept, canShoot, defenseSkill, finishFor, isYoungRival, shotValue, spotIndex, timingWindow,
+  SHOT_CENTER, shotTime, SPOTS, WIN_SCORE, canBlock, canIntercept, canShoot, defenseSkill, finishFor, isYoungRival, shotValue, spotIndex, timingWindow,
   type Finish, type Match, type PlayStyle,
 } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
@@ -49,18 +49,25 @@ const titles = { timed: '单人练投', free: '自由训练', spots: '五点挑�
 const isTraining = (c: Choice): c is Training => c in titles
 
 type Props = {
+  special: boolean
   engine: RefObject<HallEngine | null>
   courtSound: CourtSound
   me: string
   players: HallPlayer[]
   match: Match | null
-  action: (type: 'invite' | Decision, value: string, style?: PlayStyle) => Promise<void>
+  action: (type: 'invite' | Decision, value: string, style?: PlayStyle, boost?: boolean) => Promise<void>
   onClose: () => void
 }
 
-export function BasketballInvitation({ match, me, name, action }: {
-  match: Match; me: string; name: string; action: Props['action']
+function BoostButton({ on, toggle, busy }: { on: boolean; toggle: () => void; busy: boolean }) {
+  return <button type="button" className="court-boost" aria-label="专属强化" aria-pressed={on} disabled={busy}
+    onClick={toggle}>{on ? '已加强' : '加强'}</button>
+}
+
+export function BasketballInvitation({ special, match, me, name, action }: {
+  special: boolean; match: Match; me: string; name: string; action: Props['action']
 }) {
+  const [boost, setBoost] = useState(false)
   const [busy, setBusy] = useState(false)
   const [style, setStyle] = useState(savedStyle)
   const incoming = match.b === me
@@ -68,7 +75,7 @@ export function BasketballInvitation({ match, me, name, action }: {
   const rivalry = (style === 'young' && host === 'kobe') || (style === 'kobe' && host === 'young')
   async function respond(type: Decision) {
     setBusy(true)
-    try { await action(type, match.id, type === 'accept' ? style : undefined) }
+    try { await action(type, match.id, type === 'accept' ? style : undefined, special && boost) }
     finally { setBusy(false) }
   }
   return <section className='basketball-invitation' aria-label='篮球邀请'>
@@ -82,13 +89,14 @@ export function BasketballInvitation({ match, me, name, action }: {
       {incoming && rivalry && <small>特殊对位 · 尼克杨可抢断科比</small>}
     </div>
     <div>
+      {incoming && special && <BoostButton on={boost} toggle={() => setBoost(v => !v)} busy={busy} />}
       {incoming && <button type='button' disabled={busy} onClick={() => void respond('accept')}>接受</button>}
       <button type='button' disabled={busy} onClick={() => void respond(incoming ? 'decline' : 'leave')}>{incoming ? '拒绝' : '取消'}</button>
     </div>
   </section>
 }
 
-export function BasketballCourt({ engine, me, players, match, action, onClose, courtSound }: Props) {
+export function BasketballCourt({ special, engine, me, players, match, action, onClose, courtSound }: Props) {
   const [session] = useState(() => new CourtSession(courtSound))
   const [choice, setChoice] = useState<Choice>('menu')
   const [style, setStyle] = useState(savedStyle)
@@ -99,6 +107,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
   const [online, setOnline] = useState<Match | null>(null)
   const [predicted, setPredicted] = useState(() => snapshot(session.court))
   const [network, setNetwork] = useState('')
+  const [boost, setBoost] = useState(false)
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [sound, setSound] = useState(courtSound.isEnabled)
@@ -160,7 +169,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
       // Pointer feedback is painted once per animation frame without rerendering React.
       if (needle.current) {
         const held = session.began
-        const progress = held == null ? 0 : Math.min(1, (performance.now() - held) / SHOT_MS)
+        const progress = held == null ? 0 : Math.min(1, (performance.now() - held) / shotTime(p))
         needle.current.style.transform = `translate3d(${(progress - 1) * 100}%,0,0)`
         const green = held != null && Math.abs(progress - SHOT_CENTER) <= timingWindow(c, i, c.mode !== 'duel')
         needle.current.parentElement?.toggleAttribute('data-green', green)
@@ -205,6 +214,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
     resetInput()
     session.sound.unlock()
     session.start(mode, style, mode === 'rookie' || mode === 'pro' ? opponent : undefined)
+    if (special && boost) session.court.players[0].special = true
     setPredicted(snapshot(session.court))
     setChoice(mode)
     setLeaving(false)
@@ -352,10 +362,12 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
           if (!sound) session.sound.unlock()
           setSound(!sound)
         }}>{sound ? <IconVolume /> : <IconVolumeOff />}</button>
+        {special && !active && match?.status !== 'pending' &&
+          <BoostButton on={boost} toggle={() => setBoost(v => !v)} busy={busy} />}
       </div>
     </header>
 
-    {match?.status === 'pending' && <BasketballInvitation match={match} me={me} name={rival?.name ?? '同学'} action={action} />}
+    {match?.status === 'pending' && <BasketballInvitation special={special} key={match.id} match={match} me={me} name={rival?.name ?? '同学'} action={action} />}
 
     {active ? <>
       <div className='basketball-score' aria-label='记分牌'>
@@ -475,7 +487,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
         {rivals.length ? <div className='basketball-rivals'>{rivals.map(p => <button type='button' key={p.id} disabled={busy || match?.status === 'pending'} onClick={async () => {
           setBusy(true)
           session.sound.unlock()
-          try { await action('invite', p.id, style) }
+          try { await action('invite', p.id, style, special && boost) }
           finally { setBusy(false) }
         }}><span>{p.name}</span><span>邀请</span></button>)}</div> : <p>暂时没有其他同学在线，可以先和电脑打一场。</p>}
         <button type='button' onClick={() => setChoice('menu')}>返回玩法</button>
@@ -501,7 +513,7 @@ export function BasketballCourt({ engine, me, players, match, action, onClose, c
           <Jersey style={style} /><span>{selected.name} <em>{selected.role}</em><small>{selected.skill}</small></span>
           <b>换球员</b><IconChevronRight />
         </button>
-        <div className='basketball-heading'><h3>选择玩法</h3><span>半场 · 01</span></div>
+        <div className='basketball-heading'><h3>选择玩法</h3><span>{special && boost ? '专属强化 · 已开启' : '半场 · 01'}</span></div>
         <button type='button' className='basketball-feature' onClick={() => setChoice('opponents')}><IconUsers />
           <span>在线 1v1<small>邀请同学，先得 {WIN_SCORE} 分获胜</small></span><IconChevronRight /></button>
         <button type='button' onClick={() => setChoice('difficulty')}><IconRobot /><span>人机单挑<small>新秀 / 精英</small></span></button>
