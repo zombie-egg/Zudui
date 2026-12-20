@@ -263,3 +263,25 @@
 .basketball-invitation:has(.court-boost) {flex-direction:column;align-items:stretch}
 .basketball-invitation:has(.court-boost) div:last-child {justify-content:flex-end}
 @media(max-width:380px){.basketball-top:has(.court-boost){grid-template-columns:auto 1fr auto;gap:4px;text-align:center}.basketball-top:has(.court-boost) h2{font-size:14px}}
+
+.basketball-card .basketball-rank-entry { grid-column:1/-1; color:#ffdf97; border-color:#f6c55755; background:#223a45 }
+.basketball-rank-entry small { margin-left:auto }
+.basketball-card .basketball-rank-entry svg { color:inherit }
+.court-ranks { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.court-ranks .basketball-heading button { padding:6px; min-width:44px; min-height:44px; background:none; border:0; font-size:13px; gap:2px; justify-content:center }
+.court-ranks .basketball-heading h3 { font-size:17px }
+.court-ranks p { font-size:12px; line-height:1.6; margin:0 }
+.court-tabs { display:flex; gap:4px; padding:4px; background:#031a29; border-radius:16px }
+.court-tabs button { flex:1; justify-content:center; background:none; border:0; min-height:44px }
+.court-tabs button[aria-pressed=true] { background:var(--mint); color:var(--navy) }
+.court-personal { color:var(--mint); background:#6effd111; padding:12px; border-radius:12px; font-size:13px; display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between }
+.court-standings { max-height:min(40dvh,350px); overflow:auto; touch-action:pan-y }
+.court-standings table { width:100%; table-layout:fixed; font-size:13px; text-align:right; border-collapse:collapse }
+.court-standings caption { caption-side:bottom; padding:10px; color:#a8c4d3; font-size:11px }
+.court-standings th { position:sticky; top:0; background:#102c40; font-size:12px; color:#bbd6e1; text-align:inherit }
+.court-standings th[aria-sort],.court-standings tr[data-mine=true] { color:var(--mint) }
+.court-standings :is(td,th) { padding:11px 3px; width:15%; border-bottom:1px solid #ffffff14; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.court-standings :is(td,th):first-child { text-align:center; font-weight:800 }
+.court-standings :is(td,th):nth-child(2) { width:35%; text-align:left }
+.court-standings :is(td,th):last-child { width:20% }
+.court-standings tbody tr:nth-child(-n+3) td:first-child { color:#ffda85 }

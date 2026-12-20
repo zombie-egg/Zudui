@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   IconArrowLeft, IconBallBasketball, IconBolt, IconCheck, IconChevronRight, IconClockHour4, IconHandStop,
-  IconHandGrab, IconInfinity, IconPlayerPause, IconRobot, IconShieldBolt, IconTarget, IconUsers, IconVolume, IconVolumeOff,
+  IconHandGrab, IconInfinity, IconPlayerPause, IconRobot, IconShieldBolt, IconTarget, IconTrophy, IconUsers, IconVolume, IconVolumeOff,
 } from '@tabler/icons-react'
 import { post } from '@/lib/auth'
 import {
@@ -12,13 +12,14 @@ import {
 } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
 import { acceptsMove, CourtSession, snapshot, type Training } from './basketball-session'
+import { BasketballRanking } from './basketball-ranking'
 import { ROSTER, rememberStyle, savedStyle } from './basketball-roster'
 import type { CourtSound } from './basketball-sound'
 import type { HallEngine } from './hall-engine'
 import './basketball.css'
 
 type Decision = 'accept' | 'decline' | 'leave'
-type Choice = 'menu' | 'opponents' | 'difficulty' | 'roster' | Training
+type Choice = 'ranking' | 'menu' | 'opponents' | 'difficulty' | 'roster' | Training
 const styles = Object.keys(ROSTER) as PlayStyle[]
 const skills = [
   { move: 'cross', key: 'j', name: '变向', path: 'M4 19 18 5m-6 0h6v6M4 5l4 4m6 6 4 4' },
@@ -385,6 +386,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         <h3>{outcome}</h3>
         <p>{versus ? `${court.scores[side]} 比 ${court.scores[side === 0 ? 1 : 0]}${duel?.reason === 'offline' ? ' · 有玩家掉线' : duel?.reason === 'left' ? ' · 有玩家离场' : ''}`
           : `投中 ${court.makes} / ${court.attempts} 球 · 命中率 ${accuracy} · 最高连中 ${court.bestStreak}`}</p>
+        {duel && <p>{duel.reason === 'score' && court.winner != null ? '已计入真人 1v1 排行榜' : '本局不计入排名'}</p>}
         <button type='button' onClick={duel ? onClose : () => isTraining(choice) && start(choice)}>{duel ? '返回大厅' : '再练一轮'}</button>
         {!duel && <button type='button' onClick={() => setChoice('menu')}>切换玩法</button>}
       </section> : <div className='basketball-controls'>
@@ -462,7 +464,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         </div>
       </div>}
     </> : <section className='basketball-card' data-menu={choice === 'menu'} data-roster={choice === 'roster'}>
-      {choice === 'roster' ? <>
+      {choice === 'ranking' ? <BasketballRanking back={() => setChoice('menu')} /> : choice === 'roster' ? <>
         <div className='basketball-heading'><h3>选择球员</h3><span>{selected.role} · {selected.skill}</span></div>
         <div className='basketball-roster' role='group' aria-label='选择出场球员'>
           {styles.map(s => {
@@ -520,6 +522,9 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         <button type='button' onClick={() => start('timed')}><IconClockHour4 /><span>单人练投<small>45 秒冲刺</small></span></button>
         <button type='button' onClick={() => start('spots')}><IconTarget /><span>五点挑战<small>5 个位置投 10 球</small></span></button>
         <button type='button' onClick={() => start('free')}><IconInfinity /><span>自由训练<small>练突破和篮下终结</small></span></button>
+        <button type='button' className='basketball-rank-entry' onClick={() => setChoice('ranking')}>
+          <IconTrophy /><span>真人 1v1 排行榜</span><small>胜场 · 胜率</small><IconChevronRight />
+        </button>
         <p className='basketball-help'>{style === 'kobe' || style === 'young' ? selected.detail : '远处按住投篮，绿区松手。切入篮下，轻点同一个键就能上篮、拉杆或扣篮。'}</p>
       </>}
     </section>}

@@ -5,6 +5,9 @@ import {
   type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
 
+import { getDb } from './db'
+import { recordDuel } from './basketball-ranks'
+
 // Account eligibility stays on the server. A request alone never grants eligibility.
 export function courtSpecial(email: string) {
   return createHash('sha256').update(email.trim().toLowerCase()).digest('hex') === 'b3388586d0233eeb387167137e39dc929a6eefb8c9cb0b4d3c4e5679d2dbbbe8'
@@ -46,6 +49,9 @@ const view = ({ id, a, b, status, court, reason, joined }: Room): Match => ({
 })
 
 function finish(room: Room, reason: Match['reason'], now: number, winner: Side | null = null) {
+  if (room.status === 'playing' && reason === 'score' && winner != null) {
+    recordDuel(getDb(), room.id, winner === 0 ? room.a : room.b, winner === 0 ? room.b : room.a)
+  }
   room.status = 'done'
   room.reason = reason
   room.expires = now + RESULT_MS
