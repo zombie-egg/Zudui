@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -14,6 +14,12 @@ export function getDb(): DatabaseSync {
   mkdirSync(dir, { recursive: true })
   const d = new DatabaseSync(path.join(dir, 'zudui.db'))
   d.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
+  // 在已有数据库首次增加战绩表之前，用 SQLite 一致性快照保留原数据。
+  const hasTable = d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
+  if (hasTable.get('users') && !hasTable.get('basketball_results')) {
+    const backup = mkdtempSync(path.join(dir, 'pre-basketball-ranks-'))
+    d.prepare('VACUUM INTO ?').run(path.join(backup, 'zudui.db'))
+  }
   d.exec(`
     CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS profiles (email TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -21,6 +27,7 @@ export function getDb(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS links (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b));
     CREATE TABLE IF NOT EXISTS codes (email TEXT NOT NULL, purpose TEXT NOT NULL, hash TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY (email, purpose));
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS basketball_results (match_id TEXT PRIMARY KEY, winner TEXT NOT NULL, loser TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset INTEGER NOT NULL);
   `)
   seed(d)

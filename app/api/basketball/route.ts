@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { PLAY_STYLES, SHOT_MS } from '@/lib/basketball'
 import { hasBasicProfile } from '@/lib/onboarding'
 import { basketballDecision, basketballTick, inviteBasketball } from '@/lib/server/basketball'
-import { getProfile, readShared } from '@/lib/server/db'
+import { basketballRanks } from '@/lib/server/basketball-ranks'
+import { getDb, getProfile, readShared } from '@/lib/server/db'
 import { ONLINE_MS, presenceAt } from '@/lib/server/hall'
 import { fail, readJson } from '@/lib/server/http'
 import { allow } from '@/lib/server/rate'
@@ -13,6 +14,7 @@ const Id = z.uuid()
 const Motion = z.number().min(-1).max(1)
 const Style = z.enum(PLAY_STYLES).optional()
 const RequestSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('rankings') }),
   z.object({ type: z.literal('invite'), to: z.email().max(254), style: Style, boost: z.boolean().optional() }),
   z.object({ type: z.literal('accept'), id: Id, style: Style, boost: z.boolean().optional() }),
   z.object({ type: z.literal('decline'), id: Id }),
@@ -34,6 +36,11 @@ export async function POST(req: Request) {
   if ('error' in body) return body.error
   const a = body.data
   if (a.type !== 'tick' && !allow(`basketball:${me.email}`, 30, 60_000)) return fail('操作太频繁，请稍后再试', 429)
+
+  if (a.type === 'rankings') {
+    return Response.json({ ok: true, ranks: basketballRanks(getDb(), me.email, banned) },
+      { headers: { 'Cache-Control': 'no-store' } })
+  }
 
   if (a.type === 'invite') {
     if (!allow(`basketball-invite:${me.email}`, 8, 60_000)) return fail('邀请太频繁，请稍后再试', 429)
