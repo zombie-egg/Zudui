@@ -13,8 +13,8 @@ const Id = z.uuid()
 const Motion = z.number().min(-1).max(1)
 const Style = z.enum(PLAY_STYLES).optional()
 const RequestSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('invite'), to: z.email().max(254), style: Style }),
-  z.object({ type: z.literal('accept'), id: Id, style: Style }),
+  z.object({ type: z.literal('invite'), to: z.email().max(254), style: Style, boost: z.boolean().optional() }),
+  z.object({ type: z.literal('accept'), id: Id, style: Style, boost: z.boolean().optional() }),
   z.object({ type: z.literal('decline'), id: Id }),
   z.object({ type: z.literal('leave'), id: Id }),
   z.object({
@@ -43,8 +43,8 @@ export async function POST(req: Request) {
   }
 
   const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input, a.heldMs)
-    : a.type === 'invite' ? inviteBasketball(me.email, a.to, a.style)
-      : basketballDecision(me.email, a.id, a.type, a.type === 'accept' ? a.style : undefined)
+    : a.type === 'invite' ? inviteBasketball(me.email, a.to, a.style, a.boost)
+      : basketballDecision(me.email, a.id, a.type, a.type === 'accept' ? a.style : undefined, a.type === 'accept' && a.boost)
   const status = result.ok ? 200 : result.error === '同步太频繁' ? 429 : 409
   return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } })
 }

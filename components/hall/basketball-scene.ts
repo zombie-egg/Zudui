@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {
-  BLOCK_SECONDS, HOOP, INTERCEPT_SECONDS, finishHand, finishReach, finishRelease, finishTravel, type Court, type PlayStyle,
+  BLOCK_SECONDS, HOOP, INTERCEPT_SECONDS, finishTempo, finishHand, finishReach, finishRelease, finishTravel, type Court, type PlayStyle,
 } from '@/lib/basketball'
 import type { CourtSound } from './basketball-sound'
 import type { Figure } from '@/lib/figure'
@@ -191,7 +191,7 @@ export class BasketballScene {
     const multi = c.mode === 'duel'
     const dx = multi ? (p.x + q.x) / 2 : p.x
     const dz = (multi ? (p.z + q.z) / 2 : p.z) - HOOP.z
-    const age = c.ball?.age ?? 0
+    const age = (c.ball?.age ?? 0) * (c.ball?.finish ? finishTempo(p) : 1)
     const finish = c.ball?.finish
     const slam = !!c.ball?.dunk
     const clutch = finish === 'clutch' || finish === 'reverse'
@@ -349,7 +349,7 @@ export class BasketballScene {
     if (!preview && !court.finished && groundHeight < 0.43 && this.falling && height > groundHeight) sound.play('bounce')
     this.falling = height < groundHeight
     this.lastHeight = height
-    const carrying = flight?.finish && flight.age < finishRelease(flight.finish) && court.result !== 'blocked'
+    const carrying = flight?.finish && flight.age * finishTempo(court.players[court.turn]) < finishRelease(flight.finish) && court.result !== 'blocked'
     ball.rotation.x += dt * (carrying ? 0.7 : flight ? flight.dunk ? -4 : 10 : -3)
     const ground = this.shadow.spots[2]
     ground.position.set(ball.position.x, 0.02, ball.position.z)

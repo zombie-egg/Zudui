@@ -25,7 +25,7 @@ import { CourtSound } from './basketball-sound'
 const SYNC_MS = 500
 const IDLE_MS = 2000
 
-type Snapshot = { ok: boolean; me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null; basketball?: BasketballMatch | null; remote?: Set<string> }
+type Snapshot = { special?: boolean; ok: boolean; me: string; version: number; players: HallPlayer[]; emotes: { id: string; emote: string; at: number }[]; now?: number; error?: string; game?: GameView | null; basketball?: BasketballMatch | null; remote?: Set<string> }
 type Motion = Pick<Snapshot, 'me' | 'now' | 'game' | 'emotes'> & {
   motion: ([string] | [string, number, number, number])[]
 }
@@ -180,10 +180,10 @@ export function HallGame() {
     else if (!r.ok) toast.error(r.error ?? '操作失败')
   }
 
-  async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string, style?: PlayStyle) {
+  async function basketballAct(type: 'invite' | 'accept' | 'decline' | 'leave', value: string, style?: PlayStyle, boost?: boolean) {
     // 接受邀请时球场尚未挂载，在本次点击中解锁手机音频。
     if (type === 'accept') courtSound.unlock()
-    const r = await post('/api/basketball', type === 'invite' ? { type, to: value, style } : { type, id: value, style })
+    const r = await post('/api/basketball', type === 'invite' ? { type, to: value, style, boost } : { type, id: value, style, boost })
     if (r.ok && r.match) setBasketball(r.match as BasketballMatch)
     else if (!r.ok) toast.error(r.error ?? '篮球邀请暂时无法处理')
   }
@@ -391,7 +391,7 @@ export function HallGame() {
       {!arenaOpen && <EmojiPicker onPick={emote} />}
 
       {game?.status === 'pending' && <GameInviteCard game={game} me={userId} nameOf={nameOf} onAct={gameAct} />}
-      {!arenaOpen && courtMatch?.status === 'pending' && <BasketballInvitation match={courtMatch} me={userId}
+      {!arenaOpen && courtMatch?.status === 'pending' && <BasketballInvitation key={courtMatch.id} special={snapshot?.me === userId && !!snapshot.special} match={courtMatch} me={userId}
         name={nameOf(courtMatch.a === userId ? courtMatch.b : courtMatch.a)} action={basketballAct} />}
       {arenaOpen && game && <GomokuArena game={game} me={userId} players={players} nameOf={nameOf} onAct={gameAct}
         onClose={() => { setClosedGame(game.id); setGame(null) }} />}
@@ -424,7 +424,7 @@ export function HallGame() {
       {guideOpen && <ClassicGuide onClose={() => setGuideOpen(false)}
         onMatch={enterMeeting} />}
       </>}
-      {playingBasketball && <BasketballCourt engine={engine} me={userId} courtSound={courtSound}
+      {playingBasketball && <BasketballCourt special={snapshot?.me === userId && !!snapshot.special} engine={engine} me={userId} courtSound={courtSound}
         players={snapshot?.players ?? players} match={courtMatch} action={basketballAct} onClose={() => {
           setClosedBasketball(courtMatch?.id ?? null)
           setCourtOpen(false)

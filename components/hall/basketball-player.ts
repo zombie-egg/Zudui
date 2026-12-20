@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import {
   BALL_RADIUS, DRIBBLE_BALL, HOOP, INTERCEPT_SECONDS, KOBE_READY_BALL, READY_BALL, finishCarry, finishHand, finishReach,
-  finishRelease, finishTravel, moveDuration, type Ball, type CourtPlayer, type Finish, type PlayStyle,
+  finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, type Ball, type CourtPlayer, type Finish, type PlayStyle,
 } from '@/lib/basketball'
 import { buildModel } from './basketball-model'
 
@@ -178,7 +178,7 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     const salute = blocked ? 0 : smoothstep(t, 1.21, 1.41) * (1 - smoothstep(t, 1.59, 1.86))
     const punch = smoothstep(t, 1.38, 1.51)
     const shrug = rise * (1 - hang) * (1 - letGo)
-    const y = lerp(0.847 - 0.154 * dip + (1.286 + (toLocalY - 1) * 2.76) * rise - 0.378 * hang, 0.847, drop) - 0.188 * sink
+    const y = lerp(0.847 - 0.154 * dip + (1.286 + (toLocalY - 1) * 2.76) * rise - 0.378 * hang, 0.847, drop) - 0.188 * sink + (blocked ? 0 : slamLift(p, t) * toLocalY)
     mesh.position.z = finishTravel(power ? 'power' : 'tomahawk', distance) * reach * retreat
     const windup = power ? 0 : Math.sin(Math.PI * reach) * (1 - letGo)
     const lean = side * (0.08 * dip * (1 - rise) - 0.092 * reach * (1 - hang))
@@ -279,13 +279,13 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
       speed = gather = dribble = 0
       lastDrive = 1
       if (pose.ball.dunk) slam(p, pose.ball, pose.blocked)
-      else layup(p, pose.ball.finish, pose.ball.age, pose.blocked)
+      else layup(p, pose.ball.finish, pose.ball.age * finishTempo(p), pose.blocked)
       return
     }
     mesh.position.z = 0
     // 换手时用同一份动作进度驱动球、髋部和双脚。前半程压低试探，拍地后另一只手接球。
     const driving = offense && p.dashLeft > 0 && !pose.ball
-    const t = driving ? 1 - p.dashLeft / moveDuration(p.move) : 1
+    const t = driving ? 1 - p.dashLeft / moveDuration(p.move, p) : 1
     if (t < lastDrive - 0.2) pickup.copy(ballAnchor)
     lastDrive = t
     const cut = driving ? smoothstep(t, 0, 0.24) * (1 - smoothstep(t, 0.69, 1)) : 0
@@ -308,10 +308,10 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     const duration = shot.duration + (fade ? 0.063 : 0)
     const jump = Math.min(1, elapsed / duration)
     const launch = 4 * jump * (1 - jump)
-    const lift = block * 0.59 + launch * (shot.height + (fade ? 0.059 : pullup ? 0.034 : 0))
+    const lift = block * (0.59 + jumpBoost(p)) + launch * (shot.height + jumpBoost(p) * 0.48 + (fade ? 0.059 : pullup ? 0.034 : 0))
     const follow = smoothstep(elapsed, 0, sniper ? 0.085 : 0.13)
     const land = smoothstep(jump, 0.91, 1) * (1 - smoothstep(elapsed, duration + 0.04, duration + 0.245))
-    const drift = kobe ? shot.drift : fade ? -0.375 : pullup ? 0.205 : shot.drift
+    const drift = kobe ? (p.special ? -0.93 : shot.drift) : fade ? -0.375 : pullup ? 0.205 : shot.drift
     const recover = smoothstep(elapsed, duration + 0.04, duration + 0.46)
     const resetStep = Math.sin(recover * 2 * Math.PI) * Math.abs(drift)
     mesh.position.z = drift * smoothstep(jump, 0, 0.96) * (1 - recover)

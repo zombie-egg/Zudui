@@ -32,7 +32,14 @@ export type DriveMove = 'dash' | 'cross' | 'between' | 'behind'
 export type Finish = 'scoop' | 'floater' | 'clutch' | 'reverse' | 'power' | 'tomahawk' | 'reach'
 
 const MOVE_SECONDS = { dash: DASH_SECONDS, cross: 0.34, between: 0.36, behind: 0.40 }
-export const moveDuration = (move: DriveMove) => MOVE_SECONDS[move]
+export const moveDuration = (move: DriveMove, p?: CourtPlayer) => MOVE_SECONDS[move] *
+  (!p?.special ? 1 : p.style === 'handle' ? 0.68 : p.style === 'young' ? 0.73 : 0.9)
+export const shotTime = (p: CourtPlayer) => !p.special ? SHOT_MS :
+  p.style === 'sniper' ? 740 : p.style === 'young' ? 815 : 990
+export const finishTempo = (p: CourtPlayer) => p.special && p.style === 'handle' ? 1.32 : 1
+export const jumpBoost = (p: CourtPlayer) => !p.special ? 0 : p.style === 'guard' ? 0.72 : p.style === 'power' ? 0.53 : 0.16
+export const slamLift = (p: CourtPlayer, t: number) => p.special ?
+  (p.style === 'power' ? 0.82 : 0.54) * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.09) / 0.39))) ** 2 : 0
 // 保留原来的近筐动作接口，球员的实际终结方式由位置和球风决定。
 export const dunkRange = (style: PlayStyle) => style === 'kobe' ? 0 : style === 'power' ? 2.65 : 2.7
 
@@ -42,6 +49,7 @@ export type CourtPlayer = Point & {
   interceptLeft: number; interceptCooldown: number
   jumper?: 'fade' | 'pullup'
   dashLeft: number; dashCooldown: number; dashX: number; dashZ: number
+  special?: boolean
   style: PlayStyle; hand: -1 | 1; move: DriveMove; chain: number; chainLeft: number
 }
 export type PracticeMode = 'timed' | 'free' | 'spots'
@@ -134,7 +142,8 @@ export function moveOnCourt(court: Court, side: 0 | 1, input: Point, dt: number,
   const length = Math.hypot(input.x, input.z)
   p.moving = !court.finished && !p.charging && !p.blockLeft && !p.interceptLeft && court.mode !== 'spots' && length > 0.08
   if (!p.moving) return
-  const speed = side === court.turn ? 3.5 : 4.15
+  const speed = (side === court.turn ? 3.5 : 4.15) *
+    (!p.special ? 1 : p.style === 'guard' ? 1.32 : p.style === 'young' || p.style === 'handle' ? 1.25 : 1.15)
   const scale = speed * dt / Math.max(1, length)
   const x = clamp(p.x + input.x * scale, -SIDELINE, SIDELINE)
   const z = clamp(p.z + input.z * scale, BASELINE, BACKCOURT)
@@ -233,12 +242,13 @@ export function tryDash(court: Court, side: 0 | 1, input: Point, move: DriveMove
   p.move = move
   p.dashX = x
   p.dashZ = z
-  p.dashLeft = moveDuration(move)
+  p.dashLeft = moveDuration(move, p)
   p.chain++
   p.chainLeft = p.dashLeft + 0.82
   const handles = p.style === 'handle' || isYoungRival(court, side)
   p.dashCooldown = move === 'dash' ? DASH_COOLDOWN :
     p.chain >= (handles ? 3 : 2) ? 1.65 : p.dashLeft + (handles ? 0.04 : 0.11)
+  if (p.special) p.dashCooldown = Math.max(p.dashLeft, p.dashCooldown * 0.82)
   p.moving = true
   return true
 }
@@ -250,7 +260,7 @@ function advanceCut(court: Court, p: CourtPlayer, move: Exclude<DriveMove, 'dash
     const [end, ex, ez] = path[i]
     const portion = (Math.min(to, end) - Math.max(from, start)) / (end - start)
     if (portion <= 0) continue
-    const lateral = (ex - sx) * -p.hand
+    const lateral = (ex - sx) * -p.hand * (p.special && p.style === 'young' ? 1.43 : 1)
     const forward = ez - sz
     const length = Math.hypot(lateral, forward)
     const x = (p.dashX * forward - p.dashZ * lateral) / length
@@ -269,7 +279,7 @@ function advanceDash(court: Court, dt: number) {
   p.chainLeft = Math.max(0, p.chainLeft - dt)
   if (p.chainLeft <= EPSILON) p.chain = 0
   if (!p.dashLeft) return
-  const duration = moveDuration(p.move)
+  const duration = moveDuration(p.move, p)
   const t0 = 1 - p.dashLeft / duration
   const t1 = Math.min(1, t0 + dt / duration)
   if (p.move === 'dash') {
@@ -286,7 +296,7 @@ function advanceDash(court: Court, dt: number) {
 
 export function canBlock(court: Court, side: 0 | 1) {
   const b = court.ball
-  const gather = b?.finish && b.age < finishRelease(b.finish) - 0.18 - EPSILON && court.result !== 'blocked'
+  const gather = b?.finish && b.age < finishRelease(b.finish) / finishTempo(court.players[court.turn]) - 0.18 - EPSILON && court.result !== 'blocked'
   return court.mode === 'duel' && !court.finished && court.turn !== side &&
     ((!court.ball && court.seconds > 0) || !!gather) && court.players[side].cooldown <= 0
 }
@@ -295,7 +305,7 @@ export function tryBlock(court: Court, side: 0 | 1) {
   if (!canBlock(court, side)) return false
   const p = court.players[side]
   p.blockLeft = BLOCK_SECONDS
-  p.cooldown = p.style === 'guard' ? 1.8 : BLOCK_COOLDOWN
+  p.cooldown = (p.style === 'guard' ? 1.8 : BLOCK_COOLDOWN) * (p.special ? 0.74 : 1)
   p.moving = false
   return true
 }
@@ -311,7 +321,7 @@ function readyIntercept(court: Court, side: 0 | 1) {
   const defender = court.players[side]
   if (!kind || court.ball || court.seconds <= 0 || defender.blockLeft || defender.interceptCooldown) return null
   const attacker = court.players[court.turn]
-  return Math.hypot(attacker.x - defender.x, attacker.z - defender.z) <= INTERCEPT_RANGE[kind] + EPSILON ? kind : null
+  return Math.hypot(attacker.x - defender.x, attacker.z - defender.z) <= INTERCEPT_RANGE[kind] * (defender.special && kind === 'elbow' ? 1.55 : 1) + EPSILON ? kind : null
 }
 
 export function canIntercept(court: Court, side: 0 | 1) {
@@ -328,7 +338,7 @@ export function tryIntercept(court: Court, side: 0 | 1) {
     const { x, z, style, hand } = previous[i]
     const opponent = previous[other(i)]
     Object.assign(court.players[i], {
-      x, z, style, hand, interceptCooldown: INTERCEPT_COOLDOWN,
+      x, z, style, hand, special: previous[i].special, interceptCooldown: INTERCEPT_COOLDOWN,
       dir: i === side ? facingHoop(previous[i]) : Math.atan2(opponent.x - x, opponent.z - z),
     })
   }
@@ -372,7 +382,9 @@ export function timingWindow(court: Court, side: 0 | 1, solo: boolean) {
   const distance = Math.hypot(p.x - HOOP.x, p.z - HOOP.z)
   const scale = clamp(1 + (6 - distance) * 0.09, 0.74, 1.35)
   const longRange = distance > TWO_POINT_RADIUS && p.style === 'sniper'
-  return SHOT_WINDOW * scale * (longRange || isYoungRival(court, side) ? 1.35 : 1) * (covered ? 0.52 : 1)
+  return SHOT_WINDOW * scale * (longRange || isYoungRival(court, side) ? 1.35 : 1) *
+    (p.special ? p.style === 'sniper' ? 1.85 : 1.3 : 1) *
+    (covered ? p.special && p.style === 'kobe' ? 0.94 : 0.52 : 1)
 }
 
 export function ballInHand(player: CourtPlayer) {
@@ -395,14 +407,14 @@ export function releaseShot(court: Court, side: 0 | 1, heldMs: number, solo: boo
   }
   p.dir = facingHoop(p)
   const start = ballInHand(p)
-  const error = clamp(heldMs / SHOT_MS, 0, 1.3) - SHOT_CENTER
+  const error = clamp(heldMs / shotTime(p), 0, 1.3) - SHOT_CENTER
   const window = timingWindow(court, side, solo)
   court.shot = Math.abs(error) <= window ? 'green' : error < 0 ? 'early' : 'late'
   // 早松手会偏短，迟松手会偏长。球仍按实际轨迹碰撞，压线球可能弹进。
   const miss = clamp((Math.abs(error) - window) * 2.75, 0, 1.5) * Math.sign(error)
   const aimX = HOOP.x + (Math.sin(p.dir) - Math.cos(p.dir) * 0.38) * miss
   const aimZ = HOOP.z + (Math.cos(p.dir) + Math.sin(p.dir) * 0.38) * miss
-  const flight = clamp(0.76 + Math.hypot(aimX - start.x, aimZ - start.z) * 0.052, 0.84, 1.22)
+  const flight = clamp(0.76 + Math.hypot(aimX - start.x, aimZ - start.z) * 0.052, 0.84, 1.22) * (p.special && p.style === 'sniper' ? 1.17 : 1)
   court.points = solo ? 1 : shotValue(p)
   court.ball = {
     ...start, vx: (aimX - start.x) / flight,
@@ -418,9 +430,9 @@ export function finishFor(court: Court, side: 0 | 1): Finish | null {
   const p = court.players[side]
   if (court.finished || court.turn !== side || court.ball || p.charging || p.interceptLeft ||
       court.mode === 'spots' || (court.mode !== 'free' && court.seconds <= 0) ||
-      p.dashLeft > moveDuration(p.move) / 3) return null
+      p.dashLeft > moveDuration(p.move, p) / 3) return null
   const distance = Math.hypot(p.x - HOOP.x, p.z - HOOP.z)
-  if (distance > dunkRange(p.style) + EPSILON) return null
+  if (distance > (p.special && p.style === 'power' ? 3.85 : dunkRange(p.style)) + EPSILON) return null
   const wing = Math.abs(p.x - HOOP.x) > distance * 0.5
   switch (p.style) {
     case 'sniper': return distance > 1.94 ? 'floater' : 'scoop'
@@ -500,7 +512,7 @@ export function finishCarry(kind: Finish, age: number, p: CourtPlayer) {
     if (t < 0.09) y = DRIBBLE_BALL.y - 0.18 * Math.sin(t / 0.09 * Math.PI / 2)
     else if (t <= 0.455) y = 2.99 - 2.27 * ((0.455 - t) / 0.365) ** 2.25
     else y = 2.99 - 0.07 * ((t - 0.455) / 0.025) ** 2
-    return { x, y, z }
+    return { x, y: y + slamLift(p, t), z }
   }
 
   // 拉杆先挑球诱导封盖，收回胸前，在身体另一侧二次伸臂。
@@ -527,14 +539,14 @@ export function finishCarry(kind: Finish, age: number, p: CourtPlayer) {
 function gatherFinish(b: Ball, kind: Finish, attacker: CourtPlayer, dt: number) {
   b.age += dt
   const distance = Math.hypot(attacker.x - HOOP.x, attacker.z - HOOP.z)
-  const { x, y, z } = finishCarry(kind, b.age, attacker)
-  const forward = z + finishTravel(kind, distance) * finishReach(kind, b.age)
+  const { x, y, z } = finishCarry(kind, b.age * finishTempo(attacker), attacker)
+  const forward = z + finishTravel(kind, distance) * finishReach(kind, b.age * finishTempo(attacker))
   const sin = Math.sin(attacker.dir), cos = Math.cos(attacker.dir)
   b.x = attacker.x + forward * sin + x * cos
   b.z = attacker.z + forward * cos - x * sin
   b.vy = (y - b.y) / dt
   b.y = y
-  if (b.age >= finishRelease(kind) - EPSILON) {
+  if (b.age >= finishRelease(kind) / finishTempo(attacker) - EPSILON) {
     b.vy = releaseSpeed(kind)
     const { flight } = finishes[kind]
     if (flight) {
@@ -557,19 +569,21 @@ function contest(b: Ball, defender: CourtPlayer, elapsed: number, attacker: Cour
   const left = defender.blockLeft - elapsed
   if (left <= 0 || left >= BLOCK_SECONDS - 0.055 || b.vy <= 0) return false
   if (b.dunk && (b.age < 0.18 || b.age > 0.37)) return false
-  if (b.finish && !b.dunk && (b.y < 1.7 || (changesHands(b.finish) && b.age < finishRelease(b.finish) * 0.70))) return false
+  if (b.finish && !b.dunk && (b.y < 1.7 || (changesHands(b.finish) && b.age < finishRelease(b.finish) * 0.70 / finishTempo(attacker)))) return false
   const dx = defender.x - b.x
   const dz = defender.z - b.z
   const guard = defender.style === 'guard'
   const radius = ((b.dunk ? 0.68 : 0.66) + (guard ? 0.15 : 0)) *
-    (b.dunk && attacker.style === 'power' ? 0.8 : 1)
+    (b.dunk && attacker.style === 'power' ? 0.8 : 1) *
+    (defender.special ? guard ? 1.75 : defender.style === 'kobe' ? 1.5 : 1.12 : 1) *
+    (attacker.special && attacker.style === 'kobe' && !b.finish ? 0.52 : 1)
   if (dx * dx + dz * dz > radius ** 2) return false
   if (b.finish) {
     const inFront = (defender.x - attacker.x) * Math.sin(attacker.dir) +
       (defender.z - attacker.z) * Math.cos(attacker.dir)
     if (inFront <= 0.3) return false
   } else if (dx * b.vx + dz * b.vz < 0) return false
-  const reach = 2.03 + (guard ? 0.12 : 0) + 0.62 * Math.sin(left / BLOCK_SECONDS * Math.PI)
+  const reach = 2.03 + (guard ? 0.12 : 0) + (0.62 + jumpBoost(defender)) * Math.sin(left / BLOCK_SECONDS * Math.PI)
   if (b.y - BALL_RADIUS > reach) return false
   b.vx = b.vx * -0.25 + (dx > 0 ? -1.7 : 1.7)
   b.vy = -2.6
@@ -644,6 +658,8 @@ function nextPossession(court: Court) {
   court.turn = other(court.turn)
   const previous = court.players
   court.players = positions(court.turn)
+  court.players[0].special = previous[0].special
+  court.players[1].special = previous[1].special
   court.players[0].style = previous[0].style
   court.players[1].style = previous[1].style
   court.seconds = POSSESSION_SECONDS
@@ -673,7 +689,7 @@ export function advanceCourt(court: Court, dt: number, solo: boolean) {
     const duration = court.result === 'blocked' ? BLOCKED_LIMIT : FLIGHT_LIMIT
     const span = Math.min(dt, duration - ball.age)
     for (let elapsed = 0; elapsed < span;) {
-      const release = ball.finish ? finishRelease(ball.finish) : 0
+      const release = ball.finish ? finishRelease(ball.finish) / finishTempo(attacker) : 0
       const gather = ball.finish && ball.age < release - EPSILON && court.result !== 'blocked'
       const blocking = !solo && defender.blockLeft > elapsed && ball.age < release + 0.18 && court.result !== 'blocked'
       const nearRim = !ball.made && Math.abs(ball.y - HOOP.y) < 0.52 && ball.z < HOOP.z + 1

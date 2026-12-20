@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node tests/check-hall-css.mjs",
     "start": "next start",
     "lint": "eslint"
   },
