@@ -8,7 +8,7 @@ export const BLOCK_SECONDS = 0.62
 export const BLOCK_COOLDOWN = 2.2
 export const INTERCEPT_SECONDS = 0.4
 export const INTERCEPT_COOLDOWN = 1.6
-export const INTERCEPT_RANGE = { elbow: 1.12, steal: 1.4 } as const
+export const INTERCEPT_RANGE = { elbow: 0.95, steal: 1.4 } as const
 export const DASH_SECONDS = 0.24
 export const DASH_COOLDOWN = 2.5
 export const DASH_DISTANCE = 2.2
@@ -19,7 +19,7 @@ export const SHOT_CENTER = 0.63
 export const SHOT_WINDOW = 0.12
 export const PRACTICE_SECONDS = 45
 export const POSSESSION_SECONDS = 12
-export const WIN_SCORE = 7
+export const WIN_SCORE = 21
 export const SPOTS = [
   { x: -3.1, z: -3.5 }, { x: -2.75, z: -0.8 }, { x: 0, z: 1.02 },
   { x: 2.75, z: -0.8 }, { x: 3.1, z: -3.5 },
@@ -64,7 +64,7 @@ export type Court = {
   makes: number
   streak: number
   bestStreak: number
-  points: 1 | 2
+  points: 1 | 2 | 3
   seconds: number
   ball: Ball | null
   shot: ShotFeedback | null
@@ -323,7 +323,14 @@ function readyIntercept(court: Court, side: 0 | 1) {
   const defender = court.players[side]
   if (!kind || court.ball || court.seconds <= 0 || defender.blockLeft || defender.interceptCooldown) return null
   const attacker = court.players[court.turn]
-  return Math.hypot(attacker.x - defender.x, attacker.z - defender.z) <= INTERCEPT_RANGE[kind] * (defender.special && kind === 'elbow' ? 1.55 : 1) + EPSILON ? kind : null
+  const dx = defender.x - attacker.x, dz = defender.z - attacker.z
+  const distance = Math.hypot(dx, dz)
+  if (kind === 'steal') return distance <= INTERCEPT_RANGE.steal + EPSILON ? kind : null
+  // 科比须在持球人面前，不能从背后或在胯下、背后换手动作中截球。
+  if (dx * Math.sin(attacker.dir) + dz * Math.cos(attacker.dir) <= EPSILON) return null
+  if (attacker.dashLeft > 0 && (attacker.move === 'between' || attacker.move === 'behind')) return null
+  const reach = (attacker.charging ? 0.8 : INTERCEPT_RANGE.elbow) * (defender.special ? 1.55 : 1)
+  return distance <= reach + EPSILON ? kind : null
 }
 
 export function canIntercept(court: Court, side: 0 | 1) {
@@ -353,8 +360,8 @@ export function tryIntercept(court: Court, side: 0 | 1) {
   return true
 }
 
-export function shotValue(p: Point): 1 | 2 {
-  return Math.hypot(p.x - HOOP.x, p.z - HOOP.z) > TWO_POINT_RADIUS ? 2 : 1
+export function shotValue(p: Point): 2 | 3 {
+  return Math.hypot(p.x - HOOP.x, p.z - HOOP.z) > TWO_POINT_RADIUS + EPSILON ? 3 : 2
 }
 
 export function chargeShot(court: Court, side: 0 | 1) {
@@ -383,7 +390,7 @@ export function timingWindow(court: Court, side: 0 | 1, solo: boolean) {
     dx * (HOOP.x - p.x) + dz * (HOOP.z - p.z) > 0
   const distance = Math.hypot(p.x - HOOP.x, p.z - HOOP.z)
   const scale = clamp(1 + (6 - distance) * 0.09, 0.74, 1.35)
-  const longRange = distance > TWO_POINT_RADIUS && p.style === 'sniper'
+  const longRange = p.style === 'sniper' && shotValue(p) === 3
   return SHOT_WINDOW * scale * (longRange || isYoungRival(court, side) ? 1.35 : 1) *
     (p.special ? p.style === 'sniper' ? 1.85 : 1.3 : 1) *
     (covered ? p.special && p.style === 'kobe' ? 0.94 : 0.52 : 1)
@@ -459,7 +466,7 @@ export function tryDunk(court: Court, side: 0 | 1) {
   p.dir = facingHoop(p)
   court.ball = { ...ballInHand(p), vx: 0, vy: 0, vz: 0, age: 0, made: false, finish,
     dunk: finish === 'power' || finish === 'tomahawk' }
-  court.points = 1
+  court.points = court.mode === 'duel' ? 2 : 1
   court.attempts++
   court.shot = null
   court.result = null

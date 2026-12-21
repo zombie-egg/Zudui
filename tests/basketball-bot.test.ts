@@ -82,6 +82,6 @@ test('相同随机种子下打法可复现，两档陪练均能近投、远投�
   const novice = simulate('rookie')
   const expert = simulate('pro')
   assert.deepEqual(expert, simulate('pro'))
-  for (const shots of [novice, expert]) assert.deepEqual(new Set(shots), new Set([0, 1, 2]))
+  for (const shots of [novice, expert]) assert.deepEqual(new Set(shots), new Set([0, 2, 3]))
   assert.ok(expert.filter(Boolean).length > novice.filter(Boolean).length)
 })

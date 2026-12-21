@@ -34,7 +34,7 @@ test('防守台词只在科比夺球或封盖时响一次，尼克杨反抢只�
   c.players[1].style = 'kobe'
   assert.equal(tryIntercept(c, 1), false)
   assert.equal(cues.read(c, 0), undefined)
-  c.players[1].z = 0.3
+  Object.assign(c.players[1], { x: 0.2, z: -0.5 })
   assert.ok(tryIntercept(c, 1))
   assert.equal(cues.read(c, 500), 'man')
   assert.equal(cues.read(structuredClone(c), 600), undefined)

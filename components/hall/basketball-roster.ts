@@ -5,7 +5,7 @@ export const ROSTER = {
   sniper: { number: '30', name: '库里', role: '远投射手', skill: '超远射程', detail: '远投绿区加宽 35%。近筐低手上篮，稍远高抛。', color: '#1249a2', trim: '#ffcd53' },
   power: { number: '23', name: '詹姆斯', role: '强攻前锋', skill: '双手重扣', detail: '2.65 米内起跳，正面双手重扣，侧翼单手劈扣。', color: '#301925', trim: '#ffcd82' },
   guard: { number: '11', name: '姚明', role: '防守中锋', skill: '禁区封锁', detail: '扩大封盖范围，冷却 1.8 秒。近筐劈扣或长臂上篮。', color: '#fff6ec', trim: '#b51c2d' },
-  kobe: { number: '24', name: '科比', role: '得分后卫', skill: '后仰跳投', detail: '全场后仰跳投。贴近任意对手，点「肘击拦截」夺球。', color: '#552a98', trim: '#ffdb76' },
+  kobe: { number: '24', name: '科比', role: '得分后卫', skill: '后仰跳投', detail: '全场后仰跳投。正面贴身可肘击拦截，避开胯下和背后换手。', color: '#552a98', trim: '#ffdb76' },
   young: { number: '0', name: '尼克杨', role: '得分后卫', skill: '大变向', detail: '大幅横移晃开防守。对位科比时可抢断、连招 3 次，投篮绿区加宽 35%。', color: '#ffca38', trim: '#43227c' },
 } as const satisfies Record<PlayStyle, { number: string; name: string; role: string; skill: string; detail: string; color: string; trim: string }>
 

@@ -67,7 +67,7 @@ test('人机、练投、取消、平局和掉线均无战绩，线上决胜只�
   assert.equal(currentBasketball(a)?.reason, 'score')
   assert.deepEqual(basketballRanks(db, a, []).wins.top, [])
   const game = open()
-  game.court.scores = [1, 7]
+  game.court.scores = [2, 21]
   game.court.finished = true
   game.court.winner = 1
   assert.equal(currentBasketball(b)?.reason, 'score')
