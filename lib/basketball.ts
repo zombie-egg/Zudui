@@ -664,7 +664,7 @@ function nextPossession(court: Court) {
     court.winner = court.turn
     return
   }
-  court.turn = other(court.turn)
+  if (court.result !== 'made') court.turn = other(court.turn)
   const previous = court.players
   court.players = positions(court.turn)
   court.players[0].special = previous[0].special

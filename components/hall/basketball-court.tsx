@@ -487,7 +487,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         }}>确认出场 · {selected.name}<IconChevronRight /></button>
       </> : choice === 'opponents' ? <>
         <h3>邀请在线同学</h3>
-        <p>先得 {WIN_SCORE} 分获胜，线外 3 分，踩线或线内 2 分。每回合 12 秒。</p>
+        <p>先得 {WIN_SCORE} 分获胜，线外 3 分，踩线或线内 2 分。进球连发，每回合 12 秒。</p>
         {rivals.length ? <div className='basketball-rivals'>{rivals.map(p => <button type='button' key={p.id} disabled={busy || match?.status === 'pending'} onClick={async () => {
           setBusy(true)
           session.sound.unlock()

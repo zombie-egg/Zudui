@@ -69,11 +69,11 @@ test('相同随机种子下打法可复现，两档陪练均能近投、远投�
     for (let n = 0; n < 40; n++) {
       const c = newCourt(false)
       advanceCourt(c, c.seconds, false)
-      for (let i = 0; i < 720 && c.turn === 1; i++) {
+      for (let i = 0; i < 720 && (!c.attempts || c.ball); i++) {
         bot(c, step)
         advanceCourt(c, step, false)
       }
-      assert.equal(c.turn, 0)
+      assert.equal(c.turn, c.scores[1] ? 1 : 0)
       assert.equal(c.attempts, 1)
       shots.push(c.scores[1])
     }
