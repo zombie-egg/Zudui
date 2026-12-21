@@ -95,7 +95,7 @@ test('远投专长只在弧线外生效，交换球权不丢失双方特长', ()
     assert.ok(chargeShot(duel, 0))
     releaseShot(duel, 0, 930, false)
     advanceCourt(duel, FLIGHT_LIMIT, false)
-    assert.equal(duel.scores[0], style === 'sniper' ? 2 : 0)
+    assert.equal(duel.scores[0], style === 'sniper' ? 3 : 0)
   }
   assert.ok(tryBlock(c, 1))
   near(b.cooldown, 1.8)
@@ -361,6 +361,8 @@ test('原地断球打断蓄力、突破并重置攻时，护球结束才可反�
   assert.ok(!tryIntercept(c, 0) && !tryIntercept(c, 1))
   advanceCourt(c, INTERCEPT_COOLDOWN - INTERCEPT_SECONDS, false)
   assert.equal(c.interception?.left, 0)
+  assert.ok(!tryIntercept(c, 0)) // 反抢者还在背后
+  c.players[0].z = c.players[1].z - 0.8
   assert.ok(tryDash(c, 1, idle, 'cross') && tryIntercept(c, 0))
   assert.equal(c.turn, 0)
   assert.equal(c.interception?.kind, 'elbow')
@@ -368,4 +370,41 @@ test('原地断球打断蓄力、突破并重置攻时，护球结束才可反�
   assert.equal(c.players[1].dashLeft, 0)
   assert.equal(c.attempts, 0)
   assert.deepEqual(c.scores, [0, 0])
+})
+
+test('科比须从正面贴身拦截，收球距离更短，换手只保护动作本身', () => {
+  for (const special of [false, true]) {
+    const c = newCourt(false)
+    const [a, d] = c.players
+    Object.assign(a, { x: 0, z: 0, dir: Math.PI, style: 'handle' })
+    Object.assign(d, { x: 0, z: 0.7, style: 'kobe', special })
+    assert.equal(tryIntercept(c, 1), false)
+    const reach = special ? 1.55 : 1
+    d.z = -0.95 * reach
+    assert.ok(canIntercept(c, 1))
+    assert.ok(chargeShot(c, 0))
+    assert.equal(tryIntercept(c, 1), false)
+    d.z = -0.8 * reach
+    assert.ok(canIntercept(c, 1))
+    cancelShot(c, 0)
+    assert.ok(tryIntercept(c, 1))
+    assert.equal(c.players[1].interceptCooldown, INTERCEPT_COOLDOWN)
+  }
+  for (const move of ['between', 'behind'] as const) {
+    const c = newCourt(false)
+    const [a, d] = c.players
+    Object.assign(d, { x: a.x, z: a.z - 0.75, style: 'kobe' })
+    assert.ok(tryDash(c, 0, idle, move))
+    assert.equal(tryIntercept(c, 1), false)
+    advanceCourt(c, a.dashLeft + 0.01, false)
+    Object.assign(d, { x: a.x, z: a.z - 0.75 })
+    assert.ok(tryIntercept(c, 1))
+  }
+})
+
+test('尼克杨对科比仍可在原有 1.4 范围内抢断后仰蓄力', () => {
+  const c = newCourt(false)
+  c.players[0].style = 'kobe'
+  Object.assign(c.players[1], { style: 'young', x: c.players[0].x, z: c.players[0].z - 1.4 })
+  assert.ok(chargeShot(c, 0) && tryIntercept(c, 1))
 })

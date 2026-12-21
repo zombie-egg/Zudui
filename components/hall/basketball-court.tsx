@@ -334,12 +334,12 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const time = Math.ceil(court.seconds)
   const cooldown = Math.ceil(player.cooldown * 10) / 10
   const defenseHint = !defense || player.interceptCooldown > 0 || player.blockLeft > 0 ? '提前卡位，起跳封盖' :
-    pending ? '等待判定' : defenseReady ? `现在可以${defenseName}` : `靠近${rivalName}可${defenseName}`
+    pending ? '等待判定' : defenseReady ? `现在可以${defenseName}` : defense === 'elbow' ? '正面贴防，避开换手' : `靠近${rivalName}可${defenseName}`
   const hint = !myTurn ? defenseHint : finish ? `轻点 · ${finishes[finish].name}` :
     player.charging && jumpName ? `${jumpName} · 绿区松手` :
     boosted ? '对位加成 · 绿区 +35%' :
     player.style === 'kobe' ? '按住后仰，绿区松手' :
-    player.charging && versus ? '绿区松手 · 上滑假投' : shotValue(player) === 2 && player.style === 'sniper' ?
+    player.charging && versus ? '绿区松手 · 上滑假投' : shotValue(player) === 3 && player.style === 'sniper' ?
       '远投加成 · 绿区松手' : '按住投篮，绿区松手'
   function release(id: number, cancel: boolean) {
     if (shotPointer.current !== id) return
@@ -487,7 +487,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         }}>确认出场 · {selected.name}<IconChevronRight /></button>
       </> : choice === 'opponents' ? <>
         <h3>邀请在线同学</h3>
-        <p>先得 {WIN_SCORE} 分获胜，弧线外 2 分，线内 1 分。每回合 12 秒。</p>
+        <p>先得 {WIN_SCORE} 分获胜，线外 3 分，踩线或线内 2 分。每回合 12 秒。</p>
         {rivals.length ? <div className='basketball-rivals'>{rivals.map(p => <button type='button' key={p.id} disabled={busy || match?.status === 'pending'} onClick={async () => {
           setBusy(true)
           session.sound.unlock()
@@ -506,7 +506,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         </div>
         <p className='basketball-matchup' data-special={specialDuel}>
           {specialDuel ? '特殊对位 · 尼克杨可抢断科比，连招上限 3 次，投篮绿区加宽 35%。' :
-            '每回合 12 秒，弧线外 2 分，线内 1 分。可在上方更换陪练球员。'}
+            '每回合 12 秒，线外 3 分，踩线或线内 2 分。可在上方更换陪练球员。'}
         </p>
         <button type='button' onClick={() => start('rookie')}><IconRobot /><span>新秀<small>熟悉运球、变向和封盖时机</small></span></button>
         <button type='button' onClick={() => start('pro')}><IconBolt /><span>精英<small>贴身紧逼，利用突破拉开距离</small></span></button>

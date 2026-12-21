@@ -59,9 +59,9 @@ test('压哨球仍结算，1v1 交替球权并达到比分后结束', () => {
   chargeShot(duel, 0)
   releaseShot(duel, 0, sweetSpot, false)
   settle(duel, false)
-  assert.deepEqual(duel.scores, [1, 0])
+  assert.deepEqual(duel.scores, [2, 0])
   assert.equal(duel.turn, 1)
-  duel.scores[1] = 6
+  duel.scores[1] = 19
   chargeShot(duel, 1)
   releaseShot(duel, 1, sweetSpot, false)
   settle(duel, false)
@@ -90,7 +90,7 @@ test('房间只允许受邀者接受和参赛者上报，比分由服务器计�
   now += sweetSpot
   basketballTick(a, id, idle, 'release')
   now += 2300
-  assert.deepEqual(currentBasketball(b)?.court.scores, [1, 0])
+  assert.deepEqual(currentBasketball(b)?.court.scores, [2, 0])
   assert.equal(currentBasketball(b)?.court.turn, 1)
   assert.ok(basketballDecision(b, id, 'leave').ok)
   assert.equal(currentBasketball(a)?.court.winner, 0)
@@ -129,19 +129,19 @@ test('篮板和篮圈在模型坐标处反弹，从下方穿网不算分', () =>
   assert.equal(c.makes, 0)
 })
 
-test('外线计两分，踩线计一分，投出后移动不改变分值', () => {
+test('外线计三分，踩线计两分，投出后移动不改变分值', () => {
   const line = HOOP.z + TWO_POINT_RADIUS
-  assert.equal(shotValue({ x: 0, z: line }), 1)
-  assert.equal(shotValue({ x: 0, z: line + 0.001 }), 2)
+  assert.equal(shotValue({ x: 0, z: line }), 2)
+  assert.equal(shotValue({ x: 0, z: line + 0.001 }), 3)
   const c = newCourt(false)
   c.players[0].z = line + 0.1
-  c.scores[0] = 5
+  c.scores[0] = 18
   chargeShot(c, 0)
   releaseShot(c, 0, sweetSpot, false)
   moveOnCourt(c, 0, { x: 0, z: -1 }, 0.2, false)
-  assert.equal(shotValue(c.players[0]), 1)
+  assert.equal(shotValue(c.players[0]), 2)
   settle(c, false)
-  assert.deepEqual(c.scores, [7, 0])
+  assert.deepEqual(c.scores, [21, 0])
   assert.equal(c.winner, 0)
 })
 
@@ -358,7 +358,7 @@ test('开场倒计时不消耗球权；服务器只补偿有限的按键延迟',
   basketballTick(b, id, idle, 'release', sweetSpot)
   assert.equal(currentBasketball(a)?.court.shot, 'early')
   now += 2200
-  assert.deepEqual(currentBasketball(a)?.court.scores, [1, 0])
+  assert.deepEqual(currentBasketball(a)?.court.scores, [2, 0])
 })
 
 test('两端通过请求移动、封盖、同步比分与交换球权', (t) => {
@@ -401,6 +401,19 @@ test('整场到时后仅结算已离手的球，持球与超时均不续局', (t
   now += 2000
   const end = currentBasketball(a)
   assert.equal(end?.status, 'done')
-  assert.equal(end?.court.scores[side], 1)
+  assert.equal(end?.court.scores[side], 2)
   assert.equal(end?.court.winner, side)
+})
+
+test('单挑到 20 分仍继续，超过 21 分按实际得分结算', () => {
+  for (const [start, final, finished] of [[9, 11, false], [18, 20, false], [19, 21, true], [20, 22, true]] as const) {
+    const c = newCourt(false)
+    c.scores[0] = start
+    assert.ok(chargeShot(c, 0))
+    releaseShot(c, 0, sweetSpot, false)
+    settle(c, false)
+    assert.equal(c.scores[0], final)
+    assert.equal(c.finished, finished)
+    assert.equal(c.winner, finished ? 0 : null)
+  }
 })

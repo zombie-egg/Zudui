@@ -69,12 +69,12 @@ test('扣篮距离由服务端判定，进框才计分，重复按键不重复�
   now += 150
   basketballTick(a, id, idle, 'dunk')
   now += 650
-  assert.deepEqual(currentBasketball(b)?.court.scores, [1, 0])
+  assert.deepEqual(currentBasketball(b)?.court.scores, [2, 0])
   now += 1300
   const end = currentBasketball(a)!.court
   assert.equal(end.turn, 1)
   assert.equal(end.attempts, 1)
-  assert.deepEqual(end.scores, [1, 0])
+  assert.deepEqual(end.scores, [2, 0])
 })
 
 test('联机卡位后，守方对起跳的反应时机决定封扣结果', t => {
@@ -95,7 +95,7 @@ test('联机卡位后，守方对起跳的反应时机决定封扣结果', t => 
     for (const me of [a, b]) {
       const c = currentBasketball(me)!.court
       assert.equal(c.result, delay === 130 ? 'blocked' : 'made')
-      assert.deepEqual(c.scores, [delay === 130 ? 0 : 1, 0])
+      assert.deepEqual(c.scores, [delay === 130 ? 0 : 2, 0])
     }
   }
 })
@@ -126,7 +126,7 @@ test('同一联机指令由服务器按球风和站位选择动作，双方共�
       const c = currentBasketball(user)!.court
       assert.equal(c.turn, 1)
       assert.equal(c.attempts, 1)
-      assert.deepEqual(c.scores, [1, 0])
+      assert.deepEqual(c.scores, [2, 0])
     }
   }
 })
@@ -148,7 +148,7 @@ test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局�
     assert.deepEqual(c.scores, [0, 0])
     advanceCourt(c, 2.1, false)
     assert.equal(c.turn, 0)
-    assert.deepEqual(c.scores, [0, 1])
+    assert.deepEqual(c.scores, [0, 2])
   }
   assert.deepEqual(moves, new Set(['cross', 'between', 'behind']))
 })
@@ -168,7 +168,7 @@ test('陪练有反应时间，站住篮下可以封盖各类篮下终结，落�
         advanceCourt(c, 1 / 60, false)
       }
       assert.equal(c.result, ready ? 'blocked' : 'made')
-      assert.equal(c.scores[0], ready ? 0 : 1)
+      assert.equal(c.scores[0], ready ? 0 : 2)
     }
   }
 })
@@ -197,6 +197,10 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
   }
   now += 1700
   basketballTick(a, id, idle, 'intercept')
+  assert.equal(court(b).turn, 1)
+  const players = court(a).players
+  Object.assign(players[0], { x: players[1].x, z: players[1].z - 0.8 })
+  basketballTick(a, id, idle, 'intercept')
   basketballTick(a, id, idle, 'release', 700)
   assert.equal(court(b).turn, 0)
   assert.equal(court(b).interception?.kind, 'elbow')
@@ -208,7 +212,7 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
   basketballTick(a, id, idle, 'release', 690)
   now += 2000
   for (const me of [a, b]) {
-    assert.deepEqual(court(me).scores, [1, 0])
+    assert.deepEqual(court(me).scores, [2, 0])
     assert.equal(court(me).attempts, 1)
     assert.equal(court(me).turn, 1)
     assert.equal(court(me).interception?.left, 0)
