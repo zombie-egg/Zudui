@@ -13,6 +13,30 @@ function pair(attack: PlayStyle, defense: PlayStyle, range = 0.85) {
   return c
 }
 
+test('贴防时直推不会原地跑，斜推沿防守人身侧过人且不会重叠', () => {
+  for (const fps of [30, 60, 120]) {
+    const c = pair('handle', 'power', 0.65)
+    const [p, d] = c.players
+    moveOnCourt(c, 0, { x: 0, z: -1 }, 1 / fps, false)
+    assert.equal(p.moving, false)
+    for (let i = 0; i < fps; i++) {
+      moveOnCourt(c, 0, { x: 1, z: -1 }, 1 / fps, false)
+      assert.ok(Math.hypot(p.x - d.x, p.z - d.z) >= 0.65 - 1e-6)
+    }
+    assert.ok(p.x > 1 && p.z < -0.7)
+  }
+})
+
+test('防守人抵住边线无法横移时，推杆不会积累虚假惯性被晃倒', () => {
+  const c = pair('handle', 'power', 1.2)
+  c.players[0].x = c.players[1].x = -3.65
+  for (let i = 0; i < 12; i++) moveOnCourt(c, 1, { x: -1, z: 0 }, 1 / 60, false)
+  assert.equal(c.players[1].slide, 0)
+  assert.equal(c.players[1].moving, false)
+  assert.ok(tryDash(c, 0, { x: 1, z: 0 }, 'cross'))
+  assert.ok(!c.players[1].fall)
+})
+
 test('36 种对位近身都能断球，只有科比和特定对位有额外范围与速度', () => {
   for (const a of PLAY_STYLES) for (const d of PLAY_STYLES) {
     const c = pair(a, d)

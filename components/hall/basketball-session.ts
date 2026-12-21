@@ -1,8 +1,8 @@
 import {
   canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
   canDash, canIntercept, finishFor, finishTempo, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
-} from '@/lib/basketball'
-import { createBot } from '@/lib/basketball-bot'
+} from '../../lib/basketball'
+import { createBot } from '../../lib/basketball-bot'
 import { CourtSound } from './basketball-sound'
 import { CourtCues } from './basketball-cues'
 
@@ -11,12 +11,15 @@ type Input = 'press' | 'release' | 'cancel' | 'block' | 'taunt' | 'intercept' | 
 type Command = { input: Input; heldMs?: number; x?: number; z?: number }
 type Motion = { x: number; z: number }
 const zero = () => ({ x: 0, z: 0 })
-const BUFFER_SECONDS = 0.19
+// Allow the next dribble after the first planted step, without shortening its cooldown.
+function inputWindow(p: Court['players'][number]) {
+  return p.dashLeft > 0 && p.move !== 'dash' ? 0.32 : 0.19
+}
 
 export function acceptsMove(c: Court, side: 0 | 1) {
   const p = c.players[side]
   return canDash(c, side) || (!c.finished && !c.ball && c.mode !== 'spots' && c.turn === side &&
-    !p.charging && p.dashCooldown > 0 && p.dashCooldown <= BUFFER_SECONDS)
+    !p.charging && !p.taunt && !p.interceptLeft && p.dashCooldown > 0 && p.dashCooldown <= inputWindow(p))
 }
 
 export function snapshot(c: Court): Court {
@@ -33,6 +36,7 @@ export class CourtSession {
   side: 0 | 1 = 0
   private stick = zero()
   queuedShot = false
+  private tapFinish = false
   began: number | null = null
   private bot?: ReturnType<typeof createBot>
   private yaw = 0
@@ -41,7 +45,7 @@ export class CourtSession {
   private remoteMotion = zero()
   private correction = zero()
   private actions: Command[] = []
-  private buffered?: { command: Command; expires: number }
+  private buffered?: { command: { input: DriveMove } & Motion; expires: number }
   private wake?: () => void
   private lastSound = ''
   private lastVelocity = 0
@@ -55,14 +59,17 @@ export class CourtSession {
     if (c.players[0].style === 'kobe' || (c.mode === 'duel' && c.players[1].style === 'kobe')) this.sound.preloadVoice()
   }
 
-  start(mode: Training, style: PlayStyle, opponent?: PlayStyle) {
+  start(mode: Training, style: PlayStyle, opponent?: PlayStyle, special = false) {
     this.bot = mode === 'rookie' || mode === 'pro' ? createBot(mode) : undefined
     this.court = mode === 'rookie' || mode === 'pro' ? newCourt(false) : newCourt(true, mode)
     this.court.players[0].style = style
+    if (special) this.court.players[0].special = true
     this.court.players[1].style = opponent ?? (mode === 'pro' ? 'power' : 'handle')
     this.clearBuffer()
     this.side = 0
     this.source = undefined
+    this.remoteMotion = zero()
+    this.correction = zero()
     this.actions = []
     this.prepareSound(this.court)
     this.stick = zero()
@@ -115,6 +122,10 @@ export class CourtSession {
     return true
   }
 
+  get nextMove() { return this.buffered?.command.input }
+
+  get confirmed() { return this.source?.court ?? this.court }
+
   get interceptPending() {
     return this.actions.some(action => action.input === 'intercept')
   }
@@ -149,6 +160,8 @@ export class CourtSession {
   }
 
   end(cancel: boolean) {
+    // Keep a quick tap only for an in-range finish. A jump shot still requires a hold.
+    this.tapFinish = !cancel && this.queuedShot
     this.queuedShot = false
     if (this.began == null) return
     const heldMs = Math.min(SHOT_MS * 1.3, performance.now() - this.began)
@@ -157,34 +170,38 @@ export class CourtSession {
   }
 
   clearBuffer() {
+    this.tapFinish = false
     this.queuedShot = false
     this.buffered = undefined
   }
 
   drive(move: DriveMove = 'dash') {
-    if (this.began !== null || this.court.turn !== this.side) return
+    // A held shot wins over a second thumb still tapping a crossover.
+    if (this.began !== null || this.queuedShot || !acceptsMove(this.court, this.side)) return
     this.sound.unlock()
     this.clearBuffer()
-    if (!acceptsMove(this.court, this.side)) return
     const command = { input: move, ...this.motion() }
     if (canDash(this.court, this.side)) {
-      if (this.send(command)) this.sound.play('dash')
+      if (this.send(command)) this.sound.play(move === 'dash' ? 'dash' : 'cut')
     } else {
       // Store just the next cut (including its direction), never a string of stale taps.
-      this.buffered = { command, expires: performance.now() + BUFFER_SECONDS * 1000 + 55 }
+      this.buffered = { command, expires: performance.now() + inputWindow(this.court.players[this.side]) * 1000 + 65 }
     }
   }
 
   private effects() {
     const c = this.court, b = c.ball
-    const cue = this.cues.read(this.source?.court ?? c, performance.now())
+    const confirmed = this.confirmed
+    const cue = this.cues.read(confirmed, performance.now())
     if (cue === 'steal' || (cue === 'man' && !b)) this.sound.play('block')
     if (cue && cue !== 'steal') this.sound.voice(cue)
     const gathering = b?.finish && b.age * finishTempo(c.players[c.turn]) < finishRelease(b.finish)
-    const event = c.finished ? 'whistle' : c.result === 'blocked' ? 'block' :
-      c.result === 'made' ? b?.dunk ? 'slam' : 'swish' : b ? b.dunk || gathering ? 'dash' : 'release' : ''
+    // Score sounds require a confirmed shot. A lingering result after check-in is not a new shot.
+    const result = confirmed.ball && confirmed.attempts === c.attempts ? confirmed.result : null
+    const event = confirmed.finished ? 'whistle' : result === 'blocked' ? 'block' :
+      result === 'made' ? confirmed.ball?.dunk ? 'slam' : 'swish' : b ? b.dunk || gathering ? 'dash' : 'release' : ''
     const key = c.attempts + event
-    if (event && key !== this.lastSound && !(event === 'swish' && this.lastSound === c.attempts + 'slam')) {
+    if (event && key !== this.lastSound) {
       this.sound.play(event)
     }
     if (b && !gathering && !b.made && b.y > 2.1 && this.lastVelocity < -0.5 && b.vy > this.lastVelocity + 1) {
@@ -204,14 +221,7 @@ export class CourtSession {
     if (age > 550) return
     const motion = this.motion()
     const solo = c.mode !== 'duel'
-    if (this.buffered) {
-      if (performance.now() > this.buffered.expires || c.turn !== i || c.ball) this.clearBuffer()
-      else if (canDash(c, i)) {
-        const { command } = this.buffered
-        this.clearBuffer()
-        if (this.send(command)) this.sound.play('dash')
-      }
-    }
+    if (this.buffered && (performance.now() > this.buffered.expires || c.turn !== i || c.ball)) this.clearBuffer()
     // Predict motion and the arc between packets, never predict a change of possession.
     if (online) {
       const fraction = 1 - Math.exp(-dt * 13)
@@ -235,13 +245,20 @@ export class CourtSession {
         moveOnCourt(c, i === 0 ? 1 : 0, scale === 1 ? remote : { x: remote.x * scale, z: remote.z * scale }, d, false)
       }
       advanceCourt(c, d, solo)
+      // Consume a buffered cut on the first eligible physics tick, even in a long render frame.
+      if (this.buffered && canDash(c, i)) {
+        const { command } = this.buffered
+        this.clearBuffer()
+        if (this.send(command)) this.sound.play(command.input === 'dash' ? 'dash' : 'cut')
+      }
       left -= d
     }
-    if (this.queuedShot && !c.players[i].dashLeft) {
-      this.queuedShot = false
-      if (c.turn === i && canShoot(c, i)) this.begin()
+    if ((this.queuedShot || this.tapFinish) && !c.players[i].dashLeft) {
+      const hold = this.queuedShot
+      this.clearBuffer()
+      if (c.turn === i && canShoot(c, i) && (hold || finishFor(c, i))) this.begin()
     }
-    if (!canShoot(c, i)) this.began = null
+    if (!canShoot(c, i) && !(online && canQueueShot(c, i))) this.began = null
     this.effects()
   }
 
@@ -259,7 +276,8 @@ export class CourtSession {
       this.actions.length = 0
       this.clearBuffer()
       this.began = null
-      this.stick = zero()
+      // Pointer capture can span a steal or a check-in; there may be no new pointermove.
+      if (prev?.id !== match.id || !match.ready || next.finished) this.stick = zero()
       this.effects()
       return
     }
@@ -272,10 +290,17 @@ export class CourtSession {
       const speed = next.turn === j ? 3.5 : 4.15
       this.remoteMotion = { x: (rival.x - last.x) / interval / speed, z: (rival.z - last.z) / interval / speed }
     }
+    // A delayed dribble snapshot must not rewind a charge to before the gather.
+    const player = next.players[i], old = before.players[i]
+    const gather = old.charging && canQueueShot(next, i) && player.dashLeft < next.seconds
+      ? player.dashLeft : 0
+    if (gather) {
+      advanceCourt(next, gather, false)
+      if (this.began !== null && !this.actions.some(a => a.input === 'press')) chargeShot(next, i)
+    }
     // A tap can arrive while another packet is in flight. Replay only unacknowledged inputs.
     for (const action of this.actions) this.apply(action)
-    const player = next.players[i], old = before.players[i]
-    const delay = Math.min(roundTrip / 2000, 0.095)
+    const delay = Math.max(0, Math.min(roundTrip / 2000, 0.095) - gather)
     moveOnCourt(next, i, this.motion(), delay, false)
     moveOnCourt(next, j, this.remoteMotion, delay, false)
     if (Math.hypot(player.x - old.x, player.z - old.z) < 0.95 && !player.charging && !player.dashLeft &&

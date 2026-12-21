@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   IconArrowLeft, IconBallBasketball, IconBolt, IconCheck, IconChevronRight, IconClockHour4, IconHandStop,
   IconHandGrab, IconInfinity, IconPlayerPause, IconRobot, IconShieldBolt, IconTarget, IconTrophy, IconUsers, IconVolume, IconVolumeOff,
@@ -8,7 +8,7 @@ import {
 import { post } from '@/lib/auth'
 import {
   canQueueShot, canTaunt, celebrations, shotCenter, shotTime, SPOTS, WIN_SCORE, canBlock, canIntercept, canShoot, defenseSkill, finishFor, isYoungRival, shotValue, spotIndex, timingWindow,
-  type Finish, type Match, type PlayStyle,
+  type DriveMove, type Finish, type Match, type PlayStyle,
 } from '@/lib/basketball'
 import type { HallPlayer } from '@/lib/figure'
 import { acceptsMove, CourtSession, snapshot, type Training } from './basketball-session'
@@ -112,7 +112,9 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [sound, setSound] = useState(courtSound.isEnabled)
+  const [nextMove, setNextMove] = useState<DriveMove>()
   const [pending, setPending] = useState(false)
+  const heldKeys = useRef(new Set<string>())
   const stick = useRef<HTMLSpanElement>(null)
   const needle = useRef<HTMLSpanElement>(null)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -120,7 +122,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const pressY = useRef(0)
   const exitButton = useRef<HTMLButtonElement>(null)
   const shootButton = useRef<HTMLButtonElement>(null)
-  const settings = useRef<{ active: boolean; paused: boolean; opponent?: HallPlayer['figure']; previewStyle?: PlayStyle }>({
+  const settings = useRef<{ active: boolean; paused: boolean; inputLocked?: boolean; opponent?: HallPlayer['figure']; previewStyle?: PlayStyle }>({
     active: false, paused: false,
   })
 
@@ -145,9 +147,10 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
 
   useEffect(() => {
     initial.current = valid
-    settings.current = { active, paused: leaving || court.finished, opponent: rivalFigure,
+    settings.current = { active, paused: (leaving && !duel) || court.finished,
+      inputLocked: !ready || court.finished || busy, opponent: rivalFigure,
       previewStyle: !active && choice === 'roster' ? style : undefined }
-  }, [valid, active, leaving, court.finished, rivalFigure, choice, style])
+  }, [valid, active, leaving, court.finished, rivalFigure, choice, style, ready, busy, duel])
 
   useEffect(() => {
     if (connectedId && initial.current) return session.connect(initial.current, me, setOnline, setNetwork)
@@ -163,6 +166,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
     const hall = engine.current
     if (!hall) return
     let lastHud = ''
+    let lastProgress = -1
     hall.showBasketball((dt, yaw) => {
       const cfg = settings.current
       if (cfg.active && !cfg.paused && !document.hidden) session.step(dt, yaw)
@@ -171,13 +175,17 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
       if (needle.current) {
         const held = session.began
         const progress = held == null ? 0 : Math.min(1, (performance.now() - held) / shotTime(p))
-        needle.current.style.transform = `translate3d(${(progress - 1) * 100}%,0,0)`
+        if (progress !== lastProgress) {
+          needle.current.style.transform = `translate3d(${(progress - 1) * 100}%,0,0)`
+          lastProgress = progress
+        }
         const green = held != null && Math.abs(progress - shotCenter(c, i)) <= timingWindow(c, i, c.mode !== 'duel')
-        needle.current.parentElement?.toggleAttribute('data-green', green)
-      }
+        const meter = needle.current.parentElement
+        if (meter && meter.hasAttribute('data-green') !== green) meter.toggleAttribute('data-green', green)
+      } else lastProgress = -1
       if (cfg.active) {
         const nextHud = [shotCenter(c, i),
-          canQueueShot(c, i), canTaunt(c, i), !!c.players[0].fall, !!c.players[1].fall, !!c.players[c.turn].taunt,
+          canQueueShot(c, i), session.nextMove, canTaunt(c, i), !!c.players[0].fall, !!c.players[1].fall, !!c.players[c.turn].taunt,
           c.mode, c.turn, c.attempts, c.makes, c.result, c.shot, c.finished, !!c.ball, Math.ceil(c.seconds),
           Math.ceil(p.cooldown * 10), Math.ceil(p.dashCooldown * 10), !!p.dashLeft, p.charging,
           p.style, p.move, p.chain, p.jumper, finishFor(c, i), c.ball?.finish, acceptsMove(c, i), canBlock(c, i),
@@ -188,10 +196,11 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         if (lastHud !== nextHud) {
           lastHud = nextHud
           setPending(session.interceptPending)
+          setNextMove(session.nextMove)
           setPredicted(snapshot(c))
         }
       }
-      return { court: c, side: session.side, opponent: cfg.opponent, preview: !cfg.active, previewStyle: cfg.previewStyle, sound: session.sound }
+      return { court: c, confirmed: session.confirmed, paused: cfg.paused, side: session.side, opponent: cfg.opponent, preview: !cfg.active, previewStyle: cfg.previewStyle, sound: session.sound }
     })
     return () => {
       hall.hideBasketball()
@@ -199,24 +208,24 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
     }
   }, [engine, session])
 
-  function clearMotion() {
+  const clearMotion = useCallback(() => {
     drag.current = null
     session.steer(0, 0)
     if (stick.current) stick.current.style.transform = ''
-  }
+  }, [session])
 
-  function resetInput() {
+  const resetInput = useCallback(() => {
+    heldKeys.current.clear()
     clearMotion()
     session.clearBuffer()
     shotPointer.current = null
     session.end(true)
-  }
+  }, [clearMotion, session])
 
   function start(mode: Training) {
     resetInput()
     session.sound.unlock()
-    session.start(mode, style, mode === 'rookie' || mode === 'pro' ? opponent : undefined)
-    if (special && boost) session.court.players[0].special = true
+    session.start(mode, style, mode === 'rookie' || mode === 'pro' ? opponent : undefined, special && boost)
     setPredicted(snapshot(session.court))
     setChoice(mode)
     setLeaving(false)
@@ -245,17 +254,23 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   }
 
   useEffect(() => {
-    const keys = new Set<string>()
+    const keys = heldKeys.current
     const update = () => {
       const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
       session.steer(axis('d', 'arrowright') - axis('a', 'arrowleft'), axis('s', 'arrowdown') - axis('w', 'arrowup'))
     }
     const keyDown = (e: KeyboardEvent) => {
+      const cfg = settings.current
+      if (!cfg.active || session.court.finished) return
       if (e.key === 'Escape') {
+        if (e.repeat || busy) return
+        e.preventDefault()
+        resetInput()
+        session.sound.stopVoice()
         setLeaving(v => !v)
         return
       }
-      if (!settings.current.active || settings.current.paused) return
+      if (cfg.inputLocked || cfg.paused) return
       const key = e.key.toLowerCase()
       if (motionKeys.has(key) && !drag.current) {
         e.preventDefault()
@@ -263,7 +278,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         update()
       } else if (e.code === 'Space' && !(e.target as HTMLElement)?.closest('button:not(.basketball-shoot)')) {
         e.preventDefault()
-        if (!e.repeat) session.begin()
+        if (!e.repeat && shotPointer.current == null) session.begin()
       } else if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const skill = skills.find(item => item.key === key)
         if (key === 'shift') session.drive()
@@ -276,17 +291,11 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
       if (motionKeys.has(e.key.toLowerCase())) {
         keys.delete(e.key.toLowerCase())
         if (!drag.current) update()
-      } else if (e.code === 'Space') session.end(false)
+      } else if (e.code === 'Space' && shotPointer.current == null) session.end(false)
     }
     const blur = () => {
       session.sound.stopVoice()
-      keys.clear()
-      session.clearBuffer()
-      drag.current = null
-      shotPointer.current = null
-      session.steer(0, 0)
-      if (stick.current) stick.current.style.transform = ''
-      session.end(true)
+      resetInput()
     }
     window.addEventListener('keydown', keyDown)
     window.addEventListener('keyup', keyUp)
@@ -298,7 +307,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
       window.removeEventListener('blur', blur)
       document.removeEventListener('visibilitychange', blur)
     }
-  }, [session])
+  }, [session, busy, resetInput])
 
   const rivals = players.filter(p => p.online && p.id !== me)
   const windowSize = timingWindow(controls, side, !versus)
@@ -324,6 +333,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
     controls.players[controls.turn].taunt ? celebrations[controls.players[controls.turn].style] + (myTurn ? ' · 小心被抢断' : ' · 趁机抢断') :
     controls.players[1 - controls.turn].fall ? (myTurn ? '晃倒对手！' : '失去平衡') :
     turnover ? turnoverText + (stolen ? '成功' : ' · 丢球') :
+    nextMove && myTurn && !controls.ball ? `下一招 · ${moveNames[nextMove]}` :
     chain ? `${wideCross && player.move === 'cross' ? '大变向' : moveNames[player.move]}${player.chain > 1 ? ' · ' + player.chain + ' 连招' : ''}` :
     court.result === 'blocked' ? (court.ball ? myTurn : !myTurn) ? '被封盖' : '封盖成功' :
     court.ball ? court.result === 'made' ? `${finisher ?? jumpName ?? '命中'}  +${court.points}` :
@@ -331,6 +341,9 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
       court.shot === 'green' ? jumpName ?? '完美出手' : court.shot === 'early' ? '出手偏早' : '出手偏晚' :
       court.result === 'clock' ? '进攻超时' : court.result === 'missed' ?
         court.shot === 'early' ? '偏短 · 再多按一会' : court.shot === 'late' ? '偏长 · 早点松手' : '未命中' : '')
+  const highlight = network || turnover ? undefined :
+    court.ball && court.result === 'made' ? court.ball.dunk ? 'dunk' : court.shot === 'green' ? 'perfect' : 'made' :
+    controls.players[1 - controls.turn].fall ? 'fall' : court.ball && court.result === 'blocked' ? 'block' : undefined
   const title = duel ? '在线 1v1' : isTraining(choice) ? titles[choice] : '黎安篮球场'
   const fixed = court.mode === 'spots'
   const attempts = court.attempts - (court.ball && !court.ball.made ? 1 : 0)
@@ -384,7 +397,10 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         <div><span>{versus ? opponentName : '连中'}</span><strong>{versus ? court.scores[side === 0 ? 1 : 0] : court.streak}</strong></div>
       </div>
       {!!feedback && !court.finished && <p className='basketball-feedback' role='status' data-turnover={turnover?.kind}
-        data-good={turnover ? stolen : chain || court.result === 'made' || court.shot === 'green'}>{feedback}</p>}
+        data-highlight={highlight} key={highlight ? court.attempts + highlight : 'status'}
+        data-good={turnover ? stolen : !network && (chain || (myTurn && !!court.ball && court.result === 'made') ||
+          (myTurn && court.shot === 'green' && court.result == null) || (highlight === 'block' && !myTurn) ||
+          (highlight === 'fall' && myTurn))}>{feedback}</p>}
       {court.finished ? <section className='basketball-card basketball-result'>
         <IconBallBasketball aria-hidden='true' />
         <h3>{outcome}</h3>
@@ -404,7 +420,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
           <div>{SPOTS.map((s, i) => <i key={s.x} data-reached={i <= spotIndex(court)} />)}</div>每点 2 球</div>
           : <div className='basketball-hand' aria-label='方向摇杆，键盘可用方向键'
             onPointerDown={e => {
-              if (drag.current || e.button !== 0) return
+              if (!ready || drag.current || e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
               drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
             }}
@@ -425,7 +441,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
           {myTurn && !fixed && <>
             <div className='basketball-skills' hidden={player.charging || !!controls.ball}>
               {skills.map(s => <button key={s.move} type='button' disabled={!drive}
-                data-current={player.dashLeft > 0 && player.move === s.move}
+                data-move={s.move} data-queued={nextMove === s.move} data-current={player.dashLeft > 0 && player.move === s.move}
                 onPointerDown={e => { if (e.button === 0) { e.preventDefault(); session.drive(s.move) } }}
                 onClick={e => { if (e.detail === 0) session.drive(s.move) }}>
                 <svg viewBox='0 0 24 24' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' fill='none' strokeWidth='2' aria-hidden='true'>
@@ -433,7 +449,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
                 </svg>{wideCross && s.move === 'cross' ? '大变向' : s.name}
               </button>)}
             </div>
-            <button className='basketball-dash' type='button' aria-label='突破' disabled={!drive}
+            <button className='basketball-dash' type='button' aria-label='突破' data-queued={nextMove === 'dash'} disabled={!drive}
               onPointerDown={e => { if (e.button === 0) { e.preventDefault(); session.drive() } }}
               onClick={e => { if (e.detail === 0) session.drive() }}><IconBolt />{!drive && player.dashCooldown > 0 ? player.dashCooldown.toFixed(1) : '突破'}</button>
           </>}
@@ -447,7 +463,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
           <button ref={shootButton} type='button' className='basketball-shoot' aria-label={!myTurn ? '起跳封盖' : finish ? primary : player.style === 'kobe' ? '后仰跳投，绿区松手' : '按住投篮，绿区松手'}
             data-defense={!myTurn} data-finish={finish ?? undefined} aria-disabled={!canAct}
             onPointerDown={e => {
-              if (!canAct || shotPointer.current != null || e.button !== 0) return
+              if (!ready || pending || shotPointer.current != null || e.button !== 0) return
               if (!session.begin() || (session.began == null && !session.queuedShot)) return
               e.currentTarget.setPointerCapture(e.pointerId)
               shotPointer.current = e.pointerId
@@ -541,8 +557,8 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
     {leaving && <div className='basketball-confirm' role='alertdialog' aria-modal='true' aria-labelledby='basketball-exit-title'>
       <section className='basketball-card'>
         <h3 id='basketball-exit-title'>{duel ? '返回组队大厅？' : '已暂停'}</h3>
-        <p>{duel?.status === 'playing' ? '对局进行中，提前退出会判负。' : versus ? '上滑投篮键做假动作，利用突破拉开空间。' : `投中 ${court.makes} 球 · 命中率 ${accuracy} · 最高连中 ${court.bestStreak}`}</p>
-        {!duel && !fixed && <p>{ROSTER[player.style].detail} 键盘用 J / K / L 换手，Shift 突破，空格出手或封盖。{versus && '贴防按 E 抢断，持球按 T 嘲讽。'}</p>}
+        <p>{duel?.status === 'playing' ? '对局仍在计时，提前退出会判负。' : versus ? '上滑投篮键做假动作，利用突破拉开空间。' : `投中 ${court.makes} 球 · 命中率 ${accuracy} · 最高连中 ${court.bestStreak}`}</p>
+        {!duel && !fixed && <p>{ROSTER[player.style].detail} 键盘用 J / K / L 换手，Shift 突破，空格出手或封盖。动作收尾时提前按住投篮，可直接接急停出手。{versus && '贴防按 E 抢断，持球按 T 嘲讽。'}</p>}
         <button type='button' disabled={busy} onClick={() => setLeaving(false)}>继续打球</button>
         {!duel && <button type='button' onClick={() => { setChoice('menu'); setLeaving(false) }}>切换玩法</button>}
         <button type='button' disabled={busy} onClick={() => void leave()}>退出球场</button>
