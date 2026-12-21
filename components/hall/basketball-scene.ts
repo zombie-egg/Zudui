@@ -281,7 +281,7 @@ export class BasketballScene {
     const event = court.interception
     const left = court.players[court.turn].interceptLeft
     const theft = !preview && event && !flight && left > 0
-    const progress = theft ? 1 - left / INTERCEPT_SECONDS : 1
+    const progress = theft ? 1 - left / (court.players[court.turn].stealDuration ?? INTERCEPT_SECONDS) : 1
     if (theft && this.stealSeq !== event.seq) {
       this.stealFrom.copy(ball.position)
       const [a, b] = court.players

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import {
   BALL_RADIUS, DASH_SECONDS, FLIGHT_LIMIT, HOOP, INTERCEPT_COOLDOWN, INTERCEPT_RANGE, INTERCEPT_SECONDS,
-  KOBE_READY_BALL, PLAY_STYLES, POSSESSION_SECONDS, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, advanceCourt, canBlock, canDash,
+  KOBE_READY_BALL, PLAY_STYLES, POSSESSION_SECONDS, shotTime, shotCenter, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, advanceCourt, canBlock, canDash,
   canDunk, cancelShot, chargeShot, dunkRange, finishFor, finishRelease, moveDuration, moveOnCourt, newCourt, releaseShot,
   canIntercept, defenseSkill, timingWindow, tryBlock, tryDash, tryDunk, tryIntercept, type Finish, type PlayStyle,
 } from '../lib/basketball'
@@ -93,12 +93,12 @@ test('远投专长只在弧线外生效，交换球权不丢失双方特长', ()
     const duel = newCourt(false)
     Object.assign(duel.players[0], { x: 0, z: 1, style })
     assert.ok(chargeShot(duel, 0))
-    releaseShot(duel, 0, 930, false)
+    releaseShot(duel, 0, 930 * shotTime(duel.players[0]) / SHOT_MS, false)
     advanceCourt(duel, FLIGHT_LIMIT, false)
     assert.equal(duel.scores[0], style === 'sniper' ? 3 : 0)
   }
   assert.ok(tryBlock(c, 1))
-  near(b.cooldown, 1.8)
+  near(b.cooldown, 1.48)
   advanceCourt(c, c.seconds, false)
   assert.deepEqual(c.players.map(p => p.style), ['sniper', 'guard'])
   assert.equal(c.turn, 1)
@@ -148,7 +148,7 @@ test('急停与后仰在收球时锁定，取消或结算后恢复普通脚步',
     advanceCourt(c, 0.82, true)
     assert.equal(p.chainLeft, 0)
     assert.equal(p.jumper, move === 'behind' ? 'fade' : 'pullup')
-    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    releaseShot(c, 0, shotCenter(c, 0) * shotTime(c.players[0]), true)
     advanceCourt(c, FLIGHT_LIMIT, true)
     assert.equal(c.makes, 1)
     assert.equal(p.jumper, undefined)
@@ -171,7 +171,7 @@ test('内线根据球风、角度和距离切换动作，外线保留蓄力跳�
     assert.equal(finishFor(c, 0), null)
     assert.equal(tryDunk(c, 0), false)
     assert.ok(chargeShot(c, 0))
-    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    releaseShot(c, 0, shotCenter(c, 0) * shotTime(c.players[0]), true)
     assert.ok(c.ball && !c.ball.finish && !c.ball.dunk)
     assert.equal(c.shot, 'green')
     for (const sign of [-1, 1] as const) {
@@ -281,7 +281,7 @@ test('科比从底线到远端均锁定后仰，实际出手点与抬球位置�
     assert.equal(finishFor(c, 0), null)
     assert.ok(!tryDunk(c, 0) && chargeShot(c, 0))
     assert.equal(c.players[0].jumper, 'fade')
-    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    releaseShot(c, 0, shotCenter(c, 0) * shotTime(c.players[0]), true)
     assert.ok(c.ball && !c.ball.finish)
     near(c.ball.y, KOBE_READY_BALL.y)
     near(Math.hypot(c.ball.x - x, c.ball.z - z), KOBE_READY_BALL.z)
@@ -321,10 +321,10 @@ test('全部对位按角色和距离校验拦截，持球人、跳起的防守�
       const c = newCourt(false)
       c.players[0].style = attack
       c.players[1].style = defense
-      const skill = defense === 'kobe' ? 'elbow' : defense === 'young' && attack === 'kobe' ? 'steal' : null
+      const skill = defense === 'kobe' ? 'elbow' : 'steal'
       assert.equal(defenseSkill(c, 0), null)
       assert.equal(defenseSkill(c, 1), skill)
-      const range = skill ? INTERCEPT_RANGE[skill] : 0.75
+      const range = defense === 'young' && attack === 'kobe' ? 1.4 : INTERCEPT_RANGE[skill]
       Object.assign(c.players[1], { x: c.players[0].x, z: c.players[0].z - range - 0.01 })
       assert.equal(tryIntercept(c, 1), false)
       c.players[1].z += 0.01

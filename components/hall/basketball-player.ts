@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 import {
-  BALL_RADIUS, DRIBBLE_BALL, HOOP, INTERCEPT_SECONDS, KOBE_READY_BALL, READY_BALL, finishCarry, finishHand, finishReach,
+  TAUNT_TIME, FALL_TIME, BALL_RADIUS, DRIBBLE_BALL, HOOP, INTERCEPT_SECONDS, KOBE_READY_BALL, READY_BALL, finishCarry, finishHand, finishReach,
   finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, type Ball, type CourtPlayer, type Finish, type PlayStyle,
 } from '@/lib/basketball'
 import { buildModel } from './basketball-model'
@@ -329,12 +329,18 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     const breathe = 0.009 * Math.sin(time * 3)
     // 断球先抢到对手身前，随后转身护球。肘击收腕屈臂，抢断则压低重心横向掏球。
     const intercept = offense && p.interceptLeft > 0
-    const progress = intercept ? 1 - p.interceptLeft / INTERCEPT_SECONDS : 1
+    const progress = intercept ? 1 - p.interceptLeft / (p.stealDuration ?? INTERCEPT_SECONDS) : 1
     const lunge = smoothstep(progress, 0, 0.29) * (1 - smoothstep(progress, 0.39, 0.98))
     const reach = kobe ? 0.64 : 1
     const retreat = pose.recoil ?? 0
     const stance = offense ? (p.style === 'handle' ? 0.814 : 0.847) : (p.style === 'guard' ? 0.73 : 0.774)
-    const y = lerp(stance, 0.905, Math.min(1, 5 * lift)) + lift + breathe - 0.035 * Math.abs(step)
+    const dance = 1 - (p.taunt ?? 0) / TAUNT_TIME
+    const show = smoothstep(dance, 0, 0.18) * (1 - smoothstep(dance, 0.78, 1))
+    const beat = Math.sin(6 * Math.PI * dance)
+    const stomp = p.style === 'power' ? show : 0
+    const down = 1 - (p.fall ?? 0) / FALL_TIME
+    const fall = smoothstep(down, 0, 0.36) * (1 - smoothstep(down, 0.55, 1))
+    const y = -0.52 * fall - 0.085 * stomp * Math.abs(beat) + lerp(stance, 0.905, Math.min(1, 5 * lift)) + lift + breathe - 0.035 * Math.abs(step)
       - lunge * reach * 0.142 - 0.068 * retreat - wideCross * 0.063
       - (pullup ? 0.169 : 0.117) * load - 0.109 * land - cut * 0.083 - split * 0.087 - cross * 0.043
     core.position.set(step * 0.021 + (0.091 + 0.068 * wideCross) * sway, y,
@@ -345,9 +351,13 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
       0.12 * step - (offense ? p.hand * 0.105 : 0) * (1 - set) + 0.68 * carrySide * wrap - 0.32 * p.hand * split
       + shot.roll * set * (1 + launch) - 0.62 * lunge * p.hand + 0.29 * retreat,
       -strafe * speed * 0.13 - (0.26 + 0.139 * wideCross) * sway - 0.083 * launch - 0.17 * lunge * p.hand)
+    core.rotation.x -= fall * 0.85
+    core.rotation.z += show * (sniper ? -0.22 : 0.10 * beat) + fall * 0.32
+    core.position.z -= fall * 0.28
     head.position.set(0, 0.757, 0.025).applyQuaternion(core.quaternion).add(core.position)
     head.rotation.set(-0.093 - set * 0.11, core.rotation.y * 0.25, core.rotation.z * 0.5)
 
+    if (sniper) head.rotation.z -= show * 0.36
     const bounce = lerp(BALL_RADIUS, DRIBBLE_BALL.y, dribbleHeight)
     ballAnchor.set(
       lerp(Math.abs(DRIBBLE_BALL.x) * p.hand, ready.x, set) - 0.123 * load,
@@ -384,6 +394,8 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
           - s * (shot.roll * 0.88 * launch + 0.043 * land + resetStep * 0.31)
           + s * p.hand * lunge * 0.24 - s * 0.17 * retreat
           + (fade ? (kobe ? 0.318 : 0.236) * launch : pullup ? -s * 0.179 * load : 0))
+      foot.position.y += stomp * Math.max(0, s * beat) * 0.32
+      foot.position.z += fall * (0.37 + s * 0.16) + stomp * s * beat * 0.16
       foot.rotation.set(0.51 * stepLift + 0.84 * lift, s * 0.152, 0)
       hinge.set(s * 0.28, 0, 1)
       chain(thigh, calf, foot, 0.404, 0.403)
@@ -420,6 +432,19 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
         if (kobe) hinge.set(0.54 * s, 0.32, 1)
         else hinge.set(0.89 * s, -0.32, -0.61)
         hand.rotation.set(-1.09, -0.28 * s, 0.68 * s * lunge)
+      }
+      if (fall) wrist.lerp(target.set(s * 0.41, 0.09, -0.47), fall)
+      if (show) {
+        switch (p.style) {
+          case 'sniper': target.set(0.25 + s * 0.04, y + 0.68, 0.18); break
+          case 'power': target.set(s * 0.39, y + 0.32 + beat * 0.31, 0.34); break
+          case 'young': target.set(s > 0 ? 0.09 : -0.52, y + (s > 0 ? 0.81 : 0.44), 0.21); break
+          case 'guard': target.set(s * 0.38, y + (s > 0 ? 0.85 + beat * 0.21 : 0.12), 0.24); break
+          case 'handle': target.set(s > 0 ? -0.07 : -0.44, y + 0.38, 0.20); break
+          case 'kobe': target.set(s * (0.17 + 0.05 * beat), y + 0.44, 0.25 + beat * 0.07)
+        }
+        wrist.lerp(target, show)
+        hand.rotation.x = lerp(hand.rotation.x, -2.1, show)
       }
       arm(part, 0.22 + (kobe ? 1.16 : 0.26) * lunge)
     }

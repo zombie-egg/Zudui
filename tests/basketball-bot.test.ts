@@ -17,8 +17,9 @@ test('陪练只操纵对方，不改时钟、玩家或单人场次', () => {
   assert.deepEqual(c.players[0], human)
   assert.equal(c.seconds, newCourt(false).seconds)
   const practice = newCourt(true)
+  const initial = structuredClone(practice)
   bot(practice, 1)
-  assert.deepEqual(practice, newCourt(true))
+  assert.deepEqual(practice, initial)
 })
 
 test('跟防需先看到蓄力，抢在出手前起跳才可封盖', () => {
@@ -30,6 +31,7 @@ test('跟防需先看到蓄力，抢在出手前起跳才可封盖', () => {
       advanceCourt(c, step, false)
     }
   }
+  c.players[1].interceptCooldown = 2 // 单独覆盖封盖决策
   tick(60)
   assert.equal(c.players[1].cooldown, 0)
   chargeShot(c, 0)
