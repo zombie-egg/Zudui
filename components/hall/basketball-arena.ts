@@ -93,13 +93,29 @@ function courtFloor(c: Paint) {
   c.arc(HOOP.x, HOOP.z, TWO_POINT_RADIUS, 0, Math.PI)
   c.lineTo(-TWO_POINT_RADIUS, END)
   c.lineTo(TWO_POINT_RADIUS, END)
-  c.fillStyle = '#fff6da30'
+  c.fillStyle = '#fff6da3d'
   c.fill()
   const paint = c.createLinearGradient(0, END, 0, FOUL)
   paint.addColorStop(0, '#15495af5')
   paint.addColorStop(1, '#087789ee')
   c.fillStyle = paint
   c.fillRect(-PAINT, END, PAINT * 2, FOUL - END)
+  // A tonal sunburst reads as court paint rather than another scoring line.
+  c.save()
+  c.beginPath()
+  c.rect(-PAINT, END, PAINT * 2, FOUL - END)
+  c.clip()
+  c.translate(0, FOUL)
+  c.fillStyle = '#89eade11'
+  for (let n = 0; n < 18; n++) {
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.lineTo(-5, 0)
+    c.lineTo(-5, -0.34)
+    c.fill()
+    c.rotate(Math.PI / 18)
+  }
+  c.restore()
   c.fillStyle = '#50d5bd'
   for (const s of [-1, 1]) {
     c.fillRect(s * PAINT, END, -s * 0.09, FOUL - END)
@@ -142,12 +158,32 @@ function courtFloor(c: Paint) {
   arc(FOUL, 1.42, Math.PI, TAU)
   c.setLineDash([])
   arc(HOOP.z, 1.03, 0, Math.PI)
-  c.strokeStyle = '#26445691'
-  c.lineWidth = 0.13
-  arc(HOOP.z, TWO_POINT_RADIUS, 0, Math.PI)
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#fffdf5'
+    c.fillRect(1.03 * s - 0.0335, HOOP.z - 0.34, 0.067, 0.34)
+  }
+  // shotValue() awards three only beyond the outer edge of the white arc.
+  const stripe = 0.086
+  const lineRadius = TWO_POINT_RADIUS - stripe / 2
+  c.strokeStyle = '#123348ab'
+  c.lineWidth = stripe + 0.065
+  arc(HOOP.z, lineRadius, 0, Math.PI)
   c.strokeStyle = '#ffffff'
-  c.lineWidth = 0.086
-  arc(HOOP.z, TWO_POINT_RADIUS, 0, Math.PI)
+  c.lineWidth = stripe
+  arc(HOOP.z, lineRadius, 0, Math.PI)
+  // Small three-point stencils appear on either wing as the camera follows.
+  c.font = 'italic 900 0.27px Arial, sans-serif'
+  c.fillStyle = '#143f53c9'
+  for (const s of [-1, 1]) {
+    c.save()
+    c.translate(0, HOOP.z)
+    c.rotate(s * 0.17)
+    c.fillText('3 PT', 0, TWO_POINT_RADIUS + 0.34)
+    for (const side of [-1, 1]) {
+      c.fillRect(side * 0.38, TWO_POINT_RADIUS + 0.317, side * 0.18, 0.036)
+    }
+    c.restore()
+  }
   c.restore()
   c.lineWidth = 0.07
   c.strokeStyle = '#fffdf5'
@@ -174,6 +210,19 @@ function courtFloor(c: Paint) {
     c.fillStyle = '#fff9d916'
     c.fillRect(i * 2, -8, 1.86, 14.5)
   }
+  c.restore()
+  // Shadow of the board, mounting arm and post on the lacquered paint.
+  c.save()
+  c.translate(0.08, -7.62)
+  c.rotate(-0.18)
+  c.fillStyle = '#001b3530'
+  c.fillRect(-0.18, 0, 0.36, 1.72)
+  c.fillRect(-1.04, 1.72, 2.08, 0.28)
+  c.translate(0, 2.2)
+  c.scale(1, 0.69)
+  c.strokeStyle = '#001b352c'
+  c.lineWidth = HOOP.tube * 2
+  arc(0, HOOP.radius, 0, TAU)
   c.restore()
   glow(c, 0.27, -7.68, 1.4, 0.65, '#010e20d9')
   glow(c, 0.08, -7.62, 0.65, 0.28, '#001128e6')
@@ -380,19 +429,17 @@ export function buildArena() {
     new THREE.MeshBasicMaterial({ map: canvasTexture(2048, 384, coastline), side: THREE.BackSide }),
   )
   view.position.y = 3.9
-  const display = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.76), new THREE.MeshBasicMaterial({
-    map: canvasTexture(640, 64, sideline),
-  }))
-  display.position.set(-4, 0.455, -9.23)
-  const rightDisplay = display.clone()
-  rightDisplay.position.x = 4
-  root.add(floor, stand, view, display, rightDisplay)
+  const led = canvasTexture(640, 64, sideline)
+  led.wrapS = THREE.RepeatWrapping
+  led.repeat.x = 2
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.76), new THREE.MeshBasicMaterial({ map: led }))
+  display.position.set(0, 0.455, -9.23)
+  root.add(floor, stand, view, display)
   return {
     root,
     dispose() {
       root.removeFromParent()
       stand.dispose()
-      // The two display panels share both buffers and their illuminated texture.
       for (const mesh of [stand, floor, view, display]) {
         mesh.material.map?.dispose()
         mesh.material.dispose()

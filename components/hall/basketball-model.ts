@@ -33,6 +33,14 @@ function jersey(kit: Kit, number: string) {
     c.fillRect(0, 0, 512, 256)
     c.fillStyle = base
     c.fillRect(0, 0, 512, 224)
+    // 把腰部褶皱、侧缝和肩部小标记烘进同一张贴图，保持每人一次绘制。
+    const fold = c.createLinearGradient(0, 130, 10, 215)
+    fold.addColorStop(0, 'rgba(0,0,0,0)')
+    fold.addColorStop(0.48, 'rgba(0,0,0,0.13)')
+    fold.addColorStop(0.68, 'rgba(255,255,255,0.07)')
+    fold.addColorStop(0.94, 'rgba(0,0,0,0.21)')
+    c.fillStyle = fold
+    c.fillRect(0, 130, 512, 74)
     // 两侧从腋下收向腰线，拼色嵌条和滚边分开。
     for (const x of [0, 256, 512]) {
       for (const [width, color] of [[42, print], [38, piping], [23, base]] as const) {
@@ -65,17 +73,25 @@ function jersey(kit: Kit, number: string) {
       c.strokeStyle = piping
       c.lineWidth = 9
       c.stroke()
+      if (front) {
+        c.fillStyle = print
+        for (const offset of [0, 9]) {
+          c.beginPath()
+          c.moveTo(x - 65 + offset, 29)
+          c.lineTo(x - 59 + offset, 29)
+          c.lineTo(x - 65 + offset, 42)
+          c.lineTo(x - 71 + offset, 42)
+          c.fill()
+        }
+      }
       c.fillStyle = print
-      c.font = '900 26px Arial, sans-serif'
-      c.fillText(front ? "L I ’ A N" : kit.label, x, 73, 132)
-      c.font = '900 133px Arial, sans-serif'
+      c.font = 'bold 27px Arial, sans-serif'
+      c.fillText(front ? "LI’AN" : kit.label, x, 74, 129)
+      c.font = 'bold 119px Arial, sans-serif'
       c.strokeStyle = piping
-      c.lineWidth = 13
-      c.strokeText(number, x, 184, 127)
-      c.lineWidth = 3
-      c.strokeStyle = print
-      c.strokeText(number, x, 184, 127)
-      c.fillText(number, x, 184, 127)
+      c.lineWidth = 7
+      c.strokeText(number, x, 179, 118)
+      c.fillText(number, x, 179, 118)
     }
     c.fillStyle = piping
     c.fillRect(0, 204, 512, 6)
@@ -176,10 +192,10 @@ function face(g: AthleteGeometry, style: PlayStyle, { skin }: Kit) {
   for (const s of [-1, 1]) {
     g.oval(head, skin, s * brow, -0.037, -0.004, 0.025, 0.042, 0.028, 0.006 * s)
     g.oval(head, shade(skin, 0.68), s * (brow + 0.01), -0.035, 0.013, 0.012, 0.024, 0.01)
-    const eye = yao ? 0.013 : kobe || james ? 0.016 : 0.018
-    g.oval(head, '#eee1d4', s * 0.056, -0.024, 0.146, 0.024, eye, 0.012)
-    g.oval(head, dark, s * 0.06, -0.023, 0.155, 0.013, eye, 0.009)
-    g.oval(head, white, s * 0.06 - 0.004, -0.018, 0.163, 0.0043, 0.0043, 0.003)
+    const eye = yao ? 0.011 : kobe || james ? 0.013 : 0.015
+    g.oval(head, '#eee1d4', s * 0.056, -0.024, 0.146, 0.024, eye, 0.012, 0.004 * s)
+    g.oval(head, dark, s * 0.055, -0.023, 0.155, 0.013, eye, 0.009)
+    g.oval(head, white, s * 0.055 - 0.004, -0.018, 0.163, 0.0035, 0.0035, 0.003)
     g.oval(head, hair, s * 0.057, 0.009, 0.151, 0.032, james ? 0.012 : 0.009, 0.007,
       s * (kobe || james ? 0.021 : 0.009))
   }
@@ -202,8 +218,8 @@ function face(g: AthleteGeometry, style: PlayStyle, { skin }: Kit) {
         [-0.096, jaw + 0.036, 0.117, 0.009],
       ], 14)
       for (const s of [-1, 1]) {
-        g.oval(head, hair, s * 0.119, -0.076, 0.048, james ? 0.035 : 0.027, 0.082, 0.058, s * 0.033)
-        g.oval(head, hair, s * 0.083, -0.115, 0.096, 0.036, 0.033, 0.028, s * 0.041)
+        g.oval(head, hair, s * 0.119, -0.076, 0.048, james ? 0.031 : 0.023, 0.082, 0.053, s * 0.028)
+        g.oval(head, hair, s * 0.083, -0.115, 0.096, james ? 0.034 : 0.029, 0.033, 0.028, s * 0.041)
       }
     }
   }
@@ -226,9 +242,9 @@ function face(g: AthleteGeometry, style: PlayStyle, { skin }: Kit) {
     // 用两圈大小错落的发束围出高顶、短卷发和低渐层的不同发际线。
     for (let j = 0; j < 28; j++) {
       const a = j * Math.PI / 7 + (j >= 14 ? 0.21 : 0)
-      const r = (j >= 14 ? 0.086 : 0.129) * (young ? 1.11 : 1)
-      const size = (0.9 + 0.11 * Math.sin(j * 9)) * (young ? 0.061 : irving ? 0.046 : 0.034)
-      const y = h + (j >= 14 ? 0.035 : -0.031) + size * Math.sin(j * 15) / 5
+      const r = (j >= 14 ? 0.09 : 0.133) * (young ? 1.09 : 1)
+      const size = (0.93 + 0.15 * Math.sin(j * 9)) * (young ? 0.064 : irving ? 0.049 : 0.036)
+      const y = h + (j >= 14 ? 0.056 : -0.019) + size * Math.sin(j * 15) / 4
       g.oval(head, j % 3 ? hair : dark, r * Math.sin(a), y,
         r * Math.cos(a) - 0.017, size, size * 1.11, size, 0, 6)
     }
@@ -271,13 +287,13 @@ function limbs(g: AthleteGeometry, s: number, style: PlayStyle, kit: Kit) {
   for (let j = 0; j < 3; j++) g.oval(foot, white, 0, 0.018 - 0.018 * j, 0.093 + j * 0.023, 0.041, 0.007, 0.011)
 
   g.shape(upper, skin, [
-    [-0.33, 0.035], [-0.303, 0.056], [-0.185, 0.068], [-0.11, 0.077],
-    [-0.022, 0.083], [0.036, 0.07], [0.067, 0.041], [0.077, 0],
-  ])
+    [-0.33, 0.035], [-0.303, 0.056], [-0.245, 0.058], [-0.166, 0.073, 0.078, 0.006],
+    [-0.106, 0.07, 0.072], [-0.043, 0.086], [0.02, 0.081], [0.066, 0.052], [0.084, 0],
+  ], 12)
   upper.scale.x = upper.scale.z = lower.scale.x = lower.scale.z = kit.arms
   if (kit.sleeve === s) {
-    g.shape(upper, ink, [[-0.348, 0.033], [-0.303, 0.058], [-0.21, 0.069]])
-    g.shape(upper, '#363744', [[-0.225, 0.069], [-0.21, 0.07]])
+    g.shape(upper, ink, [[-0.348, 0.033], [-0.303, 0.058], [-0.21, 0.072, 0.079]], 12)
+    g.shape(upper, '#363744', [[-0.225, 0.071, 0.076], [-0.21, 0.074, 0.081]], 12)
   }
   if (style === 'handle' || style === 'young' || style === 'power' || style === 'kobe' && s < 0) {
     const tattoo = shade(skin, 0.41)

@@ -4,13 +4,14 @@ import {
 } from '@/lib/basketball'
 import type { CourtSound } from './basketball-sound'
 import type { Figure } from '@/lib/figure'
+import { CourtEffects } from './basketball-effects'
 import { buildArena } from './basketball-arena'
 import { buildHoop } from './basketball-hoop'
 import { buildAthlete } from './basketball-player'
 import { canvasTexture } from './kit'
 
 export type CourtFrame = {
-  court: Court; side: 0 | 1; opponent?: Figure | null; preview: boolean; previewStyle?: PlayStyle; sound: CourtSound
+  court: Court; confirmed?: Court; side: 0 | 1; opponent?: Figure | null; preview: boolean; paused?: boolean; previewStyle?: PlayStyle; sound: CourtSound
 }
 export type FrameDriver = (dt: number, yaw: number) => CourtFrame
 type Athlete = ReturnType<typeof buildAthlete>
@@ -101,7 +102,9 @@ export class BasketballScene {
   private lastHeight = 0
   private falling = false
   private netAge = 2
-  private wasMade = false
+  private madeAttempt = -1
+  private effects = new CourtEffects()
+  private gameTime = 0
   private lastBounce = new THREE.Vector3()
   private preview: boolean | null = null
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -117,7 +120,7 @@ export class BasketballScene {
     sun.position.set(-4, 8, 4)
     this.scene.background = this.sky
     this.scene.add(new THREE.HemisphereLight('#fff9ee', '#c1dcf0', 1.8), sun,
-      this.arena.root, this.hoop.root, this.hoop.ball, this.flash, ...this.shadow.spots, ...this.markers)
+      this.arena.root, this.hoop.root, this.hoop.ball, this.flash, this.effects.mesh, ...this.shadow.spots, ...this.markers)
   }
 
   private player(current: Athlete | undefined, style: PlayStyle, alternate: boolean) {
@@ -231,7 +234,7 @@ export class BasketballScene {
     const slope = this.slope * (1 - (fadeShot ? 0.16 : 0.36) * zoom)
     const anchor = (preview ? 0.31 : wide ? 0.36 : 0.335) + zoom * (fadeShot ? 0.025 : 0.095)
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(slope))
-    const impact = Math.max(0, age - 0.532)
+    const impact = this.netAge
     const kick = slam && c.ball?.made ? cutaway * 0.054 * Math.sin(impact * 45) * Math.exp(-impact * 16) : 0
     // 竖屏侧拍时把构图中心放在篮圈和躯干之间，给伸出的手臂与摆腿留出空间。
     if (finish && cutaway) {
@@ -247,9 +250,12 @@ export class BasketballScene {
   }
 
   render(renderer: THREE.WebGLRenderer, delta: number, time: number) {
-    const dt = Math.min(0.12, delta)
-    const { court, side, preview, previewStyle, sound } = this.frame(dt, this.yaw)
+    const elapsed = Math.min(0.12, delta)
+    const { court, confirmed = court, side, preview, previewStyle, sound, paused } = this.frame(elapsed, this.yaw)
+    const dt = paused ? 0 : elapsed
+    this.gameTime += dt
     if (preview && previewStyle) {
+      this.effects.reset()
       this.preview = null
       this.primary = this.player(this.primary, previewStyle, false)
       this.portrait(this.primary, time)
@@ -274,10 +280,22 @@ export class BasketballScene {
     }
     const snap = this.preview !== preview
     this.preview = preview
-    this.follow(court, dt, preview, snap)
     const flight = court.ball
+    if (snap) {
+      this.effects.reset()
+      this.madeAttempt = -1
+      this.netAge = 2
+      this.falling = false
+    }
+    const made = !!flight && !!confirmed.ball?.made && confirmed.attempts === court.attempts
+    if (made && this.madeAttempt !== court.attempts) {
+      this.madeAttempt = court.attempts
+      this.netAge = 0
+    }
+    this.netAge += dt
+    this.follow(court, dt, preview, snap)
     const groundHeight = this.lastHeight
-    const { ball, net, rim } = this.hoop
+    const { ball, rim } = this.hoop
     const event = court.interception
     const left = court.players[court.turn].interceptLeft
     const theft = !preview && event && !flight && left > 0
@@ -322,7 +340,7 @@ export class BasketballScene {
       const velocity = Math.max(0.001, Math.hypot(dx, dz))
       const cos = Math.cos(pose.dir), sin = Math.sin(pose.dir)
       const block = Math.sin(Math.PI * pose.blockLeft / BLOCK_SECONDS) * (pose.style === 'guard' ? 1.16 : 1)
-      athlete.animate(time, dt, { pose, ball: flight, blocked: court.result === 'blocked',
+      athlete.animate(this.gameTime, dt, { pose, ball: flight, blocked: court.result === 'blocked',
         moving: pose.moving, offense: court.turn === i,
         recoil: i !== court.turn && theft ? Math.sin(progress * Math.PI) : 0,
         flight: flight?.age ?? null, charging: pose.charging, block,
@@ -355,20 +373,16 @@ export class BasketballScene {
     ground.position.set(ball.position.x, 0.02, ball.position.z)
     ground.scale.setScalar(0.50 + ball.position.y * 0.13)
     ground.material.opacity = 1 / (1 + ball.position.y * 0.75)
-    if (flight?.made && !this.wasMade) this.netAge = 0
-    this.wasMade = !!flight?.made
-    this.netAge += dt
+    if (!preview && !this.reduced && !paused) this.effects.update(court, ball.position, this.camera, dt, made)
     const pull = Math.sin(this.netAge * 23) * Math.exp(-this.netAge * 6)
     const force = flight?.dunk ? 1.45 : 1
-    const strain = flight?.dunk && flight.made && !this.reduced
+    const strain = flight?.dunk && made && !this.reduced
       ? (flight.finish === 'power' ? 0.104 : 0.073) : 0
     const recoil = Math.max(0, this.netAge - 0.23)
     rim.rotation.x = strain * smoothstep(this.netAge, 0, 0.06) * Math.cos(recoil * 36) * Math.exp(-recoil * 14)
-    net.position.y = HOOP.y - 0.012 - (HOOP.z - HOOP.board) * Math.sin(rim.rotation.x)
-    net.rotation.x = rim.rotation.x + pull * 0.12
-    net.scale.set(1 + 0.18 * pull * force, 1 + 0.52 * pull * force, 1 + 0.18 * pull * force)
+    this.hoop.animateNet(rim.rotation.x, pull, force)
     // setSize 会清空 WebGL 画布。先调分辨率，再绘制本帧，避免低帧率时偶发闪屏。
-    this.elapsed += dt
+    this.elapsed += elapsed
     if (++this.frames > 20 && this.elapsed >= 1.8) {
       const frame = this.elapsed / this.frames
       const scale = frame > 0.031 ? 0.82 : frame < 0.018 ? 1.08 : 1
@@ -388,6 +402,7 @@ export class BasketballScene {
     this.studio?.dispose()
     this.flash.geometry.dispose()
     this.flash.material.dispose()
+    this.effects.dispose()
     this.shadow.dispose()
     this.hoop.dispose()
     this.arena.dispose()

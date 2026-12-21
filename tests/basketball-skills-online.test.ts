@@ -16,6 +16,78 @@ function open(name: string, home?: PlayStyle, away?: PlayStyle) {
   return { a, b, id }
 }
 
+test('第二招因抖动略早到达时，服务端仍等冷却结束再执行，且只执行一次', t => {
+  let now = 410_000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = open('early-combo', 'kobe', 'guard')
+  now += 1500
+  basketballTick(a, id, idle, 'cross')
+  now += 365
+  basketballTick(a, id, idle, 'between')
+  now += 60
+  assert.equal(currentBasketball(b)!.court.players[0].move, 'cross')
+  now += 30
+  const p = currentBasketball(b)!.court.players[0]
+  assert.equal(p.move, 'between')
+  assert.equal(p.chain, 2)
+  now += 400
+  assert.equal(currentBasketball(b)!.court.players[0].chain, 2)
+})
+
+test('联机方向信号超时后停步，横移惯性随之衰减', t => {
+  let now = 430_000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = open('stale-inertia')
+  now += 1500
+  basketballTick(b, id, { x: 1, z: 0 })
+  now += 450
+  assert.ok((currentBasketball(a)!.court.players[1].slide ?? 0) > 0.8)
+  now += 700
+  const d = currentBasketball(a)!.court.players[1]
+  assert.equal(d.moving, false)
+  assert.ok(Math.abs(d.slide ?? 0) < 0.01)
+})
+
+test('联机突破末段提前到达的扣篮指令在收球时判定，距离不够也不替换成蓄力', t => {
+  let now = 440_000
+  t.mock.method(Date, 'now', () => now)
+  for (const near of [true, false]) {
+    const { a, b, id } = open('early-finish-' + near, 'power', 'guard')
+    now += 1500
+    const forward = { x: 0, z: -1 }
+    if (near) {
+      basketballTick(a, id, forward)
+      now += 450
+    }
+    basketballTick(a, id, forward, 'dash')
+    now += 130
+    basketballTick(a, id, idle, 'dunk')
+    assert.equal(currentBasketball(b)!.court.ball, null)
+    now += 150
+    const c = currentBasketball(b)!.court
+    assert.equal(c.ball?.finish, near ? 'power' : undefined)
+    assert.equal(c.attempts, near ? 1 : 0)
+    assert.equal(c.players[0].charging, false)
+  }
+})
+
+test('联机重复松手或取消不会打断已经出手的后仰动作', t => {
+  let now = 460_000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = open('duplicate-release', 'kobe')
+  now += 1500
+  basketballTick(a, id, idle, 'press')
+  now += 500
+  basketballTick(a, id, idle, 'release')
+  for (const input of ['release', 'cancel'] as const) {
+    now += 40
+    basketballTick(a, id, idle, input)
+    const c = currentBasketball(b)!.court
+    assert.equal(c.players[0].jumper, 'fade')
+    assert.equal(c.attempts, 1)
+  }
+})
+
 test('双方独立选人，开打后锁定球风，交换球权后保留；旧端可以不选', t => {
   let now = 500_000
   t.mock.method(Date, 'now', () => now)

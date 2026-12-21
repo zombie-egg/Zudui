@@ -163,8 +163,13 @@
   width:50px; height:50px; background:#092335ed; color:#fff; font-size:12px;
   border:1px solid #d5ffffc4; border-radius:16px; box-shadow:0 3px 8px #06162444,inset 0 -3px 0 #001c334f;
 }
-.basketball-skills svg { width:20px; height:20px; color:var(--mint) }
-.basketball-skills button[data-current=true] { opacity:1; background:#1b625e; border-color:var(--mint) }
+.basketball-skills svg { width:20px; height:20px; color:var(--cut,var(--mint)) }
+.basketball-skills [data-move=between] { --cut:#ffd373 }
+.basketball-skills [data-move=behind] { --cut:#d6b4ff }
+.basketball-skills button[data-current=true] { opacity:1; background:#173f4e; border-color:var(--cut,var(--mint)); box-shadow:inset 0 -3px var(--cut,var(--mint)) }
+.basketball-action button[data-queued=true] {
+  border-color:#fff; box-shadow:0 0 0 3px #14394b,0 0 0 5px var(--cut,var(--mint));
+}
 .basketball-aim[data-skills=true] { bottom:calc(100% + 58px) }
 .basketball-action .basketball-shoot[data-defense=true] { background:var(--mint); color:#013439 }
 .basketball-shoot[aria-disabled=true] { filter:saturate(.38); opacity:.83 }
@@ -204,6 +209,28 @@
 .basketball-invitation button { min-height: 44px; min-width: 45px; padding: 4px; background: #f2ded0; font-size: 13px }
 .basketball-invitation button:first-child { background: #e8a46d }
 .basketball-screen .basketball-invitation { top: calc(env(safe-area-inset-top) + 72px) }
+/* Action colors match the corresponding trails on court. */
+.basketball-feedback[data-highlight] {
+  --accent:#85d9ff;
+  background:linear-gradient(108deg,#081d31 68%,#163b55);
+  color:white; font-size:15px; letter-spacing:.04em; border-radius:5px;
+  border-inline:4px solid var(--accent); padding:6px 16px;
+  box-shadow:0 4px 14px #08213950;
+}
+.basketball-feedback[data-highlight][data-good=true] { --accent:var(--mint); color:var(--accent) }
+.basketball-feedback[data-highlight=dunk],.basketball-feedback[data-highlight=fall] {
+  --accent:#ffb341; background:linear-gradient(110deg,#ffdb77,#ff9747); color:#341904;
+  border-color:#fff4c6;
+}
+.basketball-feedback[data-highlight=dunk][data-good=true],.basketball-feedback[data-highlight=fall][data-good=true] { color:#341904 }
+@media (prefers-reduced-motion:no-preference) {
+  .basketball-feedback[data-highlight] { animation:court-pop .23s ease-out }
+  @keyframes court-pop {
+    from { scale:.82; opacity:.6 }
+    55% { scale:1.06 }
+    to { scale:1; opacity:1 }
+  }
+}
 @media (max-width:375px) {
   .basketball-card button { gap:7px; padding:11px 8px; font-size:15px }
   .basketball-card button svg { width:21px; height:21px }

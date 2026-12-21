@@ -167,25 +167,51 @@ export function moveOnCourt(court: Court, side: 0 | 1, input: Point, dt: number,
   if (p.fall || p.taunt) return
   if (p.dashLeft > 0 || (side === court.turn && court.ball?.finish)) return
   const opponent = court.players[other(side)]
-  if (!solo && side !== court.turn) p.dir = Math.atan2(opponent.x - p.x, opponent.z - p.z)
+  const defending = !solo && side !== court.turn
   const length = Math.hypot(input.x, input.z)
   p.moving = !court.finished && !p.charging && !p.blockLeft && !p.interceptLeft && court.mode !== 'spots' && length > 0.08
-  if (!solo && side !== court.turn) {
-    // 防守惯性用持球人面向篮筐的横轴衡量，松杆后快速衰减。
-    const dir = facingHoop(opponent)
-    const lateral = (input.z * Math.sin(dir) - input.x * Math.cos(dir)) / Math.max(1, length)
-    const slide = p.slide ?? 0
-    p.slide = slide + ((p.moving ? lateral : 0) - slide) * (1 - Math.exp(-dt * 12))
+  if (!p.moving) {
+    if (defending) {
+      p.dir = Math.atan2(opponent.x - p.x, opponent.z - p.z)
+      if (p.slide) p.slide *= Math.exp(-dt * 12)
+    }
+    return
   }
-  if (!p.moving) return
   const speed = (side === court.turn ? 3.5 : 4.15) * pace[p.style] *
     (!p.special ? 1 : p.style === 'guard' ? 1.32 : p.style === 'young' || p.style === 'handle' ? 1.25 : 1.15)
   const scale = speed * dt / Math.max(1, length)
-  const x = clamp(p.x + input.x * scale, -SIDELINE, SIDELINE)
-  const z = clamp(p.z + input.z * scale, BASELINE, BACKCOURT)
-  const distanceSq = (x - opponent.x) ** 2 + (z - opponent.z) ** 2
-  if (solo || distanceSq >= PLAYER_GAP ** 2 ||
-      distanceSq > (p.x - opponent.x) ** 2 + (p.z - opponent.z) ** 2) {
+  let x = clamp(p.x + input.x * scale, -SIDELINE, SIDELINE)
+  let z = clamp(p.z + input.z * scale, BASELINE, BACKCOURT)
+  if (!solo) {
+    // 整段检测防止低帧率穿人，贴身时只挡住朝向对手的位移，保留切向滑步。
+    const rx = p.x - opponent.x
+    const rz = p.z - opponent.z
+    const dx = x - p.x
+    const dz = z - p.z
+    const toward = -(rx * dx + rz * dz)
+    if (toward > 0) {
+      const t = Math.min(1, toward / (dx * dx + dz * dz))
+      if ((rx + dx * t) ** 2 + (rz + dz * t) ** 2 < PLAYER_GAP ** 2) {
+        const normal = toward / (rx * rx + rz * rz)
+        x = clamp(x + rx * normal, -SIDELINE, SIDELINE)
+        z = clamp(z + rz * normal, BASELINE, BACKCOURT)
+        // 靠墙时边界可能截掉一部分切向位移，不能因此把两个人挤进彼此。
+        if ((x - p.x) * rx + (z - p.z) * rz < -EPSILON) {
+          x = p.x
+          z = p.z
+        }
+      }
+    }
+  }
+  p.moving = (x - p.x) ** 2 + (z - p.z) ** 2 > EPSILON ** 2
+  if (defending) {
+    // 晃倒看实际横移，推着边线或对手原地不动时没有新增惯性。
+    const dir = facingHoop(opponent)
+    const lateral = p.moving ? ((z - p.z) * Math.sin(dir) - (x - p.x) * Math.cos(dir)) / (speed * dt) : 0
+    const slide = p.slide ?? 0
+    p.slide = slide + (lateral - slide) * (1 - Math.exp(-dt * 12))
+  }
+  if (p.moving) {
     p.x = x
     p.z = z
   }

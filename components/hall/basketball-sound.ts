@@ -1,4 +1,4 @@
-type Effect = 'bounce' | 'swish' | 'rim' | 'block' | 'release' | 'whistle' | 'dash' | 'slam'
+type Effect = 'bounce' | 'swish' | 'rim' | 'block' | 'release' | 'whistle' | 'dash' | 'cut' | 'slam'
 const voices = ['what', 'out', 'man'] as const
 type Voice = typeof voices[number]
 type Line = { cue: Voice; source?: AudioBufferSourceNode; volume?: GainNode }
@@ -143,7 +143,7 @@ export class CourtSound {
   }
 }
 
-const lengths = { bounce: 0.24, swish: 0.29, rim: 0.36, block: 0.19, release: 0.135, whistle: 0.37, dash: 0.23, slam: 0.52 }
+const lengths = { bounce: 0.24, swish: 0.29, rim: 0.36, block: 0.19, release: 0.135, whistle: 0.37, dash: 0.23, cut: 0.17, slam: 0.52 }
 
 function synthesize(ctx: AudioContext, effect: Effect) {
   // 高频上限 7.2 kHz；固定单声道 24 kHz。
@@ -219,6 +219,12 @@ function synthesize(ctx: AudioContext, effect: Effect) {
       layer(0, 0.032, 0.273, 0.089, 1260, 1790)
       layer(0, 0.044, 0.322, 0.058, 1340, 1813)
       layer(0, 0.02, 0.29, 0.18, 1230, 5320, true)
+      break
+    case 'cut':
+      // 短促的球鞋摩擦声，与直线突破的风声区分。
+      layer(0, 0.006, 0.125, 0.25, 750, 3600, true)
+      layer(0.006, 0.008, 0.084, 0.066, 940, 1510)
+      layer(0.05, 0.004, 0.097, 0.038, 1340, 820)
       break
     case 'dash':
       layer(0, 0.008, 0.184, 0.39, 460, 2610, true)

@@ -22,7 +22,7 @@ type Room = Omit<Match, 'ready'> & {
   joined: number
   motion: [Motion, Motion]
   heartbeat: [number, number]
-  queued?: Side
+  queued?: { side: Side; input: 'press' | 'dunk' } | { side: Side; input: DriveMove; motion: Motion }
   charge: [number | null, number | null]
   requests: [{ start: number; count: number }, { start: number; count: number }]
 }
@@ -90,18 +90,26 @@ function advance(room: Room, now: number) {
     const dt = (next - cursor) / 1000
     const players = court.players
     for (const i of [0, 1] as const) {
-      if (next - room.heartbeat[i] < MOTION_TTL) moveOnCourt(court, i, room.motion[i], dt, false)
-      else court.players[i].moving = false
+      const motion = next - room.heartbeat[i] < MOTION_TTL ? room.motion[i] : rest()
+      moveOnCourt(court, i, motion, dt, false)
     }
     advanceCourt(court, dt, false)
     if (players !== court.players) {
       room.charge = [null, null]
       room.motion = [rest(), rest()]
       room.queued = undefined
-    } else if (room.queued != null && !court.players[room.queued].dashLeft) {
-      const i = room.queued
-      room.queued = undefined
-      if (!tryDunk(court, i) && chargeShot(court, i)) room.charge[i] = next
+    } else if (room.queued) {
+      const queued = room.queued
+      const i = queued.side
+      if ('motion' in queued) {
+        if (!court.players[i].dashCooldown) {
+          room.queued = undefined
+          tryDash(court, i, queued.motion, queued.input)
+        }
+      } else if (!court.players[i].dashLeft) {
+        room.queued = undefined
+        if (!tryDunk(court, i) && queued.input === 'press' && chargeShot(court, i)) room.charge[i] = next
+      }
     }
     cursor = next
   }
@@ -208,18 +216,28 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   }
   if (input === 'taunt') tryTaunt(room.court, side)
   if (input === 'block') tryBlock(room.court, side)
-  if (input === 'dunk') tryDunk(room.court, side)
+  // 客户端可比服务器早几帧进入收球窗口。只补判篮下终结，不自动转成跳投。
+  if (input === 'dunk' && !tryDunk(room.court, side) && canQueueShot(room.court, side)) {
+    room.queued = { side, input }
+  }
   if (input === 'dash' || input === 'cross' || input === 'between' || input === 'behind') {
-    tryDash(room.court, side, motion, input)
+    const p = room.court.players[side]
+    // A jittered packet can arrive just before the previous move recovers.
+    // Execute at most one follow-up, only after the full server cooldown.
+    if (!tryDash(room.court, side, motion, input) && !room.queued && side === room.court.turn &&
+        !room.court.ball && !p.charging && p.chain > 0 && p.dashCooldown > 0 && p.dashCooldown <= 0.12) {
+      room.queued = { side, motion, input }
+    }
   }
   // 服务端只按双方已锁定的球风和实际起跳位置决定终结动作，兼容旧端的投篮键。
   if (input === 'press' && canQueueShot(room.court, side)) {
-    room.queued = side
+    room.queued = { side, input }
   } else if (input === 'press' && room.charge[side] == null && !tryDunk(room.court, side) && chargeShot(room.court, side)) {
+    room.queued = undefined
     room.charge[side] = now
   }
   if (input === 'release' || input === 'cancel') {
-    if (room.queued === side) room.queued = undefined
+    if (room.queued?.side === side && room.queued.input === 'press') room.queued = undefined
     const began = room.charge[side]
     room.charge[side] = null
     if (input === 'release' && began != null) {
@@ -227,7 +245,7 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
       const elapsed = now - began
       const duration = heldMs != null && Math.abs(heldMs - elapsed) <= JITTER_MS ? heldMs : elapsed
       releaseShot(room.court, side, Math.min(SHOT_MS * 1.3, duration), false)
-    } else cancelShot(room.court, side)
+    } else if (began != null) cancelShot(room.court, side)
   }
   // Give only this player a direction for interpolation, never publish inputs to the hall.
   const other = opponent(side)

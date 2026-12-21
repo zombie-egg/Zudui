@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import {
   TAUNT_TIME, FALL_TIME, BALL_RADIUS, DRIBBLE_BALL, HOOP, INTERCEPT_SECONDS, KOBE_READY_BALL, READY_BALL, finishCarry, finishHand, finishReach,
-  finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, type Ball, type CourtPlayer, type Finish, type PlayStyle,
+  finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, shotTime, type Ball, type CourtPlayer, type Finish, type PlayStyle,
 } from '@/lib/basketball'
 import { buildModel } from './basketball-model'
 
@@ -45,15 +45,31 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
 
   // 双段反解，肘朝外、膝朝前。所有关节均使用球员局部坐标，转身不影响运球手和脚底。
   const axis = new THREE.Vector3(), hinge = new THREE.Vector3(), target = new THREE.Vector3()
+  const previousArm = new THREE.Vector3(), across = new THREE.Vector3()
+  let elbowCos = -1, elbowSin = 0
   const curl = new THREE.Quaternion()
   const ballAnchor = new THREE.Vector3(DRIBBLE_BALL.x, DRIBBLE_BALL.y, DRIBBLE_BALL.z)
-  function chain(start: THREE.Bone, mid: THREE.Bone, end: THREE.Bone, a: number, b: number) {
+  function chain(start: THREE.Bone, mid: THREE.Bone, end: THREE.Bone, a: number, b: number, elbow = false) {
     axis.subVectors(end.position, start.position)
     const length = Math.max(0.001, axis.length())
     axis.divideScalar(length)
     const center = (length * length + a * a - b * b) / (2 * length)
     const radius = Math.sqrt(Math.max(0, a * a - center * center))
     hinge.addScaledVector(axis, -hinge.dot(axis)).normalize()
+    // 扣篮松框或拉杆收臂时，腕点可能掠过肘部参考方向，直接投影会让肘翻转近 180°。
+    // 把上一帧的上臂投影到新平面，只限制绕肩腕轴的转速，手腕和球仍逐帧对齐。
+    if (elbow && radius > 0.025 && elbowCos > -1) {
+      previousArm.copy(down).applyQuaternion(start.quaternion)
+      previousArm.addScaledVector(axis, -previousArm.dot(axis))
+      if (previousArm.lengthSq() > 0.007) {
+        previousArm.normalize()
+        if (previousArm.dot(hinge) < elbowCos) {
+          across.crossVectors(axis, previousArm)
+          const sign = across.dot(hinge) < 0 ? -1 : 1
+          hinge.copy(previousArm).multiplyScalar(elbowCos).addScaledVector(across, elbowSin * sign)
+        }
+      }
+    }
     mid.position.copy(start.position).addScaledVector(axis, center).addScaledVector(hinge, radius)
     start.quaternion.setFromUnitVectors(down, axis.subVectors(mid.position, start.position).normalize())
     mid.quaternion.setFromUnitVectors(down, axis.subVectors(end.position, mid.position).normalize())
@@ -66,7 +82,7 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     // 跑动和转体时先约束腕点到最大臂展，避免反解把前臂拉成长条。
     axis.subVectors(hand.position, upper.position)
     if (axis.lengthSq() > 0.608 ** 2) hand.position.copy(upper.position).addScaledVector(axis, 0.608 / axis.length())
-    chain(upper, lower, hand, 0.309, 0.28)
+    chain(upper, lower, hand, 0.309, 0.28, true)
     fingers.position.set(0, -0.074, 0).applyQuaternion(hand.quaternion).add(hand.position)
     fingers.quaternion.copy(hand.quaternion).multiply(curl.setFromAxisAngle(curlAxis, bend))
   }
@@ -239,6 +255,7 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
 
   // 选人时沿用实战骨架；把球收在腰侧，给胸前的号码留出空间。
   function portrait(time: number) {
+    elbowCos = -1
     const breath = Math.sin(time * 2.45)
     const sway = Math.sin(time * 1.42)
     const y = 0.887 + 0.008 * breath
@@ -270,14 +287,19 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
   }
 
   let speed = 0, gather = 0, phase = 0, dribble = 0
-  let lastDrive = 1
+  let lastDrive = 1, lastHand = -1, pickupHand = -1
+  let lateralStep = 0, forwardStep = 0
   const pickup = new THREE.Vector3()
   function animate(time: number, dt: number, pose: AthletePose) {
     const { moving, charging, offense, flight, block = 0, strafe = 0, forward = 1, pose: p } = pose
+    const elbowStep = Math.min(Math.PI, dt * 25)
+    elbowCos = Math.cos(elbowStep)
+    elbowSin = Math.sin(elbowStep)
     if (!pose.blocked) blockedAt = -1
     if (offense && pose.ball?.finish) {
       speed = gather = dribble = 0
       lastDrive = 1
+      lastHand = p.hand
       if (pose.ball.dunk) slam(p, pose.ball, pose.blocked)
       else layup(p, pose.ball.finish, pose.ball.age * finishTempo(p), pose.blocked)
       return
@@ -286,15 +308,23 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     // 换手时用同一份动作进度驱动球、髋部和双脚。前半程压低试探，拍地后另一只手接球。
     const driving = offense && p.dashLeft > 0 && !pose.ball
     const t = driving ? 1 - p.dashLeft / moveDuration(p.move, p) : 1
-    if (t < lastDrive - 0.2) pickup.copy(ballAnchor)
+    if (t < lastDrive - 0.2) {
+      pickup.copy(ballAnchor)
+      pickupHand = lastHand
+    }
     lastDrive = t
+    lastHand = p.hand
     const cut = driving ? smoothstep(t, 0, 0.24) * (1 - smoothstep(t, 0.69, 1)) : 0
     const cross = p.move === 'cross' ? cut : 0
     const wideCross = p.style === 'young' ? cross : 0
     const split = p.move === 'between' ? cut : 0
     const wrap = p.move === 'behind' ? cut : 0
-    const switchAt = p.move === 'dash' ? 1 : smoothstep(t, 0.14, 0.78)
-    const carrySide = p.hand * (2 * switchAt - 1)
+    // 输入指定的是落球侧。同侧连续切入时做一次内收再外摆，避免开头凭空换手。
+    const sameSide = driving && p.move !== 'dash' && pickupHand === p.hand
+    const transfer = smoothstep(t, 0.14, 0.78)
+    const switchAt = p.move === 'dash' || sameSide ? 1 : transfer
+    const inside = sameSide ? (p.move === 'cross' ? 0.68 : 1) * Math.sin(Math.PI * transfer) : 0
+    const carrySide = p.hand * (2 * switchAt - 1 - inside)
     const sway = cut * carrySide
     const elapsed = offense && flight !== null ? flight : 10
     // 球先过髋，再从投篮侧送到额前。离手后屈腕，辅助手先放下。
@@ -315,15 +345,23 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     const recover = smoothstep(elapsed, duration + 0.04, duration + 0.46)
     const resetStep = Math.sin(recover * 2 * Math.PI) * Math.abs(drift)
     mesh.position.z = drift * smoothstep(jump, 0, 0.96) * (1 - recover)
-    const contest = smoothstep(block, 0, 0.29)
-    gather = charging ? Math.min(1, gather + dt / (sniper ? 0.49 : 0.53)) : 0
+    // 盖帽先展开手臂再完全伸直。姚明的额外跳高只影响高度，不缩短抬手时间。
+    const contest = smoothstep(block, 0, p.style === 'guard' ? 0.42 : 0.36)
+    // 假投沿原轨迹放下球，换权、正式出手或新动作则直接交给各自的动画。
+    if (charging) gather = Math.min(1, gather + dt / Math.min(0.53, 0.51 * shotTime(p) / 1000))
+    else if (offense && flight === null && !driving && !p.interceptLeft && !p.taunt) gather = Math.max(0, gather - dt / 0.21)
+    else gather = 0
     const set = Math.max(smoothstep(gather, 0, 1), release)
     const load = Math.sin(Math.PI * gather)
+    const blend = 1 - Math.exp(-18 * dt)
+    // 输入反向时只缓动模型的倾身和步幅，实际移动仍立即响应。
+    lateralStep = lerp(lateralStep, strafe, blend)
+    forwardStep = lerp(forwardStep, forward, blend)
     speed = lerp(speed, moving && !charging && lift < 0.01 ? 1 : 0, 1 - Math.exp(-15 * dt))
     phase += dt * (driving ? 16 : offense ? 10 : 12)
     // 抛物线顶点与手掌相接。收球时冻结相位，防止两手上举期间球继续往下落。
     if (driving) dribble = 0
-    else if (!charging && flight === null) dribble = (dribble + dt * (1.76 + 0.63 * speed)) % 1
+    else if (!gather && !charging && !p.taunt && flight === null) dribble = (dribble + dt * (1.76 + 0.63 * speed)) % 1
     const dribbleHeight = 1 - (2 * Math.min(dribble, 1 - dribble)) ** 2
     const step = speed * Math.sin(phase)
     const breathe = 0.009 * Math.sin(time * 3)
@@ -350,14 +388,14 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
       - (kobe ? 0.088 * set : 0) + 0.45 * lunge * reach - 0.33 * retreat,
       0.12 * step - (offense ? p.hand * 0.105 : 0) * (1 - set) + 0.68 * carrySide * wrap - 0.32 * p.hand * split
       + shot.roll * set * (1 + launch) - 0.62 * lunge * p.hand + 0.29 * retreat,
-      -strafe * speed * 0.13 - (0.26 + 0.139 * wideCross) * sway - 0.083 * launch - 0.17 * lunge * p.hand)
+      -lateralStep * speed * 0.13 - (0.26 + 0.139 * wideCross) * sway - 0.083 * launch - 0.17 * lunge * p.hand)
     core.rotation.x -= fall * 0.85
-    core.rotation.z += show * (sniper ? -0.22 : 0.10 * beat) + fall * 0.32
+    core.rotation.z += show * (sniper ? -p.hand * 0.22 : 0.10 * beat) + fall * 0.32
     core.position.z -= fall * 0.28
     head.position.set(0, 0.757, 0.025).applyQuaternion(core.quaternion).add(core.position)
     head.rotation.set(-0.093 - set * 0.11, core.rotation.y * 0.25, core.rotation.z * 0.5)
 
-    if (sniper) head.rotation.z -= show * 0.36
+    if (sniper) head.rotation.z -= p.hand * show * 0.36
     const bounce = lerp(BALL_RADIUS, DRIBBLE_BALL.y, dribbleHeight)
     ballAnchor.set(
       lerp(Math.abs(DRIBBLE_BALL.x) * p.hand, ready.x, set) - 0.123 * load,
@@ -366,12 +404,12 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     )
     if (driving) {
       const descent = t < 0.46 ? t / 0.46 : (1 - t) / 0.54
-      const around = smoothstep(t, 0, 0.35) * (1 - smoothstep(t, 0.62, 1))
+      const around = p.move === 'behind' ? smoothstep(t, 0, 0.41) * (1 - smoothstep(t, 0.58, 1)) : 0
       ballAnchor.set(
         carrySide * (0.46 + 0.105 * cut + 0.14 * cross + 0.171 * wideCross),
         lerp(0.9 - 0.16 * cut, BALL_RADIUS, descent ** 2),
         0.25 + 0.38 * cross + 0.4 * (cut - cross - split - wrap)
-          - 0.91 * around * wrap - (0.28 + 0.44 * carrySide * p.hand) * split,
+          - 0.91 * around - (0.28 + 0.44 * (2 * transfer - 1)) * split,
       ).lerp(pickup, 1 - smoothstep(t, 0, 0.22))
     }
     if (intercept) {
@@ -380,16 +418,23 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
       ballAnchor.set(p.hand * lerp(-0.065, 0.46, tuck),
         lerp(kobe ? 1.21 : 0.81, 0.9, tuck), lerp(kobe ? 0.56 : 0.81, 0.25, tuck))
     }
+    if (show) {
+      // 贴脸抱球、踏步托球或把球收到肋下，动作结束再从同侧继续运球。
+      if (sniper) target.set(head.position.x + p.hand * 0.186, (head.position.y - 0.17) * height, 0.265)
+      else if (stomp) target.set(p.hand * 0.39, (y + 0.4 + beat * 0.26) * height, 0.37)
+      else target.set(p.hand * 0.33, (y + 0.18) * height, 0.212)
+      ballAnchor.lerp(target, show)
+    }
     for (const part of sides) {
       const { s, thigh, calf, foot, upper, hand } = part
       const stride = s * step
       const stepLift = Math.max(0, -s * Math.cos(phase)) * speed * (1 - cut)
       thigh.position.set(s * 0.1 + core.position.x, y, core.position.z)
-      foot.position.set(s * (offense ? 0.181 : 0.263) + stride * strafe * (offense ? 0.089 : 0.145) * (1 - cut)
+      foot.position.set(s * (offense ? 0.181 : 0.263) + stride * lateralStep * (offense ? 0.089 : 0.145) * (1 - cut)
         + s * (0.167 * cross + 0.11 * wideCross + 0.145 * split + 0.059 * wrap + 0.091 * lunge),
         0.102 + lift + stepLift * 0.139 + launch * (s > 0 ? 0.093 : fade ? 0.225 : 0.056)
           + Math.max(0, s * resetStep) * 0.236,
-        (stride * forward * 0.249 - (offense ? s * 0.074 : 0)) * (1 - cut)
+        (stride * forwardStep * 0.249 - (offense ? s * 0.074 : 0)) * (1 - cut)
           + s * p.hand * (0.341 * split + 0.16 * cut * (1 - split)) - 0.27 * lift
           - s * (shot.roll * 0.88 * launch + 0.043 * land + resetStep * 0.31)
           + s * p.hand * lunge * 0.24 - s * 0.17 * retreat
@@ -435,18 +480,28 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
       }
       if (fall) wrist.lerp(target.set(s * 0.41, 0.09, -0.47), fall)
       if (show) {
-        switch (p.style) {
-          case 'sniper': target.set(0.25 + s * 0.04, y + 0.68, 0.18); break
-          case 'power': target.set(s * 0.39, y + 0.32 + beat * 0.31, 0.34); break
-          case 'young': target.set(s > 0 ? 0.09 : -0.52, y + (s > 0 ? 0.81 : 0.44), 0.21); break
-          case 'guard': target.set(s * 0.38, y + (s > 0 ? 0.85 + beat * 0.21 : 0.12), 0.24); break
-          case 'handle': target.set(s > 0 ? -0.07 : -0.44, y + 0.38, 0.20); break
-          case 'kobe': target.set(s * (0.17 + 0.05 * beat), y + 0.44, 0.25 + beat * 0.07)
+        const holding = s === p.hand
+        if (sniper) {
+          target.set(ballAnchor.x + s * 0.117, ballAnchor.y * toLocalY - 0.082, 0.295)
+        } else if (holding) {
+          target.set(ballAnchor.x + s * 0.075, ballAnchor.y * toLocalY - 0.107, ballAnchor.z + 0.063)
+        } else {
+          switch (p.style) {
+            case 'power': target.set(s * 0.39, y + 0.32 + beat * 0.29, 0.34); break
+            case 'young': target.set(s * 0.087, head.position.y - 0.051, head.position.z + 0.187); break
+            case 'guard': target.set(s * 0.38, y + 0.85 + beat * 0.21, 0.24); break
+            case 'handle': target.set(-s * 0.068, y + 0.38, 0.20); break
+            case 'kobe': target.set(s * (0.17 + 0.05 * beat), y + 0.44, 0.25 + beat * 0.07)
+          }
         }
         wrist.lerp(target, show)
-        hand.rotation.x = lerp(hand.rotation.x, -2.1, show)
+        hand.rotation.x = lerp(hand.rotation.x, holding || sniper ? -2.47 : -2.1, show)
+        hand.rotation.y = lerp(hand.rotation.y, -s * 0.59, show)
+        hand.rotation.z = lerp(hand.rotation.z, -s * (holding || sniper ? 0.71 : 0.26), show)
+        hinge.lerp(target.set(s * 0.53, -0.94, -0.7), show)
       }
-      arm(part, 0.22 + (kobe ? 1.16 : 0.26) * lunge)
+      const curlFist = s !== p.hand && (p.style === 'guard' || p.style === 'power' || kobe)
+      arm(part, 0.22 + (kobe ? 1.16 : 0.26) * lunge + show * (curlFist ? 1.92 : 0.49))
     }
   }
 
