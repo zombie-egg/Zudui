@@ -46,7 +46,7 @@ test('贴防缩小出手窗口，碰撞和场地边界能限制移动', () => {
   assert.equal(c.players[0].z, 2.3)
 })
 
-test('压哨球仍结算，1v1 交替球权并达到比分后结束', () => {
+test('压哨球仍结算，1v1 进球连发、投失换发并达到比分后结束', () => {
   const practice = newCourt(true)
   practice.seconds = 0.02
   chargeShot(practice, 0)
@@ -60,6 +60,12 @@ test('压哨球仍结算，1v1 交替球权并达到比分后结束', () => {
   releaseShot(duel, 0, sweetSpot, false)
   settle(duel, false)
   assert.deepEqual(duel.scores, [2, 0])
+  assert.equal(duel.turn, 0)
+  assert.ok(duel.seconds > POSSESSION_SECONDS - 2)
+  assert.ok(chargeShot(duel, 0))
+  releaseShot(duel, 0, 0, false)
+  settle(duel, false)
+  assert.equal(duel.result, 'missed')
   assert.equal(duel.turn, 1)
   duel.scores[1] = 19
   chargeShot(duel, 1)
@@ -67,6 +73,22 @@ test('压哨球仍结算，1v1 交替球权并达到比分后结束', () => {
   settle(duel, false)
   assert.equal(duel.finished, true)
   assert.equal(duel.winner, 1)
+})
+
+test('双方都可以连续进球，每次重新发球都有完整攻时', () => {
+  const c = newCourt(false)
+  for (const side of [0, 1] as const) {
+    for (const score of [2, 4, 6]) {
+      assert.ok(chargeShot(c, side))
+      releaseShot(c, side, sweetSpot, false)
+      for (let i = 0; i < 180 && c.ball; i++) advanceCourt(c, 1 / 60, false)
+      assert.equal(c.scores[side], score)
+      assert.equal(c.turn, side)
+      assert.equal(c.seconds, POSSESSION_SECONDS)
+    }
+    advanceCourt(c, c.seconds, false)
+    assert.notEqual(c.turn, side)
+  }
 })
 
 test('房间只允许受邀者接受和参赛者上报，比分由服务器计算', (t) => {
@@ -91,7 +113,7 @@ test('房间只允许受邀者接受和参赛者上报，比分由服务器计�
   basketballTick(a, id, idle, 'release')
   now += 2300
   assert.deepEqual(currentBasketball(b)?.court.scores, [2, 0])
-  assert.equal(currentBasketball(b)?.court.turn, 1)
+  assert.equal(currentBasketball(b)?.court.turn, 0)
   assert.ok(basketballDecision(b, id, 'leave').ok)
   assert.equal(currentBasketball(a)?.court.winner, 0)
   assert.equal(currentBasketball(a)?.reason, 'left')
@@ -182,7 +204,7 @@ test('主动封盖需要贴近、在球路上、时机准确；落地后有冷�
     settle(c, false)
     assert.equal(c.result, blocked ? 'blocked' : 'made')
     assert.equal(c.makes, blocked ? 0 : 1)
-    assert.equal(c.turn, 1)
+    assert.equal(c.turn, blocked ? 1 : 0)
   }
 })
 
@@ -353,9 +375,9 @@ test('开场倒计时不消耗球权；服务器只补偿有限的按键延迟',
   basketballTick(a, id, idle, 'release', sweetSpot)
   assert.equal(currentBasketball(b)?.court.shot, 'green')
   now += 2200
-  basketballTick(b, id, idle, 'press')
+  basketballTick(a, id, idle, 'press')
   now += 20
-  basketballTick(b, id, idle, 'release', sweetSpot)
+  basketballTick(a, id, idle, 'release', sweetSpot)
   assert.equal(currentBasketball(a)?.court.shot, 'early')
   now += 2200
   assert.deepEqual(currentBasketball(a)?.court.scores, [2, 0])

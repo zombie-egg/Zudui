@@ -72,7 +72,7 @@ test('扣篮距离由服务端判定，进框才计分，重复按键不重复�
   assert.deepEqual(currentBasketball(b)?.court.scores, [2, 0])
   now += 1300
   const end = currentBasketball(a)!.court
-  assert.equal(end.turn, 1)
+  assert.equal(end.turn, 0)
   assert.equal(end.attempts, 1)
   assert.deepEqual(end.scores, [2, 0])
 })
@@ -124,7 +124,7 @@ test('同一联机指令由服务器按球风和站位选择动作，双方共�
     now += 1800
     for (const user of [a, b]) {
       const c = currentBasketball(user)!.court
-      assert.equal(c.turn, 1)
+      assert.equal(c.turn, 0)
       assert.equal(c.attempts, 1)
       assert.deepEqual(c.scores, [2, 0])
     }
@@ -147,7 +147,7 @@ test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局�
     assert.ok(c.ball?.dunk)
     assert.deepEqual(c.scores, [0, 0])
     advanceCourt(c, 2.1, false)
-    assert.equal(c.turn, 0)
+    assert.equal(c.turn, 1)
     assert.deepEqual(c.scores, [0, 2])
   }
   assert.deepEqual(moves, new Set(['cross', 'between', 'behind']))
@@ -214,7 +214,7 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
   for (const me of [a, b]) {
     assert.deepEqual(court(me).scores, [2, 0])
     assert.equal(court(me).attempts, 1)
-    assert.equal(court(me).turn, 1)
+    assert.equal(court(me).turn, 0)
     assert.equal(court(me).interception?.left, 0)
   }
 })

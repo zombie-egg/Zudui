@@ -261,7 +261,7 @@ test('力量型起跳更远且抗干扰，护框型能在正面及时封盖，�
     if (delay >= 0.30) assert.ok(!canBlock(c, 1))
     else assert.ok(tryBlock(c, 1))
     advanceCourt(c, FLIGHT_LIMIT, false)
-    assert.equal(c.turn, 1)
+    assert.equal(c.turn, c.result === 'blocked' ? 1 : 0)
     assert.equal(c.makes, c.result === 'blocked' ? 0 : 1)
     return c.result
   }

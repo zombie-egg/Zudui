@@ -238,7 +238,7 @@ export class CourtSession {
     const next = this.court = snapshot(match.court)
     this.remoteMotion = zero()
     this.correction = zero()
-    if (prev?.id !== match.id || before.turn !== next.turn || next.finished || !match.ready) {
+    if (prev?.id !== match.id || before.turn !== next.turn || (prev.court.ball && !next.ball) || next.finished || !match.ready) {
       this.actions.length = 0
       this.clearBuffer()
       this.began = null

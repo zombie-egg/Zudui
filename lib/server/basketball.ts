@@ -87,13 +87,13 @@ function advance(room: Room, now: number) {
   while (cursor < now && !court.finished && (cursor < room.expires || court.ball)) {
     const next = Math.min(now, cursor + 40)
     const dt = (next - cursor) / 1000
-    const turn = court.turn
+    const players = court.players
     for (const i of [0, 1] as const) {
       if (next - room.heartbeat[i] < MOTION_TTL) moveOnCourt(court, i, room.motion[i], dt, false)
       else court.players[i].moving = false
     }
     advanceCourt(court, dt, false)
-    if (turn !== court.turn) {
+    if (players !== court.players) {
       room.charge = [null, null]
       room.motion = [rest(), rest()]
     }
