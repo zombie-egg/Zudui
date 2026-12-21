@@ -386,6 +386,8 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         <h3>{outcome}</h3>
         <p>{versus ? `${court.scores[side]} 比 ${court.scores[side === 0 ? 1 : 0]}${duel?.reason === 'offline' ? ' · 有玩家掉线' : duel?.reason === 'left' ? ' · 有玩家离场' : ''}`
           : `投中 ${court.makes} / ${court.attempts} 球 · 命中率 ${accuracy} · 最高连中 ${court.bestStreak}`}</p>
+        {duel?.powerChange === 'boost' ? <p>加强对局 · 双方战力不变</p> : duel?.powerChange &&
+          <p>{ROSTER[player.style].name}战力 {duel.powerChange[side].delta > 0 ? '+' : ''}{duel.powerChange[side].delta} · 当前 {duel.powerChange[side].points} 分</p>}
         {duel && <p>{duel.reason === 'score' && court.winner != null ? '已计入真人 1v1 排行榜' : '本局不计入排名'}</p>}
         <button type='button' onClick={duel ? onClose : () => isTraining(choice) && start(choice)}>{duel ? '返回大厅' : '再练一轮'}</button>
         {!duel && <button type='button' onClick={() => setChoice('menu')}>切换玩法</button>}
@@ -464,7 +466,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         </div>
       </div>}
     </> : <section className='basketball-card' data-menu={choice === 'menu'} data-roster={choice === 'roster'}>
-      {choice === 'ranking' ? <BasketballRanking back={() => setChoice('menu')} /> : choice === 'roster' ? <>
+      {choice === 'ranking' ? <BasketballRanking initial={style} back={() => setChoice('menu')} /> : choice === 'roster' ? <>
         <div className='basketball-heading'><h3>选择球员</h3><span>{selected.role} · {selected.skill}</span></div>
         <div className='basketball-roster' role='group' aria-label='选择出场球员'>
           {styles.map(s => {
@@ -523,7 +525,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         <button type='button' onClick={() => start('spots')}><IconTarget /><span>五点挑战<small>5 个位置投 10 球</small></span></button>
         <button type='button' onClick={() => start('free')}><IconInfinity /><span>自由训练<small>练突破和篮下终结</small></span></button>
         <button type='button' className='basketball-rank-entry' onClick={() => setChoice('ranking')}>
-          <IconTrophy /><span>真人 1v1 排行榜</span><small>胜场 · 胜率</small><IconChevronRight />
+          <IconTrophy /><span>真人 1v1 排行榜</span><small>胜场 · 胜率 · 战力</small><IconChevronRight />
         </button>
         <p className='basketball-help'>{style === 'kobe' || style === 'young' ? selected.detail : '远处按住投篮，绿区松手。切入篮下，轻点同一个键就能上篮、拉杆或扣篮。'}</p>
       </>}

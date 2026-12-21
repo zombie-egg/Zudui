@@ -73,7 +73,9 @@ export type Court = {
   finished: boolean
   winner: 0 | 1 | null
 }
+export type PowerChange = { points: number; delta: number }
 export type Match = {
+  powerChange?: [PowerChange, PowerChange] | 'boost'
   id: string
   a: string
   b: string

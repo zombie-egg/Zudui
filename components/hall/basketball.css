@@ -285,3 +285,8 @@
 .court-standings :is(td,th):nth-child(2) { width:35%; text-align:left }
 .court-standings :is(td,th):last-child { width:20% }
 .court-standings tbody tr:nth-child(-n+3) td:first-child { color:#ffda85 }
+
+.court-ranks .court-tabs button { padding:6px 2px; font-size:14px; min-width:0 }
+.court-ranks .court-picks { display:grid; grid-template-columns:repeat(3,1fr) }
+.court-ranks summary { color:#ffdf97; cursor:pointer; padding:8px 0; font-size:14px }
+.court-ranks .court-standings td:nth-child(3) { font-weight:700 }

@@ -44,13 +44,18 @@ const lookup = (me: string, id: string) => {
   const room = rooms.get(id)
   return room && (room.a === me || room.b === me) ? room : null
 }
-const view = ({ id, a, b, status, court, reason, joined }: Room): Match => ({
-  id, a, b, status, court, reason, ready: status === 'playing' && Date.now() >= joined,
+const view = ({ id, a, b, status, court, reason, powerChange, joined }: Room): Match => ({
+  id, a, b, status, court, reason, powerChange, ready: status === 'playing' && Date.now() >= joined,
 })
 
 function finish(room: Room, reason: Match['reason'], now: number, winner: Side | null = null) {
   if (room.status === 'playing' && reason === 'score' && winner != null) {
-    recordDuel(getDb(), room.id, winner === 0 ? room.a : room.b, winner === 0 ? room.b : room.a)
+    const players = room.court.players
+    const boosted = players.some(p => p.special)
+    const changes = recordDuel(getDb(), room.id, winner === 0 ? room.a : room.b, winner === 0 ? room.b : room.a,
+      boosted ? undefined : [players[winner].style, players[opponent(winner)].style])
+    if (boosted) room.powerChange = 'boost'
+    else if (changes) room.powerChange = winner === 0 ? changes : [changes[1], changes[0]]
   }
   room.status = 'done'
   room.reason = reason
