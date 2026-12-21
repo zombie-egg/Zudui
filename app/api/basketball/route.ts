@@ -4,7 +4,7 @@ import { PLAY_STYLES, SHOT_MS } from '@/lib/basketball'
 import { hasBasicProfile } from '@/lib/onboarding'
 import { basketballDecision, basketballTick, inviteBasketball } from '@/lib/server/basketball'
 import { basketballRanks } from '@/lib/server/basketball-ranks'
-import { getDb, getProfile, readShared } from '@/lib/server/db'
+import { getDb, getProfile, readShared, version } from '@/lib/server/db'
 import { ONLINE_MS, presenceAt } from '@/lib/server/hall'
 import { fail, readJson } from '@/lib/server/http'
 import { allow } from '@/lib/server/rate'
@@ -26,11 +26,19 @@ const RequestSchema = z.discriminatedUnion('type', [
   }),
 ])
 
+// 版本变化才重新解析共享数据，避免每个移动包都反序列化全部聊天和邀请。
+let banCache: { revision: number; banned: string[] } | undefined
+function currentBans() {
+  const revision = version()
+  if (banCache?.revision !== revision) banCache = { revision, banned: readShared().banned }
+  return banCache.banned
+}
+
 export async function POST(req: Request) {
   const me = await currentUser()
   if (!me) return fail('请先登录', 401)
   if (!hasBasicProfile(getProfile(me.email))) return fail('请先完善基础资料', 403)
-  const { banned } = readShared()
+  const banned = currentBans()
   if (banned.includes(me.email)) return fail('账号已被封禁', 403)
   const body = await readJson(req, RequestSchema)
   if ('error' in body) return body.error

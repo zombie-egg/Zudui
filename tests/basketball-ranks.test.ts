@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { advanceCourt, newCourt } from '../lib/basketball'
 import { createBot } from '../lib/basketball-bot'
 import { basketballDecision, currentBasketball, inviteBasketball } from '../lib/server/basketball'
-import { basketballRanks, recordDuel } from '../lib/server/basketball-ranks'
+import { basketballRanks, recordDuel, transfer } from '../lib/server/basketball-ranks'
 import { getDb } from '../lib/server/db'
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'zudui-rank-'))
@@ -71,6 +71,7 @@ test('人机、练投、取消、平局和掉线均无战绩，线上决胜只�
   game.court.finished = true
   game.court.winner = 1
   assert.equal(currentBasketball(b)?.reason, 'score')
+  assert.deepEqual(currentBasketball(a)?.powerChange, [{points:980, delta:-20}, {points:1020, delta:20}])
   currentBasketball(a)
   recordDuel(db, game.id, b, a)
   assert.deepEqual(basketballRanks(db, b, []).wins.me, { rank: 1, name: '乙', games: 1, wins: 1, mine: true })
@@ -106,4 +107,36 @@ test('榜单限制 50 位，榜外仍能查询本人', () => {
   const ranks = basketballRanks(db, a, [])
   assert.equal(ranks.wins.top.length, 50)
   assert.equal(ranks.rate.me?.rank, 52)
+})
+
+test('独立球员战力，同分、逆袭、强胜弱、上下限与去重', () => {
+  assert.deepEqual([1000,800,1200,2500,0].map(n => transfer(n,1000)), [20,30,10,4,36])
+  assert.equal(transfer(900,2), 2)
+  db.exec('DELETE FROM basketball_power')
+  for (const s of ['kobe','handle','young','power','sniper','guard'] as const) {
+    recordDuel(db, s, a,b,[s,s])
+    assert.equal(recordDuel(db, s, a,b,[s,s]), undefined)
+    assert.equal(basketballRanks(db,a,[]).power[s].me?.points,1020)
+  }
+  recordDuel(db,'upset',b,a,['young','kobe'])
+  const ranks = basketballRanks(db,a,[]).power
+  assert.equal(ranks.kobe.me?.points,998)
+  assert.equal(ranks.young.me?.points,1020)
+  assert.equal(ranks.young.top[1].points,1002)
+  assert.equal(JSON.stringify(ranks).includes('@'),false)
+  assert.equal(basketballRanks(db,a,[b]).power.young.top.length,1)
+})
+test('加强局不影响任一方战力', t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const prior = basketballRanks(db,a,[]).power
+  const r = inviteBasketball(a,b,'kobe')
+  assert.ok(r.ok)
+  assert.ok(basketballDecision(b,r.match.id,'accept','guard').ok)
+  now += 1600
+  r.match.court.players[1].special = true
+  r.match.court.finished = true
+  r.match.court.winner = 0
+  assert.equal(currentBasketball(a)?.powerChange,'boost')
+  assert.deepEqual(basketballRanks(db,a,[]).power,prior)
 })

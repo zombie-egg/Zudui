@@ -186,7 +186,9 @@ export class CourtSession {
     const c = this.court, i = this.side
     const online = this.source
     if (c.finished || (online && !online.ready)) return
-    if (online && performance.now() - this.receivedAt > 375) return
+    // 与服务器移动输入的 550ms 有效期一致。延迟包不再提前冻结本地投篮和移动。
+    const age = online ? performance.now() - this.receivedAt : 0
+    if (age > 550) return
     const motion = this.motion()
     const solo = c.mode !== 'duel'
     if (this.buffered) {
@@ -213,7 +215,12 @@ export class CourtSession {
       const d = Math.min(left, 1 / 50)
       moveOnCourt(c, i, motion, d, solo)
       this.bot?.(c, d)
-      if (online) moveOnCourt(c, i === 0 ? 1 : 0, this.remoteMotion, d, false)
+      if (online) {
+        // 长时间没有新方向时收敛预测，避免对手滑过头又被拉回。
+        const scale = Math.min(1, Math.max(0, (375 - age) / 155))
+        const remote = this.remoteMotion
+        moveOnCourt(c, i === 0 ? 1 : 0, scale === 1 ? remote : { x: remote.x * scale, z: remote.z * scale }, d, false)
+      }
       advanceCourt(c, d, solo)
       left -= d
     }
