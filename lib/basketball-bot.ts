@@ -1,5 +1,5 @@
 import {
-  HOOP, SHOT_CENTER, SHOT_MS, TWO_POINT_RADIUS, canIntercept, chargeShot, defenseSkill, moveOnCourt,
+  HOOP, shotCenter, shotTime, TWO_POINT_RADIUS, canIntercept, chargeShot, defenseSkill, moveOnCourt,
   releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type CourtPlayer, type DriveMove,
 } from './basketball'
 
@@ -40,6 +40,7 @@ export function createBot(level: Level, random = Math.random) {
       return
     }
     // 持续贴身才尝试断球，给进攻方留出变向或提前出手的时间。
+    if (player.taunt && canIntercept(c, 1) && tryIntercept(c, 1)) return
     if (interceptDelay < Infinity) {
       closeTime = canIntercept(c, 1) ? closeTime + dt : 0
       if (closeTime >= interceptDelay && tryIntercept(c, 1)) return
@@ -80,7 +81,7 @@ export function createBot(level: Level, random = Math.random) {
       if (chargeShot(c, 1)) {
         // Timing is committed at gather. A well-timed closeout still shrinks the window.
         const error = (random() * 2 - 1) * (pro ? 0.26 : 0.43)
-        releaseAt = (SHOT_CENTER + error) * SHOT_MS / 1000
+        releaseAt = (shotCenter(c, 1) + error) * shotTime(bot) / 1000
         gatherTime = 0
       }
       return

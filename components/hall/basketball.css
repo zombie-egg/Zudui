@@ -120,6 +120,11 @@
   display:flex; justify-content:space-between; align-items:center; pointer-events:none;
 }
 .basketball-controls button,.basketball-hand { pointer-events:auto; touch-action:none }
+.basketball-controls .basketball-taunt {
+  position:absolute; left:0; bottom:calc(100% + 4px); min-width:64px; height:44px;
+  color:#ffdb8a; font-size:13px; background:#10263bee; border:1px solid #ffdc93; border-radius:18px;
+}
+.basketball-controls .basketball-taunt:disabled { opacity:.65 }
 .basketball-hand {
   width:108px; height:108px; display:grid; place-items:center; border-radius:50%;
   background:radial-gradient(circle,#051a2d61 33%,#17334771 35%,#faffff34 69%);

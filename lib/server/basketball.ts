@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import {
-  SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept,
+  canQueueShot, SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, tryTaunt,
   type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
 
@@ -15,13 +15,14 @@ export function courtSpecial(email: string) {
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
-type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | 'intercept' | DriveMove
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | 'intercept' | 'taunt' | DriveMove
 type Room = Omit<Match, 'ready'> & {
   updated: number
   expires: number
   joined: number
   motion: [Motion, Motion]
   heartbeat: [number, number]
+  queued?: Side
   charge: [number | null, number | null]
   requests: [{ start: number; count: number }, { start: number; count: number }]
 }
@@ -96,6 +97,11 @@ function advance(room: Room, now: number) {
     if (players !== court.players) {
       room.charge = [null, null]
       room.motion = [rest(), rest()]
+      room.queued = undefined
+    } else if (room.queued != null && !court.players[room.queued].dashLeft) {
+      const i = room.queued
+      room.queued = undefined
+      if (!tryDunk(court, i) && chargeShot(court, i)) room.charge[i] = next
     }
     cursor = next
   }
@@ -195,20 +201,25 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   room.motion[side] = motion
   if (input === 'intercept' && tryIntercept(room.court, side)) {
     // 只允许服务端按真实距离和双方角色断球。旧方尚未松手的蓄力不能在新回合生效。
+    room.queued = undefined
     room.charge = [null, null]
     room.motion = [rest(), rest()]
     room.court.seconds = Math.min(room.court.seconds, (room.expires - now) / 1000)
   }
+  if (input === 'taunt') tryTaunt(room.court, side)
   if (input === 'block') tryBlock(room.court, side)
   if (input === 'dunk') tryDunk(room.court, side)
   if (input === 'dash' || input === 'cross' || input === 'between' || input === 'behind') {
     tryDash(room.court, side, motion, input)
   }
   // 服务端只按双方已锁定的球风和实际起跳位置决定终结动作，兼容旧端的投篮键。
-  if (input === 'press' && room.charge[side] == null && !tryDunk(room.court, side) && chargeShot(room.court, side)) {
+  if (input === 'press' && canQueueShot(room.court, side)) {
+    room.queued = side
+  } else if (input === 'press' && room.charge[side] == null && !tryDunk(room.court, side) && chargeShot(room.court, side)) {
     room.charge[side] = now
   }
   if (input === 'release' || input === 'cancel') {
+    if (room.queued === side) room.queued = undefined
     const began = room.charge[side]
     room.charge[side] = null
     if (input === 'release' && began != null) {

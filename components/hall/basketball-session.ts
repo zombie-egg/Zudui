@@ -1,5 +1,5 @@
 import {
-  SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
+  canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
   canDash, canIntercept, finishFor, finishTempo, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '@/lib/basketball'
 import { createBot } from '@/lib/basketball-bot'
@@ -7,7 +7,7 @@ import { CourtSound } from './basketball-sound'
 import { CourtCues } from './basketball-cues'
 
 export type Training = PracticeMode | 'rookie' | 'pro'
-type Input = 'press' | 'release' | 'cancel' | 'block' | 'intercept' | DriveMove | 'dunk'
+type Input = 'press' | 'release' | 'cancel' | 'block' | 'taunt' | 'intercept' | DriveMove | 'dunk'
 type Command = { input: Input; heldMs?: number; x?: number; z?: number }
 type Motion = { x: number; z: number }
 const zero = () => ({ x: 0, z: 0 })
@@ -32,6 +32,7 @@ export class CourtSession {
   constructor(readonly sound: CourtSound) {}
   side: 0 | 1 = 0
   private stick = zero()
+  queuedShot = false
   began: number | null = null
   private bot?: ReturnType<typeof createBot>
   private yaw = 0
@@ -89,6 +90,7 @@ export class CourtSession {
 
   private apply({ input, heldMs, x, z }: Command) {
     const c = this.court, i = this.side
+    if (input === 'taunt') return tryTaunt(c, i)
     if (input === 'press') return chargeShot(c, i)
     if (input === 'block') return tryBlock(c, i)
     // 抢断立即换球权。联机时不能在未确认的本地快照上提前夺球。
@@ -117,6 +119,11 @@ export class CourtSession {
     return this.actions.some(action => action.input === 'intercept')
   }
 
+  taunt() {
+    if (this.began !== null) return
+    if (this.send({ input: 'taunt' })) this.clearBuffer()
+  }
+
   intercept() {
     this.sound.unlock()
     if (this.began !== null || !canIntercept(this.court, this.side)) return false
@@ -132,12 +139,17 @@ export class CourtSession {
     // 'dunk' is the existing close-range wire command. The server chooses the
     // finish. Leave began null so lifting the same finger never fires a jumper.
     if (finishFor(this.court, this.side)) return this.send({ input: 'dunk' })
+    if (canQueueShot(this.court, this.side)) {
+      this.queuedShot = true
+      return true
+    }
     if (!this.send({ input: 'press' })) return false
     this.began = performance.now()
     return true
   }
 
   end(cancel: boolean) {
+    this.queuedShot = false
     if (this.began == null) return
     const heldMs = Math.min(SHOT_MS * 1.3, performance.now() - this.began)
     this.began = null
@@ -145,6 +157,7 @@ export class CourtSession {
   }
 
   clearBuffer() {
+    this.queuedShot = false
     this.buffered = undefined
   }
 
@@ -223,6 +236,10 @@ export class CourtSession {
       }
       advanceCourt(c, d, solo)
       left -= d
+    }
+    if (this.queuedShot && !c.players[i].dashLeft) {
+      this.queuedShot = false
+      if (c.turn === i && canShoot(c, i)) this.begin()
     }
     if (!canShoot(c, i)) this.began = null
     this.effects()

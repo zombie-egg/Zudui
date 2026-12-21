@@ -219,9 +219,9 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
   }
 })
 
-test('陪练贴身后使用合法技能并完成反击，尼克杨对其他角色只能常规封盖', () => {
+test('陪练贴身后使用合法技能并完成反击，尼克杨对其他角色也能抢断', () => {
   for (const [home, away, skill] of [
-    ['power', 'kobe', 'elbow'], ['kobe', 'young', 'steal'], ['power', 'young', null],
+    ['power', 'kobe', 'elbow'], ['kobe', 'young', 'steal'], ['power', 'young', 'steal'],
   ] as const) {
     const c = newCourt(false)
     c.players[0].style = home
@@ -238,5 +238,35 @@ test('陪练贴身后使用合法技能并完成反击，尼克杨对其他角�
     assert.equal(c.turn, skill ? 1 : 0)
     assert.equal(c.attempts, skill ? 1 : 0)
     assert.equal(special, !!skill)
+  }
+})
+
+test('联机双方看到同一嘲讽，持球人不能边跳边投', t => {
+  let now = 800000
+  t.mock.method(Date, 'now', () => now)
+  const { a, b, id } = open('dance', 'sniper', 'guard')
+  now += 1800
+  basketballTick(b, id, idle, 'taunt')
+  basketballTick(a, id, idle, 'taunt')
+  basketballTick(a, id, idle, 'press')
+  const c = currentBasketball(b)!.court
+  assert.ok(c.players[0].taunt && !c.players[1].taunt && !c.players[0].charging)
+  now += 1500
+  assert.ok(!currentBasketball(a)!.court.players[0].taunt)
+})
+
+test('服务端接住变向末段预按，松手取消不会自动投篮', t => {
+  let now = 900000
+  t.mock.method(Date, 'now', () => now)
+  for (const cancel of [true, false]) {
+    const { a, b, id } = open('buffer' + cancel, 'handle', 'guard')
+    now += 1800
+    basketballTick(a, id, { x: 1, z: 0 }, 'cross')
+    now += 200
+    basketballTick(a, id, idle, 'press')
+    assert.ok(!currentBasketball(b)!.court.players[0].charging)
+    if (cancel) basketballTick(a, id, idle, 'cancel')
+    now += 120
+    assert.equal(currentBasketball(b)!.court.players[0].charging, !cancel)
   }
 })
