@@ -62,6 +62,20 @@ test('电脑对战贴防时使用突破并在攻时结束前出手', () => {
   assert.equal(c.turn, 1)
 })
 
+test('科比陪练突破入内时也可以上篮或拉杆', () => {
+  const c = newCourt(false)
+  c.players[1].style = 'kobe'
+  advanceCourt(c, c.seconds, false)
+  const sequence = [0.9, 0.8, 0.3, 0.6, 0.4]
+  const bot = createBot('pro', () => sequence.shift() ?? 0.5)
+  for (let i = 0; i < 300 && !c.ball; i++) {
+    bot(c, step)
+    advanceCourt(c, step, false)
+  }
+  assert.ok(c.ball?.finish === 'scoop' || c.ball?.finish === 'reverse')
+  assert.equal(c.attempts, 1)
+})
+
 test('相同随机种子下打法可复现，两档陪练均能近投、远投，也可能投失', () => {
   function simulate(level: 'rookie' | 'pro') {
     let seed = 905

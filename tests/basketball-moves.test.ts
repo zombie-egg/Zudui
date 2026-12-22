@@ -163,6 +163,7 @@ test('内线根据球风、角度和距离切换动作，外线保留蓄力跳�
     ['power', 'power', 'tomahawk', 'power'],
     ['guard', 'tomahawk', 'reach', 'reach'],
     ['young', 'scoop', 'reverse', 'scoop'],
+    ['kobe', 'scoop', 'reverse', 'scoop'],
   ]
   for (const [style, front, wing, edge] of cases) {
     const c = newCourt(true, 'free')
@@ -220,7 +221,7 @@ test('拉杆先举球再收回，跨过身体换手后才二次上挑', () => {
 })
 
 test('上篮和扣篮避开篮圈再向下穿网，压哨和长帧均只得一次分', () => {
-  for (const style of ['sniper', 'power', 'handle', 'guard', 'young'] as const) {
+  for (const style of PLAY_STYLES) {
     for (const distance of [1.13, dunkRange(style)]) {
       for (const step of [1 / 120, 0.13, 2]) {
         const c = newCourt(true)
@@ -274,8 +275,8 @@ test('力量型起跳更远且抗干扰，护框型能在正面及时封盖，�
   assert.equal(contest('power', 'guard', 0, 0.32), 'made')
 })
 
-test('科比从底线到远端均锁定后仰，实际出手点与抬球位置一致', () => {
-  for (const [x, z] of [[0, -4.65], [-1.3, -4.6], [2, -1], [3.65, 2.3]]) {
+test('科比中远距离锁定后仰，实际出手点与抬球位置一致', () => {
+  for (const [x, z] of [[0, HOOP.z + 2.71], [-2.8, -4.6], [2, -1], [3.65, 2.3]]) {
     const c = newCourt(true, 'free')
     Object.assign(c.players[0], { x, z, style: 'kobe', moving: true })
     assert.equal(finishFor(c, 0), null)
@@ -297,10 +298,15 @@ test('尼克杨左右大变向，只有对位科比才提升投篮容错并可�
       Object.assign(c.players[0], { style: 'young', x: 0, z: 0 })
       assert.ok(tryDash(c, 0, { x: direction, z: 0 }, 'cross'))
       for (let i = 0; i < frames; i++) advanceCourt(c, moveDuration('cross') / frames, true)
-      near(c.players[0].x, 2.15 * direction)
+      near(c.players[0].x, 1.8 * direction)
       near(c.players[0].z, -1.95)
     }
   }
+  const boosted = newCourt(true, 'free')
+  Object.assign(boosted.players[0], { style: 'young', special: true, x: 0, z: 0 })
+  assert.ok(tryDash(boosted, 0, { x: 1, z: 0 }, 'cross'))
+  advanceCourt(boosted, 0.4, true)
+  assert.ok(boosted.players[0].x > 1.8 && boosted.players[0].x < 2.4)
   const duel = newCourt(false)
   const normal = timingWindow(duel, 0, false)
   duel.players[0].style = 'young'
@@ -324,7 +330,7 @@ test('全部对位按角色和距离校验拦截，持球人、跳起的防守�
       const skill = defense === 'kobe' ? 'elbow' : 'steal'
       assert.equal(defenseSkill(c, 0), null)
       assert.equal(defenseSkill(c, 1), skill)
-      const range = defense === 'young' && attack === 'kobe' ? 1.4 : INTERCEPT_RANGE[skill]
+      const range = defense === 'young' && attack === 'kobe' ? INTERCEPT_RANGE.rival : INTERCEPT_RANGE[skill]
       Object.assign(c.players[1], { x: c.players[0].x, z: c.players[0].z - range - 0.01 })
       assert.equal(tryIntercept(c, 1), false)
       c.players[1].z += 0.01
@@ -361,7 +367,7 @@ test('原地断球打断蓄力、突破并重置攻时，护球结束才可反�
   assert.ok(!tryIntercept(c, 0) && !tryIntercept(c, 1))
   advanceCourt(c, INTERCEPT_COOLDOWN - INTERCEPT_SECONDS, false)
   assert.equal(c.interception?.left, 0)
-  assert.ok(!tryIntercept(c, 0)) // 反抢者还在背后
+  assert.ok(canIntercept(c, 0)) // 护球结束后，贴在身后的科比也可反抢
   c.players[0].z = c.players[1].z - 0.8
   assert.ok(tryDash(c, 1, idle, 'cross') && tryIntercept(c, 0))
   assert.equal(c.turn, 0)
@@ -372,13 +378,13 @@ test('原地断球打断蓄力、突破并重置攻时，护球结束才可反�
   assert.deepEqual(c.scores, [0, 0])
 })
 
-test('科比须从正面贴身拦截，收球距离更短，换手只保护动作本身', () => {
+test('科比前后贴身均可拦截，收球距离更短，换手只保护动作本身', () => {
   for (const special of [false, true]) {
     const c = newCourt(false)
     const [a, d] = c.players
     Object.assign(a, { x: 0, z: 0, dir: Math.PI, style: 'handle' })
     Object.assign(d, { x: 0, z: 0.7, style: 'kobe', special })
-    assert.equal(tryIntercept(c, 1), false)
+    assert.ok(canIntercept(c, 1))
     const reach = special ? 1.55 : 1
     d.z = -0.95 * reach
     assert.ok(canIntercept(c, 1))

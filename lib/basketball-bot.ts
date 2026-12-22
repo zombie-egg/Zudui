@@ -1,5 +1,5 @@
 import {
-  HOOP, shotCenter, shotTime, TWO_POINT_RADIUS, canIntercept, chargeShot, defenseSkill, moveOnCourt,
+  HOOP, shotCenter, shotTime, TWO_POINT_RADIUS, canIntercept, chargeShot, defenseSkill, moveOnCourt, moveSpeed,
   releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type CourtPlayer, type DriveMove,
 } from './basketball'
 
@@ -116,7 +116,6 @@ export function createBot(level: Level, random = Math.random) {
         wing = random() < (player.x > bot.x ? 0.75 : 0.25) ? -1 : 1
         plan = random() < (c.scores[0] > c.scores[1] ? 0.66 : 0.37) ? 'arc'
           : random() < (pro ? 0.7 : 0.52) ? 'drive' : 'pullup'
-        if (bot.style === 'kobe' && plan === 'drive') plan = 'pullup'
         shootAfter = (plan === 'drive' ? 2.7 : 1.45) + random() * 0.95
         move = undefined
         if (bot.style === 'young') move = 'cross'
@@ -137,7 +136,7 @@ export function createBot(level: Level, random = Math.random) {
       else defend(c, dt)
     }
     // Slow down into the target so the player doesn't jitter around it on low frame rates.
-    const scale = c.ball && !contesting ? 0 : (pro ? 1 : 0.74) / Math.max(distance(bot, target), 0.27, dt * 4.15)
+    const scale = c.ball && !contesting ? 0 : (pro ? 1 : 0.74) / Math.max(distance(bot, target), 0.27, dt * moveSpeed(bot, c.turn === 0))
     stick.x = (target.x - bot.x) * scale
     stick.z = (target.z - bot.z) * scale
     moveOnCourt(c, 1, stick, dt, false)

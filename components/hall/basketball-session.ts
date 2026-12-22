@@ -1,6 +1,6 @@
 import {
-  canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, newCourt, releaseShot,
-  canDash, canIntercept, finishFor, finishTempo, finishRelease, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
+  canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, moveSpeed, newCourt, releaseShot,
+  canDash, canIntercept, finishFor, finishTempo, finishRelease, inputWindow, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '../../lib/basketball'
 import { createBot } from '../../lib/basketball-bot'
 import { CourtSound } from './basketball-sound'
@@ -11,10 +11,6 @@ type Input = 'press' | 'release' | 'cancel' | 'block' | 'taunt' | 'intercept' | 
 type Command = { input: Input; heldMs?: number; x?: number; z?: number }
 type Motion = { x: number; z: number }
 const zero = () => ({ x: 0, z: 0 })
-// Allow the next dribble after the first planted step, without shortening its cooldown.
-function inputWindow(p: Court['players'][number]) {
-  return p.dashLeft > 0 && p.move !== 'dash' ? 0.32 : 0.19
-}
 
 export function acceptsMove(c: Court, side: 0 | 1) {
   const p = c.players[side]
@@ -44,6 +40,8 @@ export class CourtSession {
   private receivedAt = 0
   private remoteMotion = zero()
   private correction = zero()
+  // Only the most recent in-flight input window is needed. Store turns, not every render frame.
+  private steering: (Motion & { at: number })[] = []
   private actions: Command[] = []
   private buffered?: { command: { input: DriveMove } & Motion; expires: number }
   private wake?: () => void
@@ -70,6 +68,7 @@ export class CourtSession {
     this.source = undefined
     this.remoteMotion = zero()
     this.correction = zero()
+    this.steering.length = 0
     this.actions = []
     this.prepareSound(this.court)
     this.stick = zero()
@@ -93,6 +92,41 @@ export class CourtSession {
       x: (this.stick.x * cos + this.stick.z * sin) / scale,
       z: (this.stick.z * cos - this.stick.x * sin) / scale,
     }
+  }
+
+  private rememberMotion(motion: Motion) {
+    const last = this.steering[this.steering.length - 1]
+    if (last && Math.hypot(motion.x - last.x, motion.z - last.z) < 0.015) return
+    if (this.steering.length === 32) this.steering.shift()
+    this.steering.push({ ...motion, at: performance.now() })
+  }
+
+  // The server integrates the previous direction up to the tick. Replay recent
+  // local turns in order instead of applying the newest direction to the whole RTT.
+  private replaySteering(now: number, seconds: number) {
+    const from = now - seconds * 1000
+    for (let n = 0; n < this.steering.length; n++) {
+      const sample = this.steering[n]
+      const end = this.steering[n + 1]?.at ?? now
+      const duration = end - Math.max(sample.at, from)
+      if (duration > 0) moveOnCourt(this.court, this.side, sample, duration / 1000, false)
+    }
+  }
+
+  private reconcile(dt: number, motion: Motion) {
+    const p = this.court.players[this.side]
+    if (p.dashLeft || (this.court.turn === this.side && this.court.ball?.finish)) return
+    const error = Math.hypot(this.correction.x, this.correction.z)
+    if (!error) return
+    // Do not let a stale snapshot overpower the stick during a reversal.
+    const speed = Math.hypot(motion.x, motion.z)
+    const opposing = this.correction.x * motion.x + this.correction.z * motion.z < 0
+    const limit = speed > 0.08 && opposing && !p.charging ? 1.7 * Math.min(1, speed) : 3.1
+    const fraction = Math.min(1 - Math.exp(-dt * 13), limit * dt / error)
+    p.x += this.correction.x * fraction
+    p.z += this.correction.z * fraction
+    this.correction.x *= 1 - fraction
+    this.correction.z *= 1 - fraction
   }
 
   private apply({ input, heldMs, x, z }: Command) {
@@ -216,21 +250,22 @@ export class CourtSession {
     const c = this.court, i = this.side
     const online = this.source
     if (c.finished || (online && !online.ready)) return
-    // 与服务器移动输入的 550ms 有效期一致。延迟包不再提前冻结本地投篮和移动。
+    // 只在本机额外保留 200ms 的减速窗口，断网时不无限预测。
     const age = online ? performance.now() - this.receivedAt : 0
-    if (age > 550) return
+    if (age > 750) return
     const motion = this.motion()
     const solo = c.mode !== 'duel'
     if (this.buffered && (performance.now() > this.buffered.expires || c.turn !== i || c.ball)) this.clearBuffer()
     // Predict motion and the arc between packets, never predict a change of possession.
     if (online) {
-      const fraction = 1 - Math.exp(-dt * 13)
-      if (c.turn !== i || !c.ball?.finish) {
-        c.players[i].x += this.correction.x * fraction
-        c.players[i].z += this.correction.z * fraction
+      this.rememberMotion(motion)
+      // Briefly coast to a stop after the server expires the last input.
+      if (age > 550) {
+        const scale = (750 - age) / 200
+        motion.x *= scale
+        motion.z *= scale
       }
-      this.correction.x *= 1 - fraction
-      this.correction.z *= 1 - fraction
+      this.reconcile(dt, motion)
       if (!c.ball && c.seconds <= dt) return
       if (c.ball && c.ball.age + dt >= (c.result === 'blocked' ? BLOCKED_LIMIT : FLIGHT_LIMIT)) return
     }
@@ -277,7 +312,8 @@ export class CourtSession {
       this.clearBuffer()
       this.began = null
       // Pointer capture can span a steal or a check-in; there may be no new pointermove.
-      if (prev?.id !== match.id || !match.ready || next.finished) this.stick = zero()
+      if (prev?.id !== match.id || next.finished) this.stick = zero()
+      this.steering.length = 0
       this.effects()
       return
     }
@@ -287,11 +323,22 @@ export class CourtSession {
     if (match.opponentMotion) {
       this.remoteMotion = match.opponentMotion
     } else if (rival.moving && interval > 0 && interval < 0.4) {
-      const speed = next.turn === j ? 3.5 : 4.15
+      const speed = moveSpeed(rival, next.turn !== j)
       this.remoteMotion = { x: (rival.x - last.x) / interval / speed, z: (rival.z - last.z) / interval / speed }
     }
-    // A delayed dribble snapshot must not rewind a charge to before the gather.
     const player = next.players[i], old = before.players[i]
+    // "Received" does not necessarily mean "executed": a follow-up can still
+    // be waiting on the server cooldown. Keep this local cut until resolved.
+    const pendingCut = next.turn === i && !next.ball && !player.charging && !player.fall && old.chain > 0 &&
+      (match.queuedMove === old.move || this.actions.some(action => action.input === old.move))
+    if (pendingCut) {
+      Object.assign(player, {
+        x: old.x, z: old.z, dir: old.dir, moving: old.moving, move: old.move, hand: old.hand,
+        dashX: old.dashX, dashZ: old.dashZ, dashLeft: old.dashLeft, dashCooldown: old.dashCooldown,
+        chain: old.chain, chainLeft: old.chainLeft, lastCut: old.lastCut,
+      })
+    }
+    // A delayed dribble snapshot must not rewind a charge to before the gather.
     const gather = old.charging && canQueueShot(next, i) && player.dashLeft < next.seconds
       ? player.dashLeft : 0
     if (gather) {
@@ -299,21 +346,32 @@ export class CourtSession {
       if (this.began !== null && !this.actions.some(a => a.input === 'press')) chargeShot(next, i)
     }
     // A tap can arrive while another packet is in flight. Replay only unacknowledged inputs.
-    for (const action of this.actions) this.apply(action)
+    for (const action of this.actions) {
+      if (pendingCut && (action.input === 'dash' || action.input === 'cross' ||
+          action.input === 'between' || action.input === 'behind')) continue
+      this.apply(action)
+    }
     const delay = Math.max(0, Math.min(roundTrip / 2000, 0.095) - gather)
-    moveOnCourt(next, i, this.motion(), delay, false)
+    if (!pendingCut && !player.dashLeft && !player.charging && !next.ball?.finish) {
+      this.replaySteering(now, Math.min(roundTrip / 1000, 0.22))
+    }
     moveOnCourt(next, j, this.remoteMotion, delay, false)
-    if (Math.hypot(player.x - old.x, player.z - old.z) < 0.95 && !player.charging && !player.dashLeft &&
-        (next.turn !== i || !next.ball?.finish)) {
+    if (!pendingCut && !next.ball && next.players[next.turn].dashCooldown && next.seconds > delay) {
+      const drive = next.players[next.turn], previous = before.players[next.turn]
+      const ahead = drive.move === previous.move && drive.chain === previous.chain
+        ? drive.dashLeft - previous.dashLeft : 0
+      advanceCourt(next, Math.min(next.seconds - 0.001, Math.max(delay, ahead)), false)
+      // A late snapshot may still contain the recovery after the planted step.
+      // Keep the same cut's local clock monotone within the server's queue window.
+      if (drive === player && drive.chain > 0 && drive.chain === old.chain && drive.move === old.move &&
+          drive.dashCooldown <= inputWindow(drive)) {
+        drive.dashCooldown = Math.max(drive.dashLeft, Math.min(drive.dashCooldown, old.dashCooldown))
+      }
+    }
+    if (next.turn !== i || !next.ball?.finish) {
       this.correction = { x: player.x - old.x, z: player.z - old.z }
       player.x = old.x
       player.z = old.z
-    }
-    if (!next.ball && next.players[next.turn].dashCooldown && next.seconds > delay) {
-      const drive = next.players[next.turn], previous = before.players[next.turn]
-      const ahead = drive.move === previous.move && drive.chain === previous.chain
-        ? Math.min(0.16, drive.dashLeft - previous.dashLeft) : 0
-      advanceCourt(next, Math.min(next.seconds - 0.001, Math.max(delay, ahead)), false)
     }
     if (next.ball && (match.court.ball || next.ball.finish)) {
       const age = next.ball.age
@@ -352,6 +410,8 @@ export class CourtSession {
       const timeout = window.setTimeout(() => controller.abort(), 3200)
       const started = performance.now()
       lastSent = started
+      self.steering.length = 0
+      self.rememberMotion(self.motion())
       const command = self.actions[0]
       try {
         const response = await fetch('/api/basketball', {
@@ -399,6 +459,7 @@ export class CourtSession {
       current?.abort()
       window.clearTimeout(timer)
       this.actions.length = 0
+      this.steering.length = 0
       this.wake = undefined
     }
   }

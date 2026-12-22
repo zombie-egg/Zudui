@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {
-  BLOCK_SECONDS, HOOP, INTERCEPT_SECONDS, finishTempo, finishHand, finishReach, finishRelease, finishTravel, type Court, type PlayStyle,
+  BLOCK_SECONDS, HOOP, INTERCEPT_SECONDS, finishTempo, finishHand, finishReach, finishRelease, finishTravel,
+  shotCenter, timingWindow, type Court, type PlayStyle,
 } from '@/lib/basketball'
 import type { CourtSound } from './basketball-sound'
 import type { Figure } from '@/lib/figure'
@@ -340,8 +341,10 @@ export class BasketballScene {
       const velocity = Math.max(0.001, Math.hypot(dx, dz))
       const cos = Math.cos(pose.dir), sin = Math.sin(pose.dir)
       const block = Math.sin(Math.PI * pose.blockLeft / BLOCK_SECONDS) * (pose.style === 'guard' ? 1.16 : 1)
+      // 科比的绿区逐回合变化。按空位时最早的绿区收好球，防守人离开也不会让球突然跳到额前。
+      const gatherBy = pose.charging && pose.style === 'kobe' ? shotCenter(court, i) - timingWindow(court, i, true) : undefined
       athlete.animate(this.gameTime, dt, { pose, ball: flight, blocked: court.result === 'blocked',
-        moving: pose.moving, offense: court.turn === i,
+        moving: pose.moving, offense: court.turn === i, gatherBy,
         recoil: i !== court.turn && theft ? Math.sin(progress * Math.PI) : 0,
         flight: flight?.age ?? null, charging: pose.charging, block,
         strafe: (dx * cos - dz * sin) / velocity, forward: (dx * sin + dz * cos) / velocity })

@@ -45,7 +45,7 @@ export function BasketballRanking({ back, initial }: { back: () => void; initial
         <button key={s} type='button' aria-pressed={style === s} onClick={() => pick(s)}>{ROSTER[s].name}</button>
       )}</div>
       <details><summary>{ROSTER[style].name} · 战力规则</summary>
-        <p>每名球员独立从 1000 分起算。只算双方均未开启加强的真人胜负局。旧战绩不补分。本站每名球员前 10 名且打满 5 场可获国服标记，同分并列。</p>
+        <p>每名球员独立从 1000 分起算。指定账号开启加强仍可参与战力结算。任一方开启非计分加强时，双方战力不变。旧战绩不补分。本站每名球员前 10 名且打满 5 场可获国服标记，同分并列。</p>
         <p>同分胜加 20、负减 20。低 200 分赢加 30，高 200 分赢加 10。双方转移分数为 40 ÷ (1 + 10 的「胜方与负方赛前分差 ÷ 400」次方)，四舍五入后限制在 4～36 分，最多扣到 0 分。</p>
       </details>
     </>}
