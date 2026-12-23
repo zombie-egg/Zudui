@@ -56,3 +56,9 @@
 .hall-root[data-meeting] .hall-tag span { display:none; }
 .hall-root[data-meeting] .hall-tag b { max-width:18vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hall-root[data-meeting] .hall-tag[data-online=false] { opacity:.92; }
+
+.classic-guide .classic-spot .library-entry {
+  display:flex; margin-top:12px; min-height:48px; padding:0 14px;
+  background:#e3efe6; color:#285940; gap:8px; font-size:15px;
+}
+.classic-guide .library-entry svg:last-child { margin-left:auto; }

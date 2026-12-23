@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IconChevronLeft, IconChevronRight, IconExternalLink, IconMapPin, IconUsers } from '@tabler/icons-react'
+import Link from 'next/link'
+import { IconBox, IconChevronLeft, IconChevronRight, IconExternalLink, IconMapPin, IconUsers } from '@tabler/icons-react'
 import { places, type Place } from '@/lib/meeting-places'
 import './classic-guide.css'
 
@@ -58,6 +59,11 @@ export function ClassicGuide({ onClose, onMatch }: {
         {place ? <section className="classic-spot">
           <h3>{place.title}</h3>
           <p>{place.intro}</p>
+          {place.title === '图书馆' && (
+            <Link prefetch={false} className="library-entry" href="/library#guide" target="_blank" rel="noopener">
+              <IconBox aria-hidden="true" />进入 3D 图书馆<IconChevronRight aria-hidden="true" />
+            </Link>
+          )}
         </section> : <section className="classic-spot">
           <h3>选择你们要集合的地点</h3>
           <div className="classic-place-list">
