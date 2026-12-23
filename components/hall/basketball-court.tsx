@@ -122,7 +122,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const pressY = useRef(0)
   const exitButton = useRef<HTMLButtonElement>(null)
   const shootButton = useRef<HTMLButtonElement>(null)
-  const settings = useRef<{ active: boolean; paused: boolean; inputLocked?: boolean; opponent?: HallPlayer['figure']; previewStyle?: PlayStyle }>({
+  const settings = useRef<{ active: boolean; paused: boolean; inputLocked?: boolean; canSteer?: boolean; opponent?: HallPlayer['figure']; previewStyle?: PlayStyle }>({
     active: false, paused: false,
   })
 
@@ -136,6 +136,8 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const versus = court.mode === 'duel'
   const myTurn = court.turn === side
   const ready = (!duel || duel.ready) && !network && !leaving
+  // 倒计时只记录推杆方向，开球前由 CourtSession 锁住移动和所有动作。
+  const canSteer = !network && !leaving && !busy && !court.finished && (!duel || duel.status === 'playing')
   // Use predicted input availability, but never a predicted online score or turn.
   const controls = duel?.ready && court.turn === predicted.turn && predicted.mode === 'duel' ? predicted : court
   const finish = finishFor(controls, side)
@@ -148,9 +150,9 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   useEffect(() => {
     initial.current = valid
     settings.current = { active, paused: (leaving && !duel) || court.finished,
-      inputLocked: !ready || court.finished || busy, opponent: rivalFigure,
+      inputLocked: !ready || court.finished || busy, canSteer, opponent: rivalFigure,
       previewStyle: !active && choice === 'roster' ? style : undefined }
-  }, [valid, active, leaving, court.finished, rivalFigure, choice, style, ready, busy, duel])
+  }, [valid, active, leaving, court.finished, rivalFigure, choice, style, ready, busy, duel, canSteer])
 
   useEffect(() => {
     if (connectedId && initial.current) return session.connect(initial.current, me, setOnline, setNetwork)
@@ -171,6 +173,8 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
       const cfg = settings.current
       if (cfg.active && !cfg.paused && !document.hidden) session.step(dt, yaw)
       const c = session.court, i = session.side, p = c.players[i]
+      // 按住投篮被断球后，旧手指即使还没抬起，也不能挡住另一指起跳封盖。
+      if (c.turn !== i) shotPointer.current = null
       // Pointer feedback is painted once per animation frame without rerendering React.
       if (needle.current) {
         const held = session.began
@@ -270,8 +274,8 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
         setLeaving(v => !v)
         return
       }
-      if (cfg.inputLocked || cfg.paused) return
       const key = e.key.toLowerCase()
+      if (cfg.paused || (cfg.inputLocked && !(cfg.canSteer && motionKeys.has(key)))) return
       if (motionKeys.has(key) && !drag.current) {
         e.preventDefault()
         keys.add(key)
@@ -329,7 +333,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const jumpName = jumper === 'fade' ? '后仰跳投' : jumper === 'pullup' ? '急停跳投' : null
   const opponentName = duel ? `${rivalName} · ${rival?.name ?? '对手'}` : `陪练 · ${rivalName}`
   const outcome = !versus ? '训练完成' : court.winner == null ? '平局' : court.winner === side ? '你赢了' : '对方获胜'
-  const feedback = network || (duel && !duel.ready ? '准备开球' : player.charging ? '' :
+  const feedback = network || (duel && !duel.ready ? '准备开球 · 可先推摇杆' : player.charging ? '' :
     controls.players[controls.turn].taunt ? celebrations[controls.players[controls.turn].style] + (myTurn ? ' · 小心被抢断' : ' · 趁机抢断') :
     controls.players[1 - controls.turn].fall ? (myTurn ? '晃倒对手！' : '失去平衡') :
     turnover ? turnoverText + (stolen ? '成功' : ' · 丢球') :
@@ -350,8 +354,9 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
   const accuracy = attempts ? Math.round(court.makes * 100 / attempts) + '%' : '—'
   const time = Math.ceil(court.seconds)
   const cooldown = Math.ceil(player.cooldown * 10) / 10
-  const defenseHint = !defense || player.interceptCooldown > 0 || player.blockLeft > 0 ? '提前卡位，起跳封盖' :
-    pending ? '等待判定' : defenseReady ? `现在可以${defenseName}` : defense === 'elbow' ? '正面贴防，避开换手' : `靠近${rivalName}可${defenseName}`
+  const defenseHint = player.fall ? '站稳后再防守' : !defense || player.interceptCooldown > 0 || player.blockLeft > 0 ? '提前卡位，起跳封盖' :
+    pending ? '等待判定' : defenseReady ? `现在可以${defenseName}` :
+    defense === 'elbow' || player.style === 'guard' ? '前后贴防，避开换手' : `靠近${rivalName}可${defenseName}`
   const hint = !myTurn ? defenseHint : finish ? `轻点 · ${finishes[finish].name}` :
     player.charging && jumpName ? `${jumpName} · 绿区松手` :
     boosted ? '对位加成 · 绿区 +35%' :
@@ -420,7 +425,7 @@ export function BasketballCourt({ special, engine, me, players, match, action, o
           <div>{SPOTS.map((s, i) => <i key={s.x} data-reached={i <= spotIndex(court)} />)}</div>每点 2 球</div>
           : <div className='basketball-hand' aria-label='方向摇杆，键盘可用方向键'
             onPointerDown={e => {
-              if (!ready || drag.current || e.button !== 0) return
+              if (!canSteer || drag.current || e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
               drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
             }}

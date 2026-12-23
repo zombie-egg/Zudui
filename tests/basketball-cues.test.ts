@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { CourtCues } from '../components/hall/basketball-cues'
-import { advanceCourt, chargeShot, newCourt, releaseShot, SHOT_CENTER, SHOT_MS, tryIntercept } from '../lib/basketball'
+import { advanceCourt, chargeShot, newCourt, releaseShot, shotCenter, shotTime, SHOT_CENTER, SHOT_MS, tryIntercept } from '../lib/basketball'
 
 test('科比首次出手、连续命中和终场分别播报，重复同步同一帧不重播', () => {
   const cues = new CourtCues()
@@ -9,7 +9,7 @@ test('科比首次出手、连续命中和终场分别播报，重复同步同�
   c.players[0].style = 'kobe'
   const shoot = () => {
     assert.ok(chargeShot(c, 0))
-    releaseShot(c, 0, SHOT_CENTER * SHOT_MS, true)
+    releaseShot(c, 0, shotCenter(c, 0) * shotTime(c.players[0]), true)
   }
   shoot()
   assert.equal(cues.read(c, 0), 'what')

@@ -126,7 +126,16 @@ test('独立球员战力，同分、逆袭、强胜弱、上下限与去重', ()
   assert.equal(JSON.stringify(ranks).includes('@'),false)
   assert.equal(basketballRanks(db,a,[b]).power.young.top.length,1)
 })
-test('加强局不影响任一方战力', t => {
+test('普通账号无法通过邀请或接受时的开关获得加强', () => {
+  const r = inviteBasketball(a, b, 'kobe', true)
+  assert.ok(r.ok)
+  const reply = basketballDecision(b, r.match.id, 'accept', 'guard', true)
+  assert.ok(reply.ok)
+  assert.equal(reply.match.court.players.some(p => p.special), false)
+  basketballDecision(a, r.match.id, 'leave')
+})
+
+test('没有计分授权的加强局不影响任一方战力', t => {
   let now = Date.now()
   t.mock.method(Date, 'now', () => now)
   const prior = basketballRanks(db,a,[]).power

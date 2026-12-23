@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PLAY_STYLES, advanceCourt, newCourt, tryDunk, type PlayStyle } from '../lib/basketball'
+import { PLAY_STYLES, advanceCourt, newCourt, shotCenter, shotTime, tryDunk, type PlayStyle } from '../lib/basketball'
 import { createBot } from '../lib/basketball-bot'
 import { basketballDecision, basketballTick, currentBasketball, inviteBasketball } from '../lib/server/basketball'
 
@@ -172,12 +172,35 @@ test('联机卡位后，守方对起跳的反应时机决定封扣结果', t => 
   }
 })
 
+test('六名球星都可以在开场有准备地冲上前封盖库里，双方同步封盖结果', t => {
+  let now = 570_000
+  t.mock.method(Date, 'now', () => now)
+  for (const style of PLAY_STYLES) {
+    const { a, b, id } = open('closeout-' + style, 'sniper', style)
+    now += 1500
+    basketballTick(a, id, idle, 'press')
+    basketballTick(b, id, { x: 0.36, z: 1 })
+    now += 350
+    basketballTick(b, id, idle, 'block')
+    now += 192
+    basketballTick(a, id, idle, 'release', 542)
+    now += 210
+    for (const me of [a, b]) {
+      const c = currentBasketball(me)!.court
+      assert.equal(c.result, 'blocked', style)
+      assert.equal(c.attempts, 1)
+      assert.deepEqual(c.scores, [0, 0])
+    }
+  }
+})
+
 test('同一联机指令由服务器按球风和站位选择动作，双方共享球路和比分', t => {
   let now = 580_000
   t.mock.method(Date, 'now', () => now)
   for (const [style, steps, kind] of [
     ['sniper', 4, 'floater'], ['sniper', 5, 'scoop'], ['handle', 4, 'clutch'],
     ['guard', 4, 'reach'], ['guard', 5, 'tomahawk'], ['power', 4, 'power'], ['young', 5, 'scoop'],
+    ['kobe', 4, 'scoop'],
   ] as const) {
     const { a, b, id } = open('finish-' + style + '-' + kind, style)
     now += 1500
@@ -227,7 +250,6 @@ test('精英陪练运球过人后能冲筐扣篮，出手和计分沿用对局�
 
 test('陪练有反应时间，站住篮下可以封盖各类篮下终结，落后身位则追不上', () => {
   for (const style of PLAY_STYLES) {
-    if (style === 'kobe') continue // 科比在篮下也使用后仰跳投。
     for (const [level, ready] of [['rookie', true], ['pro', true], ['pro', false]] as const) {
       const c = newCourt(false)
       const bot = createBot(level, () => 0)
@@ -267,11 +289,10 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
     assert.equal(court(me).interception?.seq, 1)
     assert.equal(court(me).players[0].charging, false)
   }
-  now += 1700
+  now += 1400
   basketballTick(a, id, idle, 'intercept')
   assert.equal(court(b).turn, 1)
-  const players = court(a).players
-  Object.assign(players[0], { x: players[1].x, z: players[1].z - 0.8 })
+  now += 300 // 护球结束，科比从原位置贴身反抢
   basketballTick(a, id, idle, 'intercept')
   basketballTick(a, id, idle, 'release', 700)
   assert.equal(court(b).turn, 0)
@@ -280,8 +301,9 @@ test('在线抢断与反抢只按服务器结果换球权，重复包、松手�
   assert.equal(court(b).ball, null)
   now += 410
   basketballTick(a, id, idle, 'press')
-  now += 690
-  basketballTick(a, id, idle, 'release', 690)
+  const held = Math.round(shotCenter(court(a), 0) * shotTime(court(a).players[0]))
+  now += held
+  basketballTick(a, id, idle, 'release', held)
   now += 2000
   for (const me of [a, b]) {
     assert.deepEqual(court(me).scores, [2, 0])

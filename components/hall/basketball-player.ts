@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import {
   TAUNT_TIME, FALL_TIME, BALL_RADIUS, DRIBBLE_BALL, HOOP, INTERCEPT_SECONDS, KOBE_READY_BALL, READY_BALL, finishCarry, finishHand, finishReach,
-  finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, shotTime, type Ball, type CourtPlayer, type Finish, type PlayStyle,
+  blockLiftBonus, finishTempo, jumpBoost, slamLift, finishRelease, finishTravel, moveDuration, shotTime, type Ball, type CourtPlayer, type Finish, type PlayStyle,
 } from '@/lib/basketball'
 import { buildModel } from './basketball-model'
 
@@ -13,6 +13,8 @@ export type AthletePose = {
   moving: boolean
   offense: boolean
   charging: boolean
+  /** 完成收球时的蓄力条进度 */
+  gatherBy?: number
   /** 出手后的秒数，球在手中时为 null */
   flight: number | null
   /** 0–1 的封盖跳高，以及球员局部坐标系中的横向、前进速度 */
@@ -338,7 +340,7 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     const duration = shot.duration + (fade ? 0.063 : 0)
     const jump = Math.min(1, elapsed / duration)
     const launch = 4 * jump * (1 - jump)
-    const lift = block * (0.59 + jumpBoost(p)) + launch * (shot.height + jumpBoost(p) * 0.48 + (fade ? 0.059 : pullup ? 0.034 : 0))
+    const lift = block * (0.59 + blockLiftBonus(p)) + launch * (shot.height + jumpBoost(p) * 0.48 + (fade ? 0.059 : pullup ? 0.034 : 0))
     const follow = smoothstep(elapsed, 0, sniper ? 0.085 : 0.13)
     const land = smoothstep(jump, 0.91, 1) * (1 - smoothstep(elapsed, duration + 0.04, duration + 0.245))
     const drift = kobe ? (p.special ? -0.93 : shot.drift) : fade ? -0.375 : pullup ? 0.205 : shot.drift
@@ -348,8 +350,11 @@ export function buildAthlete(style: PlayStyle, alternate = false) {
     // 盖帽先展开手臂再完全伸直。姚明的额外跳高只影响高度，不缩短抬手时间。
     const contest = smoothstep(block, 0, p.style === 'guard' ? 0.42 : 0.36)
     // 假投沿原轨迹放下球，换权、正式出手或新动作则直接交给各自的动画。
-    if (charging) gather = Math.min(1, gather + dt / Math.min(0.53, 0.51 * shotTime(p) / 1000))
-    else if (offense && flight === null && !driving && !p.interceptLeft && !p.taunt) gather = Math.max(0, gather - dt / 0.21)
+    if (charging) {
+      const progress = THREE.MathUtils.clamp(pose.gatherBy ?? 0.51, 0.1, 0.51)
+      const gatherTime = Math.min(0.53, progress * shotTime(p) / 1000)
+      gather = Math.min(1, gather + dt / gatherTime)
+    } else if (offense && flight === null && !driving && !p.interceptLeft && !p.taunt) gather = Math.max(0, gather - dt / 0.21)
     else gather = 0
     const set = Math.max(smoothstep(gather, 0, 1), release)
     const load = Math.sin(Math.PI * gather)

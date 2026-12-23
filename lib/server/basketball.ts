@@ -1,16 +1,23 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import {
-  canQueueShot, SHOT_MS, advanceCourt, cancelShot, chargeShot, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, tryTaunt,
+  canQueueShot, SHOT_MS, advanceCourt, cancelShot, chargeShot, inputWindow, moveOnCourt, newCourt, releaseShot, tryBlock, tryDash, tryDunk, tryIntercept, tryTaunt,
   type DriveMove, type Match, type PlayStyle,
 } from '../basketball'
 
 import { getDb } from './db'
 import { recordDuel } from './basketball-ranks'
 
-// Account eligibility stays on the server. A request alone never grants eligibility.
+// Only the authenticated identity determines the boost and its ranking policy.
+function boostMode(email: string) {
+  const id = createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
+  if (id === 'b3388586d0233eeb387167137e39dc929a6eefb8c9cb0b4d3c4e5679d2dbbbe8') return 'unranked'
+  if (id === 'c3fa06d0d01c7b598e11fda2ebc27354836dde60d029386e26cf6002536b2124') return 'ranked'
+  return 'none'
+}
+
 export function courtSpecial(email: string) {
-  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex') === 'b3388586d0233eeb387167137e39dc929a6eefb8c9cb0b4d3c4e5679d2dbbbe8'
+  return boostMode(email) !== 'none'
 }
 
 type Side = 0 | 1
@@ -52,10 +59,10 @@ const view = ({ id, a, b, status, court, reason, powerChange, joined }: Room): M
 function finish(room: Room, reason: Match['reason'], now: number, winner: Side | null = null) {
   if (room.status === 'playing' && reason === 'score' && winner != null) {
     const players = room.court.players
-    const boosted = players.some(p => p.special)
+    const unranked = players.some((p, side) => p.special && boostMode(side === 0 ? room.a : room.b) !== 'ranked')
     const changes = recordDuel(getDb(), room.id, winner === 0 ? room.a : room.b, winner === 0 ? room.b : room.a,
-      boosted ? undefined : [players[winner].style, players[opponent(winner)].style])
-    if (boosted) room.powerChange = 'boost'
+      unranked ? undefined : [players[winner].style, players[opponent(winner)].style])
+    if (unranked) room.powerChange = 'boost'
     else if (changes) room.powerChange = winner === 0 ? changes : [changes[1], changes[0]]
   }
   room.status = 'done'
@@ -86,7 +93,10 @@ function advance(room: Room, now: number) {
   let cursor = room.updated
   const court = room.court
   while (cursor < now && !court.finished && (cursor < room.expires || court.ball)) {
-    const next = Math.min(now, cursor + 40)
+    // Split the simulation at the unlock time instead of adding up to 40ms per cut.
+    const queued = room.queued
+    const wait = queued ? court.players[queued.side]['motion' in queued ? 'dashCooldown' : 'dashLeft'] : 0
+    const next = Math.min(now, cursor + 40, wait ? cursor + Math.ceil(wait * 1000) : Infinity)
     const dt = (next - cursor) / 1000
     const players = court.players
     for (const i of [0, 1] as const) {
@@ -98,8 +108,7 @@ function advance(room: Room, now: number) {
       room.charge = [null, null]
       room.motion = [rest(), rest()]
       room.queued = undefined
-    } else if (room.queued) {
-      const queued = room.queued
+    } else if (queued) {
       const i = queued.side
       if ('motion' in queued) {
         if (!court.players[i].dashCooldown) {
@@ -205,8 +214,9 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   advance(room, now)
   if (room.status === 'done') return reply(room)
   room.heartbeat[side] = now
-  if (now < room.joined) return reply(room)
+  // advance() starts at joined. A held stick can start on time, never a shot or a block.
   room.motion[side] = motion
+  if (now < room.joined) return reply(room)
   if (input === 'intercept' && tryIntercept(room.court, side)) {
     // 只允许服务端按真实距离和双方角色断球。旧方尚未松手的蓄力不能在新回合生效。
     room.queued = undefined
@@ -225,7 +235,7 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
     // A jittered packet can arrive just before the previous move recovers.
     // Execute at most one follow-up, only after the full server cooldown.
     if (!tryDash(room.court, side, motion, input) && !room.queued && side === room.court.turn &&
-        !room.court.ball && !p.charging && p.chain > 0 && p.dashCooldown > 0 && p.dashCooldown <= 0.12) {
+        !room.court.ball && !p.charging && p.chain > 0 && p.dashCooldown > 0 && p.dashCooldown <= inputWindow(p)) {
       room.queued = { side, motion, input }
     }
   }
@@ -250,5 +260,6 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
   // Give only this player a direction for interpolation, never publish inputs to the hall.
   const other = opponent(side)
   const opponentMotion = now - room.heartbeat[other] < MOTION_TTL ? room.motion[other] : rest()
-  return { ok: true, match: { ...view(room), opponentMotion } }
+  const queuedMove = room.queued?.side === side && 'motion' in room.queued ? room.queued.input : undefined
+  return { ok: true, match: { ...view(room), opponentMotion, queuedMove } }
 }
