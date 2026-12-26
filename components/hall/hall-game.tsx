@@ -132,6 +132,8 @@ export function HallGame() {
   const publish = usePublish()
   const sync = useRef<() => void>(() => {})
   const rosterVersion = useRef<number | undefined>(undefined)
+  // 两个账号可能共用同一版名单。换号后让下一次同步取回新身份和篮球权限。
+  useEffect(() => { rosterVersion.current = undefined }, [userId])
   const playing = useRef(false)
   const pendingEmote = useRef<string | undefined>(undefined)
   const greeted = useRef(new Set<string>())
@@ -167,7 +169,9 @@ export function HallGame() {
     }
   }, [game, userId])
   const arenaOpen = !!game && (game.status === 'playing' || game.status === 'done') && closedGame !== game.id
-  const courtMatch = basketball?.id !== closedBasketball ? basketball : null
+  // 换号时，旧账号的邀请或对局可能比新账号的大厅快照晚到。
+  const courtMatch = basketball && basketball.id !== closedBasketball &&
+    (basketball.a === userId || basketball.b === userId) ? basketball : null
   const courtHasMatch = courtMatch?.status === 'playing' || (courtMatch?.status === 'done' && courtMatch.reason !== 'expired' && courtMatch.reason !== 'declined')
   const playingBasketball = status === 'ready' && !arenaOpen && (courtOpen || courtHasMatch)
   useEffect(() => { playing.current = game?.status === 'playing' || game?.status === 'pending' }, [game])
@@ -424,7 +428,7 @@ export function HallGame() {
       {guideOpen && <ClassicGuide onClose={() => setGuideOpen(false)}
         onMatch={enterMeeting} />}
       </>}
-      {playingBasketball && <BasketballCourt special={snapshot?.me === userId && !!snapshot.special} engine={engine} me={userId} courtSound={courtSound}
+      {playingBasketball && <BasketballCourt key={userId} special={snapshot?.me === userId && !!snapshot.special} engine={engine} me={userId} courtSound={courtSound}
         players={snapshot?.players ?? players} match={courtMatch} action={basketballAct} onClose={() => {
           setClosedBasketball(courtMatch?.id ?? null)
           setCourtOpen(false)
