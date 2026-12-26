@@ -5,7 +5,10 @@ import { CourtSound } from '../components/hall/basketball-sound'
 import type { PlayStyle } from '../lib/basketball'
 import { basketballDecision, basketballTick, currentBasketball, inviteBasketball } from '../lib/server/basketball'
 
-type Options = { rtt: number | number[]; frames: number; boosted?: boolean; style?: PlayStyle }
+type Options = {
+  rtt: number | number[]; frames: number; boosted?: boolean; style?: PlayStyle
+  defense?: boolean; rejectAbort?: boolean
+}
 
 test('防守方可预推方向，倒计时不能提前位移或封盖，开球后立即起步', t => {
   let now = 75_000
@@ -64,25 +67,30 @@ async function replay(t: TestContext, options: Options, control: (session: Court
 
   const me = 'net-home@example.test'
   const away = 'net-away@example.test'
-  const invite = inviteBasketball(me, away, options.style ?? 'handle')
+  const side = options.defense ? 1 : 0
+  const local = side ? away : me
+  const invite = inviteBasketball(me, away, side ? 'handle' : (options.style ?? 'handle'))
   assert.ok(invite.ok)
   const { id } = invite.match
-  assert.ok(basketballDecision(away, id, 'accept', 'guard').ok)
+  assert.ok(basketballDecision(away, id, 'accept', side ? (options.style ?? 'guard') : 'guard').ok)
   t.after(() => { basketballDecision(me, id, 'leave') })
   now += 1600
   const initial = currentBasketball(me)!
   assert.ok(initial.ready)
   // 测试房间内模拟已授权的加成结果，不使用真实账号，不通过客户端请求该权限。
-  if (options.boosted) initial.court.players[0].special = true
+  if (options.boosted) initial.court.players[side].special = true
   const delays = Array.isArray(options.rtt) ? options.rtt : [options.rtt]
-  let packets = 0
-  t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => new Promise<Response>(resolve => {
+  let packets = 0, updates = 0, blocks = 0
+  t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
     const data = JSON.parse(String(init.body))
+    // 浏览器可中止等待，已发出的包仍可能被服务端处理。
+    if (options.rejectAbort) init.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+    if (data.input === 'block') blocks++
     const latency = delays[packets++ % delays.length] / 2
     schedule(() => {
       assert.equal(url, '/api/basketball')
       assert.equal(data.id, id)
-      const result = basketballTick(me, id, { x: data.x, z: data.z }, data.input, data.heldMs)
+      const result = basketballTick(local, id, { x: data.x, z: data.z }, data.input, data.heldMs, data.motionSeq)
       assert.ok(result.ok, '联机指令应通过服务器频率限制')
       // 在服务端回包时序列化，防止下一个 tick 的修改提前泄漏到客户端。
       const response = Response.json(result)
@@ -93,7 +101,7 @@ async function replay(t: TestContext, options: Options, control: (session: Court
   sound.setEnabled(false)
   const session = new CourtSession(sound)
   const warnings: string[] = []
-  const disconnect = session.connect(structuredClone(initial), me, () => {}, message => {
+  const disconnect = session.connect(structuredClone(initial), local, () => { updates++ }, message => {
     if (message) warnings.push(message)
   })
   const start = now
@@ -103,17 +111,123 @@ async function replay(t: TestContext, options: Options, control: (session: Court
       await advanceTo(start + frame * 1000 / 60)
       control(session, frame)
       session.step(1 / 60, 0)
-      trace.push({ ...session.court.players[0] })
+      trace.push({ ...session.court.players[side] })
     }
   } finally {
     disconnect()
   }
   assert.deepEqual(warnings, [])
   assert.ok(packets > 2)
-  const server = currentBasketball(away)!.court.players[0]
+  const server = currentBasketball(away)!.court.players[side]
   assert.equal(!!server.special, !!options.boosted)
-  return { trace, server }
+  return { trace, server, updates, blocks }
 }
+
+function maxRetreat(xs: number[]) {
+  let peak = xs[0], retreat = 0
+  for (const x of xs) {
+    peak = Math.max(peak, x)
+    retreat = Math.max(retreat, peak - x)
+  }
+  return retreat
+}
+
+for (const boosted of [false, true]) {
+  const mode = boosted ? '加强' : '普通'
+  test(`真人单挑 · ${mode}防守贴身后不反复弹开`, async t => {
+    const { trace, server } = await replay(t, { rtt: 180, frames: 105, boosted, defense: true }, (s, f) => {
+      if (f === 0) {
+        const [a, b] = s.court.players
+        s.steer(a.x - b.x, a.z - b.z)
+      }
+    })
+    assert.ok(trace.at(-1)!.z > trace[0].z + 1)
+    assert.ok(maxRetreat(trace.map(p => p.z)) < 0.01)
+    assert.ok(Math.abs(trace.at(-1)!.z - server.z) < 0.01)
+  })
+  for (const rtt of [180, 300, [140, 140, 180, 300, 160]]) {
+    test(`真人单挑 · ${mode}防守横移，${rtt}ms 松杆后不被旧包拖回`, async t => {
+      const { trace, server } = await replay(t, { rtt, frames: 120, boosted, defense: true, style: 'handle' }, (s, f) => {
+        if (f === 11) s.steer(1, 0)
+        if (f === 41) s.steer(0, 0)
+      })
+      assert.ok(trace[41].x - trace[11].x > 1)
+      // 上下行急剧波动时允许约一帧的真实到达时间差，最终仍须服从服务器。
+      assert.ok(maxRetreat(trace.map(p => p.x)) < (Array.isArray(rtt) ? 0.12 : 0.03))
+      assert.ok(Math.abs(trace.at(-1)!.x - server.x) < 0.01)
+      assert.equal(server.moving, false)
+    })
+  }
+  for (const rtt of [100, 200, 300]) {
+    test(`真人单挑 · ${mode}防守 ${rtt}ms 短推后急反向，松杆不回拉`, async t => {
+      const { trace, server } = await replay(t, { rtt, frames: 145, boosted, defense: true, style: 'handle' }, (s, f) => {
+        if (f === 11) s.steer(1, 0)
+        if (f === 16) s.steer(-1, 0)
+        if (f === 46) s.steer(0, 0)
+      })
+      assert.ok(trace[15].x > trace[10].x)
+      assert.ok(trace[45].x < trace[10].x - 1)
+      assert.ok(Math.abs(trace[45].x - server.x) < 0.04)
+      assert.ok(Math.abs(trace.at(-1)!.x - server.x) < 0.01)
+    })
+    test(`真人单挑 · ${mode}防守 ${rtt}ms 前冲盖帽不重播、不回退`, async t => {
+      const { trace } = await replay(t, { rtt, frames: 120, boosted, defense: true, style: 'handle' }, (s, f) => {
+        if (f === 0) s.steer(0, 1)
+        if (f === 12) assert.ok(s.begin())
+      })
+      assert.ok(trace[12].blockLeft > 0)
+      assert.ok(maxRetreat(trace.map(p => p.z)) < 0.02)
+      assert.ok(trace.slice(13).every((p, n) => p.blockLeft <= trace[n + 12].blockLeft))
+    })
+  }
+}
+
+test('防守连续反向仍能收包，急停不取消或重复发送盖帽', async t => {
+  let during = 0
+  const { server, trace, blocks, updates } = await replay(t, {
+    defense: true, rejectAbort: true, rtt: 250, frames: 204,
+  }, (s, f) => {
+    if (f < 90 && f % 5 === 0) s.steer(f % 10 ? -1 : 1, 0)
+    if (f === 90) {
+      during = s.confirmed.seconds
+      assert.ok(s.begin())
+    }
+    if (f === 91) s.steer(0, 0)
+  })
+  assert.ok(during < 11.4)
+  assert.ok(updates >= 4)
+  assert.equal(blocks, 1)
+  assert.equal(server.moving, false)
+  assert.ok(Math.abs(trace.at(-1)!.x - server.x) < 0.01)
+})
+
+test('防守旧包晚于松杆抵达时不能重新移动，重连延续各自序号', t => {
+  let now = 120_000
+  t.mock.method(Date, 'now', () => now)
+  const a = 'seq-home@example.test', b = 'seq-away@example.test'
+  const invite = inviteBasketball(a, b)
+  assert.ok(invite.ok)
+  const { id } = invite.match
+  assert.ok(basketballDecision(b, id, 'accept').ok)
+  t.after(() => { basketballDecision(b, id, 'leave') })
+  const steer = (x: number, seq: number) => basketballTick(b, id, { x, z: 0 }, undefined, undefined, seq)
+  now += 1600
+  steer(1, 1)
+  now += 180
+  steer(0, 3)
+  const stopped = currentBasketball(b)!.court.players[1].x
+  now += 30
+  steer(1, 2)
+  steer(-1, 3)
+  now += 200
+  const fresh = currentBasketball(b)!
+  assert.equal(fresh.court.players[1].x, stopped)
+  assert.equal(fresh.motionSeq, 3)
+  assert.equal(currentBasketball(a)!.motionSeq, undefined)
+  steer(-1, fresh.motionSeq + 1)
+  now += 100
+  assert.ok(currentBasketball(b)!.court.players[1].x < stopped)
+})
 
 for (const boosted of [false, true]) {
   test(`真人单挑 · ${boosted ? '加强' : '普通'}欧文持续反向推杆时不瞬移`, async t => {

@@ -93,6 +93,8 @@ export type Match = {
   opponentMotion?: Point
   /** Own dribble accepted by the server, waiting for the current move to finish. */
   queuedMove?: DriveMove
+  /** Last input number for this participant on reconnect or out-of-order delivery. */
+  motionSeq?: number
   reason?: 'score' | 'left' | 'offline' | 'declined' | 'expired'
 }
 
@@ -173,6 +175,40 @@ export function newCourt(solo: boolean, practice: PracticeMode = 'timed'): Court
   return court
 }
 
+// 摇杆移动与网络位置校正共用同一套场地边界和碰撞约束。
+export function courtStep(court: Court, side: 0 | 1, offsetX: number, offsetZ: number, solo: boolean) {
+  const p = court.players[side]
+  let x = clamp(p.x + offsetX, -SIDELINE, SIDELINE)
+  let z = clamp(p.z + offsetZ, BASELINE, BACKCOURT)
+  if (!solo) {
+    const opponent = court.players[other(side)]
+    // 整段检测防止低帧率穿人，贴身时只挡住朝向对手的位移，保留切向滑步。
+    const rx = p.x - opponent.x
+    const rz = p.z - opponent.z
+    const dx = x - p.x
+    const dz = z - p.z
+    const toward = -(rx * dx + rz * dz)
+    if (toward > 0) {
+      const t = Math.min(1, toward / (dx * dx + dz * dz))
+      if ((rx + dx * t) ** 2 + (rz + dz * t) ** 2 < PLAYER_GAP ** 2) {
+        // 防守方先走完到接触面的剩余距离，再沿切线滑动。否则客户端和
+        // 服务端步长不同，整步丢弃会把贴身位置算在不同的地方。
+        const gap = Math.hypot(rx, rz)
+        const room = side !== court.turn ? Math.max(0, gap - PLAYER_GAP) * gap : 0
+        const normal = Math.max(0, toward - room) / (rx * rx + rz * rz)
+        x = clamp(x + rx * normal, -SIDELINE, SIDELINE)
+        z = clamp(z + rz * normal, BASELINE, BACKCOURT)
+        // 靠墙时边界可能截掉一部分切向位移，不能因此把两个人挤进彼此。
+        if ((x - p.x) * rx + (z - p.z) * rz < -room - EPSILON) {
+          x = p.x
+          z = p.z
+        }
+      }
+    }
+  }
+  return { x, z }
+}
+
 export function moveOnCourt(court: Court, side: 0 | 1, input: Point, dt: number, solo: boolean) {
   const p = court.players[side]
   if (p.fall || p.taunt) return
@@ -191,29 +227,7 @@ export function moveOnCourt(court: Court, side: 0 | 1, input: Point, dt: number,
   }
   const speed = moveSpeed(p, defending)
   const scale = speed * dt / Math.max(1, length)
-  let x = clamp(p.x + input.x * scale, -SIDELINE, SIDELINE)
-  let z = clamp(p.z + input.z * scale, BASELINE, BACKCOURT)
-  if (!solo) {
-    // 整段检测防止低帧率穿人，贴身时只挡住朝向对手的位移，保留切向滑步。
-    const rx = p.x - opponent.x
-    const rz = p.z - opponent.z
-    const dx = x - p.x
-    const dz = z - p.z
-    const toward = -(rx * dx + rz * dz)
-    if (toward > 0) {
-      const t = Math.min(1, toward / (dx * dx + dz * dz))
-      if ((rx + dx * t) ** 2 + (rz + dz * t) ** 2 < PLAYER_GAP ** 2) {
-        const normal = toward / (rx * rx + rz * rz)
-        x = clamp(x + rx * normal, -SIDELINE, SIDELINE)
-        z = clamp(z + rz * normal, BASELINE, BACKCOURT)
-        // 靠墙时边界可能截掉一部分切向位移，不能因此把两个人挤进彼此。
-        if ((x - p.x) * rx + (z - p.z) * rz < -EPSILON) {
-          x = p.x
-          z = p.z
-        }
-      }
-    }
-  }
+  const { x, z } = courtStep(court, side, input.x * scale, input.z * scale, solo)
   p.moving = (x - p.x) ** 2 + (z - p.z) ** 2 > EPSILON ** 2
   if (defending) {
     // 晃倒看实际横移，推着边线或对手原地不动时没有新增惯性。

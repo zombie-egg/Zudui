@@ -1,5 +1,5 @@
 import {
-  canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, moveOnCourt, moveSpeed, newCourt, releaseShot,
+  canQueueShot, tryTaunt, SHOT_MS, FLIGHT_LIMIT, BLOCKED_LIMIT, advanceCourt, cancelShot, canShoot, chargeShot, courtStep, moveOnCourt, moveSpeed, newCourt, releaseShot,
   canDash, canIntercept, finishFor, finishTempo, finishRelease, inputWindow, tryBlock, tryDash, tryDunk, tryIntercept, type Court, type DriveMove, type Match, type PlayStyle, type PracticeMode,
 } from '../../lib/basketball'
 import { createBot } from '../../lib/basketball-bot'
@@ -40,6 +40,7 @@ export class CourtSession {
   private receivedAt = 0
   private remoteMotion = zero()
   private correction = zero()
+  private defenseStartRtt?: number
   // Only the most recent in-flight input window is needed. Store turns, not every render frame.
   private steering: (Motion & { at: number })[] = []
   private actions: Command[] = []
@@ -82,7 +83,11 @@ export class CourtSession {
     const reversed = this.stick.x * x + this.stick.z * z < -0.08
     this.stick.x = x
     this.stick.z = z
-    if (moving !== wasMoving || reversed) this.wake?.()
+    if (moving !== wasMoving || reversed) {
+      this.defenseStartRtt = undefined
+      if (this.source && this.side !== this.court.turn) this.correction = zero()
+      this.wake?.()
+    }
   }
 
   private motion(): Motion {
@@ -103,13 +108,32 @@ export class CourtSession {
 
   // The server integrates the previous direction up to the tick. Replay recent
   // local turns in order instead of applying the newest direction to the whole RTT.
-  private replaySteering(now: number, seconds: number) {
-    const from = now - seconds * 1000
+  private replaySteering(now: number, roundTrip: number) {
+    const defending = this.side !== this.court.turn
+    const first = this.steering[0]
+    let windowMs = Math.min(roundTrip, defending ? 320 : 220)
+    if (defending && first && Math.hypot(first.x, first.z) > 0.08 &&
+        Math.hypot(this.stick.x, this.stick.z) > 0.08 && roundTrip <= 320) {
+      // 连续移动时，服务端已算到本包抵达时。还需预测的是起步上行
+      // 与本次下行的时间，而不是把本次突增的延迟算两遍。
+      this.defenseStartRtt ??= roundTrip
+      windowMs = (this.defenseStartRtt + roundTrip) / 2
+    } else {
+      this.defenseStartRtt = undefined
+    }
+    const from = now - windowMs
     for (let n = 0; n < this.steering.length; n++) {
       const sample = this.steering[n]
       const end = this.steering[n + 1]?.at ?? now
-      const duration = end - Math.max(sample.at, from)
-      if (duration > 0) moveOnCourt(this.court, this.side, sample, duration / 1000, false)
+      const duration = end - (defending && n === 0 ? from : Math.max(sample.at, from))
+      if (!defending) {
+        if (duration > 0) moveOnCourt(this.court, this.side, sample, duration / 1000, false)
+      } else {
+        // 防守不能用整个往返时间跨一步，否则贴身和侧滑的方向会改变。
+        for (let left = duration; left > 0; left -= 20) {
+          moveOnCourt(this.court, this.side, sample, Math.min(20, left) / 1000, false)
+        }
+      }
     }
   }
 
@@ -123,8 +147,15 @@ export class CourtSession {
     const opposing = this.correction.x * motion.x + this.correction.z * motion.z < 0
     const limit = speed > 0.08 && opposing && !p.charging ? 1.7 * Math.min(1, speed) : 3.1
     const fraction = Math.min(1 - Math.exp(-dt * 13), limit * dt / error)
-    p.x += this.correction.x * fraction
-    p.z += this.correction.z * fraction
+    const dx = this.correction.x * fraction, dz = this.correction.z * fraction
+    if (this.court.turn !== this.side) {
+      const point = courtStep(this.court, this.side, dx, dz, false)
+      p.x = point.x
+      p.z = point.z
+    } else {
+      p.x += dx
+      p.z += dz
+    }
     this.correction.x *= 1 - fraction
     this.correction.z *= 1 - fraction
   }
@@ -150,6 +181,10 @@ export class CourtSession {
     if (this.interceptPending) return false
     if (!this.apply(command)) return false
     if (this.source) {
+      if (command.input === 'block') {
+        this.correction = zero()
+        this.defenseStartRtt = undefined
+      }
       this.actions.push(command)
       this.wake?.()
     }
@@ -308,6 +343,7 @@ export class CourtSession {
     this.remoteMotion = zero()
     this.correction = zero()
     if (prev?.id !== match.id || before.turn !== next.turn || (prev.court.ball && !next.ball) || next.finished || !match.ready) {
+      this.defenseStartRtt = undefined
       this.actions.length = 0
       this.clearBuffer()
       this.began = null
@@ -352,8 +388,12 @@ export class CourtSession {
       this.apply(action)
     }
     const delay = Math.max(0, Math.min(roundTrip / 2000, 0.095) - gather)
-    if (!pendingCut && !player.dashLeft && !player.charging && !next.ball?.finish) {
-      this.replaySteering(now, Math.min(roundTrip / 1000, 0.22))
+    // 旧移动包和同次盖帽的确认都不能让防守者退回起跳点或重新起跳。
+    // 服务端拒绝盖帽时，队列和回包均无盖帽，正常恢复权威位置。
+    const sameBlock = next.turn !== i && old.cooldown > 0 &&
+      (player.blockLeft > 0 || this.actions.some(a => a.input === 'block'))
+    if (!sameBlock && !pendingCut && !player.dashLeft && !player.charging && !next.ball?.finish) {
+      this.replaySteering(now, roundTrip)
     }
     moveOnCourt(next, j, this.remoteMotion, delay, false)
     if (!pendingCut && !next.ball && next.players[next.turn].dashCooldown && next.seconds > delay) {
@@ -368,7 +408,13 @@ export class CourtSession {
         drive.dashCooldown = Math.max(drive.dashLeft, Math.min(drive.dashCooldown, old.dashCooldown))
       }
     }
-    if (next.turn !== i || !next.ball?.finish) {
+    if (sameBlock) {
+      player.x = old.x
+      player.z = old.z
+      player.blockLeft = old.blockLeft
+      player.closeout = old.closeout
+      player.dir = old.dir
+    } else if (next.turn !== i || !next.ball?.finish) {
       this.correction = { x: player.x - old.x, z: player.z - old.z }
       player.x = old.x
       player.z = old.z
@@ -390,43 +436,53 @@ export class CourtSession {
     if (this.source?.id !== match.id) this.prepareSound(match.court)
     this.side = match.a === me ? 0 : 1
     this.receive(match, 0)
-    let active = true, busy = false
+    let active = true, sendingAction = false, replacements = 0
     let current: AbortController | null = null
     let timer = 0, urgent = false, lastSent = -Infinity
-    // Serialize requests. A long round trip must not cost an extra 140 ms polling slot.
+    let lastUrgent = -Infinity, serial = match.motionSeq ?? 0
+    // 防守起步、急反向和松杆都可取代在途的纯方向包。技能必须串行；
+    // 最多连续替换三次，避免快速摇杆永远收不到比赛状态。
     const schedule = () => {
-      if (!active || busy || this.source?.status === 'done') return
+      if (!active || this.source?.status === 'done') return
+      const immediate = urgent && this.source?.ready && this.court.turn !== this.side
+      if (current && (!immediate || sendingAction || replacements >= 3)) return
       window.clearTimeout(timer)
       const period = urgent || this.actions.length ? 70 : 140
-      const delay = lastSent + period - performance.now()
-      if (delay <= 0) void tick(this)
-      else timer = window.setTimeout(() => void tick(this), delay)
+      const delay = (immediate ? lastUrgent : lastSent) + period - performance.now()
+      if (delay > 0) timer = window.setTimeout(schedule, delay)
+      else void tick(this)
     }
     async function tick(self: CourtSession) {
-      if (!active || busy || self.source?.status === 'done') return
-      busy = true
-      urgent = false
+      if (current) {
+        replacements++
+        current.abort()
+      }
       const controller = current = new AbortController()
       const timeout = window.setTimeout(() => controller.abort(), 3200)
       const started = performance.now()
       lastSent = started
+      const command = self.actions[0]
+      sendingAction = !!command
+      if (sendingAction || urgent) lastUrgent = started
+      urgent = false
+      const motionSeq = ++serial
       self.steering.length = 0
       self.rememberMotion(self.motion())
-      const command = self.actions[0]
       try {
         const response = await fetch('/api/basketball', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'tick', id: match.id, ...self.motion(), ...command }),
+          body: JSON.stringify({ type: 'tick', id: match.id, motionSeq, ...self.motion(), ...command }),
           signal: controller.signal,
         })
         const data = await response.json() as { ok: boolean; match?: Match; error?: string }
-        if (!active) return
+        if (!active || current !== controller) return
         if (!data.ok || !data.match) {
           if ([409, 401, 403].includes(response.status)) active = false
           warn(data.error ?? '球局连接中断')
           self.actions.length = 0
           return
         }
+        if (data.match.motionSeq !== undefined) serial = Math.max(serial, data.match.motionSeq)
         if (command && command === self.actions[0]) self.actions.shift()
         // A dropped cancel/release may leave the server holding a ball indefinitely.
         if (data.match.court.players[self.side].charging && self.began == null && !self.actions.length) {
@@ -436,7 +492,7 @@ export class CourtSession {
         update(data.match)
         warn('')
       } catch {
-        if (active) {
+        if (active && current === controller) {
           // Do not replay an ambiguous release or dash after a timeout.
           self.actions.length = 0
           self.clearBuffer()
@@ -445,8 +501,11 @@ export class CourtSession {
         }
       } finally {
         window.clearTimeout(timeout)
-        busy = false
-        schedule()
+        if (current === controller) {
+          current = null
+          replacements = 0
+          schedule()
+        }
       }
     }
     this.wake = () => {
