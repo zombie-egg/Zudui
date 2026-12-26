@@ -21,6 +21,7 @@ const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('leave'), id: Id }),
   z.object({
     type: z.literal('tick'), id: Id, x: Motion, z: Motion,
+    motionSeq: z.number().int().nonnegative().optional(),
     input: z.enum(['press', 'release', 'cancel', 'block', 'intercept', 'taunt', 'dash', 'cross', 'between', 'behind', 'dunk']).optional(),
     heldMs: z.number().min(0).max(SHOT_MS * 1.3).optional(),
   }),
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input, a.heldMs)
+  const result = a.type === 'tick' ? basketballTick(me.email, a.id, { x: a.x, z: a.z }, a.input, a.heldMs, a.motionSeq)
     : a.type === 'invite' ? inviteBasketball(me.email, a.to, a.style, a.boost)
       : basketballDecision(me.email, a.id, a.type, a.type === 'accept' ? a.style : undefined, a.type === 'accept' && a.boost)
   const status = result.ok ? 200 : result.error === '同步太频繁' ? 429 : 409

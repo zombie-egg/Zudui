@@ -22,6 +22,7 @@ export function courtSpecial(email: string) {
 
 type Side = 0 | 1
 type Motion = { x: number; z: number }
+type TickWindow = { start: number; count: number; motionSeq?: number }
 type Input = 'press' | 'release' | 'cancel' | 'block' | 'dunk' | 'intercept' | 'taunt' | DriveMove
 type Room = Omit<Match, 'ready'> & {
   updated: number
@@ -31,7 +32,7 @@ type Room = Omit<Match, 'ready'> & {
   heartbeat: [number, number]
   queued?: { side: Side; input: 'press' | 'dunk' } | { side: Side; input: DriveMove; motion: Motion }
   charge: [number | null, number | null]
-  requests: [{ start: number; count: number }, { start: number; count: number }]
+  requests: [TickWindow, TickWindow]
 }
 
 const INVITE_MS = 45_000
@@ -148,7 +149,11 @@ export function currentBasketball(me: string) {
   const now = Date.now()
   sweep(now)
   const room = findMatch(me, now)
-  return room ? view(room) : null
+  if (!room) return null
+  const match = view(room)
+  const seq = room.requests[sideOf(room, me)].motionSeq
+  if (seq !== undefined) match.motionSeq = seq
+  return match
 }
 
 type Reply = { ok: true; match: Match } | { ok: false; error: string }
@@ -200,7 +205,7 @@ export function basketballDecision(me: string, id: string, type: 'accept' | 'dec
   return reply(room)
 }
 
-export function basketballTick(me: string, id: string, motion: Motion, input?: Input, heldMs?: number): Reply {
+export function basketballTick(me: string, id: string, motion: Motion, input?: Input, heldMs?: number, motionSeq?: number): Reply {
   const now = Date.now()
   const room = lookup(me, id)
   if (!room || room.status === 'pending' || (room.status === 'done' && now >= room.expires)) return deny('球局已结束')
@@ -211,6 +216,14 @@ export function basketballTick(me: string, id: string, motion: Motion, input?: I
     burst.start = now
   }
   if (++burst.count > 18) return deny('同步太频繁')
+  // 浏览器中止轮询不代表旧包没到服务器。序号只用于同一玩家的排序，
+  // 不参与积分、移动时长或心跳计算；旧客户端仍可省略。
+  if (motionSeq !== undefined) {
+    if (burst.motionSeq !== undefined && motionSeq <= burst.motionSeq) {
+      return { ok: true, match: { ...view(room), motionSeq: burst.motionSeq } }
+    }
+    burst.motionSeq = motionSeq
+  }
   advance(room, now)
   if (room.status === 'done') return reply(room)
   room.heartbeat[side] = now
